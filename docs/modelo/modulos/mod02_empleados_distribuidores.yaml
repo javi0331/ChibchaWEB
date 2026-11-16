@@ -1,0 +1,196 @@
+clave: mod02_empleados_distribuidores
+modulo: MOD-02
+nombre: Gestión de Empleados y Distribuidores
+cu: CU-10 a CU-16 y CU-54 (fachada)
+clases:
+- n: ServicioEmpleado
+  tipo: interfaz
+  capa: servicio
+  desc: Operaciones sobre los perfiles de empleados, incluidos los agentes de soporte técnico.
+  m: |
+    + crear(empleado : Empleado) : Empleado | Registra un empleado; recibe también instancias de AgenteSoporte (sustitución de Liskov) | CU-10
+    + actualizar(empleado : Empleado) : Empleado | Guarda cambios de datos, cargo o área | CU-11
+    + inactivar(idEmpleado : Integer) : void | Cambia el estado a INACTIVO | CU-11
+    + buscarPorId(idEmpleado : Integer) : Empleado [0..1] | Recupera un empleado para la vista detallada | CU-20
+    + buscarAgente(idAgente : Integer) : AgenteSoporte [0..1] | Recupera un agente de soporte; la usa MOD-07 | CU-12, CU-40
+    + buscar(criterio : CriterioBusquedaEmpleado) : Empleado [0..*] | Página de empleados que cumplen el criterio | CU-19
+- n: ServicioDistribuidor
+  tipo: interfaz
+  capa: servicio
+  desc: Operaciones sobre los distribuidores autorizados, su categoría y su cartera de clientes.
+  m: |
+    + crear(distribuidor : Distribuidor) : Distribuidor | Registra un distribuidor con categoría inicial BASICO | CU-13
+    + actualizar(distribuidor : Distribuidor) : Distribuidor | Guarda cambios de contacto, datos de giro o estado | CU-14
+    + reclasificar(fecha : Fecha) : Integer | Recalcula la categoría de los distribuidores activos con el umbral configurado y devuelve cuántos cambiaron | CU-15
+    + asociarCliente(idDistribuidor : Integer, idCliente : Integer) : void | Agrega un cliente a la cartera del distribuidor | CU-16
+    + buscarPorId(idDistribuidor : Integer) : Distribuidor [0..1] | Recupera un distribuidor con su cartera | CU-22
+    + buscarPorCliente(idCliente : Integer) : Distribuidor [0..1] | Distribuidor a cuya cartera pertenece el cliente, si existe; MOD-04 la usa para saber si el cliente es directo | CU-23
+    + buscar(criterio : CriterioBusquedaDistribuidor) : Distribuidor [0..*] | Página de distribuidores que cumplen el criterio | CU-21
+    + listarActivos() : Distribuidor [0..*] | Distribuidores activos; los usan MOD-04 y MOD-06 | CU-26, CU-33
+- n: ServicioEmpleadoImpl
+  capa: servicio
+  ocultar: true
+  realiza: ServicioEmpleado
+  desc: Clase realizadora de ServicioEmpleado.
+  a: |
+    - repositorioEmpleado : RepositorioEmpleado | Repositorio de empleados | asoc
+  m: |
+    + ServicioEmpleadoImpl(repositorioEmpleado : RepositorioEmpleado) | Recibe su dependencia (inyección por constructor)
+- n: ServicioDistribuidorImpl
+  capa: servicio
+  ocultar: true
+  realiza: ServicioDistribuidor
+  desc: Clase realizadora de ServicioDistribuidor. Usa ServicioCliente (interfaz pública de MOD-01) y nunca el repositorio de clientes (RNF-12).
+  a: |
+    - repositorioDistribuidor : RepositorioDistribuidor | Repositorio de distribuidores | asoc
+    - servicioCliente : ServicioCliente | Servicio de MOD-01 para cargar el cliente que se asocia a la cartera | asoc
+    - umbralPremium : Integer = 100 | Número de dominios a partir del cual (excluido) el distribuidor es PREMIUM; parámetro configurable (RNF-13)
+  m: |
+    + ServicioDistribuidorImpl(repositorioDistribuidor : RepositorioDistribuidor, servicioCliente : ServicioCliente, umbralPremium : Integer) | Recibe sus dependencias y el umbral configurado
+- n: RepositorioEmpleado
+  tipo: interfaz
+  capa: repositorio
+  desc: Repositorio de la jerarquía Empleado (incluye AgenteSoporte).
+  m: |
+    + guardar(empleado : Empleado) : Empleado | Inserta un empleado nuevo
+    + actualizar(empleado : Empleado) : Empleado | Guarda los cambios de un empleado
+    + buscarPorId(id : Integer) : Empleado [0..1] | Busca por identificador
+    + buscarPorDocumento(tipo : TipoDocumento, numero : String) : Empleado [0..1] | Busca por documento; impide duplicados
+    + buscarPorCriterio(criterio : CriterioBusquedaEmpleado) : Empleado [0..*] | Ejecuta el objeto de consulta
+- n: RepositorioDistribuidor
+  tipo: interfaz
+  capa: repositorio
+  desc: Repositorio de la raíz Distribuidor; persiste sus medios de pago (heredados de Contratante) y su cartera.
+  m: |
+    + guardar(distribuidor : Distribuidor) : Distribuidor | Inserta un distribuidor nuevo
+    + actualizar(distribuidor : Distribuidor) : Distribuidor | Guarda los cambios de un distribuidor
+    + buscarPorId(id : Integer) : Distribuidor [0..1] | Busca por identificador
+    + buscarPorNit(nit : String) : Distribuidor [0..1] | Busca por NIT; impide duplicados
+    + buscarPorCliente(idCliente : Integer) : Distribuidor [0..1] | Distribuidor que tiene al cliente en su cartera
+    + buscarPorCriterio(criterio : CriterioBusquedaDistribuidor) : Distribuidor [0..*] | Ejecuta el objeto de consulta
+    + listarActivos() : Distribuidor [0..*] | Distribuidores con estado ACTIVO
+- n: CriterioBusquedaEmpleado
+  capa: repositorio
+  desc: Objeto de consulta (Query Object) con los filtros de la búsqueda de empleados (RF-16). No persistente.
+  a: |
+    - numeroDocumento : String [0..1] | Número de documento exacto
+    - nombre : String [0..1] | Texto contenido en nombres o apellidos
+    - cargo : String [0..1] | Cargo exacto
+    - estado : EstadoEmpleado [0..1] | {ACTIVO, INACTIVO}
+    - pagina : Integer = 1 | Número de página; entero >= 1
+    - tamanioPagina : Integer = 20 | Registros por página (RNF-05)
+  m: |
+    + CriterioBusquedaEmpleado(pagina : Integer) | Crea un criterio sin filtros
+    + estaVacio() : Boolean | Indica si no se fijó ningún filtro | CU-19
+- n: CriterioBusquedaDistribuidor
+  capa: repositorio
+  desc: Objeto de consulta con los filtros de la búsqueda de distribuidores (RF-17). No persistente.
+  a: |
+    - razonSocial : String [0..1] | Texto contenido en la razón social
+    - nit : String [0..1] | NIT exacto
+    - codigoPais : String [0..1] | País de la dirección, ISO 3166-1 alfa-2
+    - categoria : CategoriaDistribuidor [0..1] | {BASICO, PREMIUM}
+    - pagina : Integer = 1 | Número de página; entero >= 1
+    - tamanioPagina : Integer = 20 | Registros por página (RNF-05)
+  m: |
+    + CriterioBusquedaDistribuidor(pagina : Integer) | Crea un criterio sin filtros
+    + estaVacio() : Boolean | Indica si no se fijó ningún filtro | CU-21
+- n: Empleado
+  capa: dominio
+  desc: Persona que trabaja para ChibchaWEB (área administrativa, comercial o técnica).
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - tipoDocumento : TipoDocumento | {CC, CE, NIT, PASAPORTE}; normalmente CC o CE
+    - numeroDocumento : String | Número del documento; único por tipo
+    - nombres : String | Nombres; 1 a 80 caracteres
+    - apellidos : String | Apellidos; 1 a 80 caracteres
+    - correo : String | Correo corporativo; formato usuario@dominio
+    - telefono : String | Teléfono en formato E.164
+    - cargo : String | Cargo, por ejemplo "Analista de cobros"; 1 a 60 caracteres
+    - area : String | Área a la que pertenece, por ejemplo "Soporte técnico"
+    - estado : EstadoEmpleado | {ACTIVO, INACTIVO}
+    - fechaIngreso : Fecha | Fecha de ingreso a la empresa
+  m: |
+    + Empleado(tipoDocumento : TipoDocumento, numeroDocumento : String, nombres : String, apellidos : String, correo : String, cargo : String, area : String, fechaIngreso : Fecha) | Crea el empleado ACTIVO | CU-10
+    + actualizarDatos(nombres : String, apellidos : String, correo : String, telefono : String) : void | Cambia los datos personales | CU-11
+    + cambiarCargo(cargo : String, area : String) : void | Cambia cargo y área | CU-11
+    + inactivar() : void | estado = INACTIVO | CU-11
+    + activar() : void | estado = ACTIVO | CU-11
+    + estaActivo() : Boolean | Indica si estado = ACTIVO
+- n: AgenteSoporte
+  capa: dominio
+  hereda: Empleado
+  desc: Empleado del área técnica que atiende tickets. El nivel en que atiende lo define NivelSoporte (MOD-07), que conoce a sus agentes.
+  a: |
+    - especialidad : String | Tema en el que tiene más experiencia, por ejemplo "correo", "DNS", "bases de datos"
+    - habilitado : Boolean | true si puede recibir tickets nuevos (no está de vacaciones ni sobrecargado)
+  m: |
+    + AgenteSoporte(tipoDocumento : TipoDocumento, numeroDocumento : String, nombres : String, apellidos : String, correo : String, area : String, fechaIngreso : Fecha, especialidad : String) | Crea el agente habilitado con cargo "Agente de soporte técnico" | CU-10
+    + habilitar() : void | habilitado = true | CU-11
+    + deshabilitar() : void | habilitado = false | CU-11
+    + estaHabilitado() : Boolean | Verdadero si está activo y habilitado | CU-40
+- n: EstadoEmpleado
+  tipo: enumeracion
+  capa: dominio
+  desc: Estado laboral del empleado en el sistema.
+  lit: |
+    ACTIVO | Vinculado; puede operar
+    INACTIVO | Desvinculado o suspendido; se conserva el histórico
+- n: Distribuidor
+  capa: dominio
+  hereda: Contratante
+  desc: Empresa autorizada que revende el hospedaje a su propia cartera de clientes. ChibchaWEB le cobra de forma consolidada y le paga comisión según su categoría.
+  a: |
+    - razonSocial : String | Razón social; 1 a 120 caracteres
+    - nombreContacto : String | Persona de contacto; 1 a 80 caracteres
+    - beneficiarioCheque : String | Nombre a cuyo favor se giran los cheques de comisión (datos de giro, RF-11)
+    - categoria : CategoriaDistribuidor | {BASICO, PREMIUM}
+    - fechaVigenciaCategoria : Fecha | Fecha desde la cual rige la categoría actual
+    - /totalDominiosActivos : Integer | Dominios activos de todos los sitios de su cartera; entero >= 0
+    - cartera : Cliente [0..*] | Clientes del distribuidor | asoc
+  m: |
+    + Distribuidor(nit : String, razonSocial : String, nombreContacto : String, correo : String, telefono : String, direccion : Direccion, beneficiarioCheque : String, medioPago : MedioPago) | Crea el distribuidor ACTIVO, con tipo de documento NIT y categoría BASICO | CU-13
+    + actualizarDatos(razonSocial : String, nombreContacto : String) : void | Cambia razón social y contacto | CU-14
+    + cambiarBeneficiarioCheque(beneficiarioCheque : String) : void | Cambia los datos de giro | CU-14
+    + agregarClienteCartera(cliente : Cliente) : void | Agrega el cliente a la cartera si no pertenece a otro distribuidor | CU-16
+    + retirarClienteCartera(idCliente : Integer) : void | Retira el cliente de la cartera | CU-16
+    + recalcularCategoria(umbralPremium : Integer, fecha : Fecha) : Boolean | PREMIUM si totalDominiosActivos > umbralPremium, si no BASICO; si cambia, actualiza fechaVigenciaCategoria y devuelve true | CU-15
+    + esPremium() : Boolean | Indica si categoria = PREMIUM | CU-34
+- n: CategoriaDistribuidor
+  tipo: enumeracion
+  capa: dominio
+  desc: Categoría del distribuidor según los dominios que administra; determina la política de comisión.
+  lit: |
+    BASICO | Hasta 100 dominios (umbral configurable); comisión del 10 %
+    PREMIUM | Más de 100 dominios; comisión del 15 %
+- n: Contratante
+  tipo: referencia
+  st: abstract
+  ref: MOD-01 Gestionar Clientes
+- n: Cliente
+  tipo: referencia
+  ref: MOD-01 Gestionar Clientes
+- n: ServicioCliente
+  tipo: referencia
+  st: interface
+  ref: MOD-01 Gestionar Clientes
+rel: |
+  ServicioEmpleadoImpl .up.|> ServicioEmpleado
+  ServicioDistribuidorImpl .up.|> ServicioDistribuidor
+  ServicioEmpleadoImpl --> [repositorioEmpleado 1] RepositorioEmpleado
+  ServicioDistribuidorImpl --> [repositorioDistribuidor 1] RepositorioDistribuidor
+  ServicioDistribuidorImpl -right-> [servicioCliente 1] ServicioCliente
+  RepositorioEmpleado ..> CriterioBusquedaEmpleado : <<use>>
+  RepositorioDistribuidor ..> CriterioBusquedaDistribuidor : <<use>>
+  RepositorioEmpleado --> Empleado : gestiona persistencia de
+  RepositorioDistribuidor --> Distribuidor : gestiona persistencia de
+  Empleado <|-- AgenteSoporte : {incomplete, disjoint}
+  Contratante <|-- Distribuidor
+  Distribuidor [distribuidor 0..1] --> [cartera 0..*] Cliente
+notas:
+- clase: Distribuidor
+  lado: right
+  texto: |
+    {derive: totalDominiosActivos =
+      cartera.sitiosWeb.dominios
+      ->select(d | d.estaActivo())->size()}

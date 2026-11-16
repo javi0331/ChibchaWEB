@@ -1,0 +1,167 @@
+package co.edu.udistrital.chibchaweb.configuracion;
+
+import co.edu.udistrital.chibchaweb.mod01.dominio.catalogo.PaqueteHosting;
+import co.edu.udistrital.chibchaweb.mod01.dominio.catalogo.PlanPago;
+import co.edu.udistrital.chibchaweb.mod01.dominio.clientes.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.clientes.TipoDocumento;
+import co.edu.udistrital.chibchaweb.mod01.dominio.sitios.Plataforma;
+import co.edu.udistrital.chibchaweb.mod01.dominio.sitios.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.repositorio.RepositorioCliente;
+import co.edu.udistrital.chibchaweb.mod01.repositorio.RepositorioPaqueteHosting;
+import co.edu.udistrital.chibchaweb.mod01.repositorio.RepositorioPlanPago;
+import co.edu.udistrital.chibchaweb.mod01.repositorio.RepositorioSitioWeb;
+import co.edu.udistrital.chibchaweb.mod02.dominio.empleados.Empleado;
+import co.edu.udistrital.chibchaweb.mod02.repositorio.RepositorioEmpleado;
+import co.edu.udistrital.chibchaweb.mod05.dominio.ContactoDominio;
+import co.edu.udistrital.chibchaweb.mod05.dominio.EstadoSolicitud;
+import co.edu.udistrital.chibchaweb.mod05.dominio.Registrador;
+import co.edu.udistrital.chibchaweb.mod05.dominio.SolicitudDominio;
+import co.edu.udistrital.chibchaweb.mod05.dominio.TipoContacto;
+import co.edu.udistrital.chibchaweb.mod05.dominio.TipoSolicitud;
+import co.edu.udistrital.chibchaweb.mod05.repositorio.RepositorioRegistrador;
+import co.edu.udistrital.chibchaweb.mod05.repositorio.RepositorioSolicitudDominio;
+import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
+import co.edu.udistrital.chibchaweb.mod09.repositorio.FuncionHash;
+import co.edu.udistrital.chibchaweb.mod09.repositorio.RepositorioCuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.repositorio.RepositorioRol;
+import co.edu.udistrital.chibchaweb.trv01.Direccion;
+import co.edu.udistrital.chibchaweb.trv01.Fecha;
+import co.edu.udistrital.chibchaweb.trv01.FechaHora;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+@Component
+public class CargadorDatosSemilla implements ApplicationRunner {
+
+    private static final Logger LOG = LoggerFactory.getLogger(CargadorDatosSemilla.class);
+    private static final String CONTRASENIA_SEMILLA = "Chibcha2026*";
+
+    private final RepositorioRol repositorioRol;
+    private final RepositorioCuentaUsuario repositorioCuenta;
+    private final RepositorioCliente repositorioCliente;
+    private final RepositorioEmpleado repositorioEmpleado;
+    private final RepositorioPaqueteHosting repositorioPaquete;
+    private final RepositorioPlanPago repositorioPlan;
+    private final RepositorioSitioWeb repositorioSitioWeb;
+    private final RepositorioRegistrador repositorioRegistrador;
+    private final RepositorioSolicitudDominio repositorioSolicitud;
+    private final FuncionHash funcionHash;
+
+    public CargadorDatosSemilla(RepositorioRol repositorioRol, RepositorioCuentaUsuario repositorioCuenta,
+                                RepositorioCliente repositorioCliente, RepositorioEmpleado repositorioEmpleado,
+                                RepositorioPaqueteHosting repositorioPaquete, RepositorioPlanPago repositorioPlan,
+                                RepositorioSitioWeb repositorioSitioWeb, RepositorioRegistrador repositorioRegistrador,
+                                RepositorioSolicitudDominio repositorioSolicitud, FuncionHash funcionHash) {
+        this.repositorioRol = repositorioRol;
+        this.repositorioCuenta = repositorioCuenta;
+        this.repositorioCliente = repositorioCliente;
+        this.repositorioEmpleado = repositorioEmpleado;
+        this.repositorioPaquete = repositorioPaquete;
+        this.repositorioPlan = repositorioPlan;
+        this.repositorioSitioWeb = repositorioSitioWeb;
+        this.repositorioRegistrador = repositorioRegistrador;
+        this.repositorioSolicitud = repositorioSolicitud;
+        this.funcionHash = funcionHash;
+    }
+
+    @Override
+    @Transactional
+    public void run(ApplicationArguments args) {
+        if (repositorioRol.buscarPorNombre("CONTRATANTE").isPresent()) {
+            LOG.info("Datos semilla ya cargados; no se modifican.");
+            return;
+        }
+        Rol contratante = repositorioRol.guardar(new Rol("CONTRATANTE", "Común a clientes y distribuidores", null));
+        Rol cliente = repositorioRol.guardar(new Rol("CLIENTE", "Perfil propio y sitios web", contratante));
+        repositorioRol.guardar(new Rol("DISTRIBUIDOR", "Cartera de clientes y comisiones", contratante));
+        Rol empleado = repositorioRol.guardar(new Rol("EMPLEADO", "Perfiles, consultas y solicitudes de dominio", null));
+        repositorioRol.guardar(new Rol("AGENTE_SOPORTE", "Atención y escalamiento de tickets", empleado));
+        repositorioRol.guardar(new Rol("RESPONSABLE_FINANCIERO", "Cobros, liquidaciones y cheques", empleado));
+        Rol administrador = repositorioRol.guardar(new Rol("ADMINISTRADOR",
+                "Seguridad, empleados, catálogo y migración", empleado));
+
+        repositorioPaquete.guardar(new PaqueteHosting("Chibcha-Plata", "Hospedaje de entrada para sitios personales"));
+        PaqueteHosting oro = repositorioPaquete.guardar(new PaqueteHosting("Chibcha-Oro", "Hospedaje para pequeños negocios"));
+        repositorioPaquete.guardar(new PaqueteHosting("Chibcha-Platino", "Hospedaje de alto tráfico para empresas"));
+
+        repositorioPlan.guardar(new PlanPago("Mensual", 1));
+        repositorioPlan.guardar(new PlanPago("Trimestral", 3));
+        repositorioPlan.guardar(new PlanPago("Semestral", 6));
+        PlanPago anual = repositorioPlan.guardar(new PlanPago("Anual", 12));
+
+        Direccion direccionLaura = new Direccion("Calle 11 # 10-35", "Sogamoso", "Boyacá", "152210", "CO");
+        Cliente laura = repositorioCliente.guardar(new Cliente(TipoDocumento.CC, "1052345678", "Laura Marcela",
+                "Gómez Ruiz", "laura.gomez@correo.co", "+573001234567", direccionLaura, new Fecha(2026, 9, 1)));
+        SitioWeb tiendaLaura = new SitioWeb("tiendalaura", Plataforma.UNIX, oro, anual, new Fecha(2026, 9, 1));
+        laura.agregarSitioWeb(tiendaLaura);
+        tiendaLaura = repositorioSitioWeb.guardar(tiendaLaura);
+
+        Empleado andres = new Empleado(TipoDocumento.CC, "1057598321", "Andrés", "Mora",
+                "andres.mora@chibchaweb.com", "+573104567890", "Administrador de plataforma", new Fecha(2025, 2, 3));
+        andres.cambiarCargo("Administrador de plataforma", "Tecnología");
+        andres = repositorioEmpleado.guardar(andres);
+
+        CuentaUsuario cuentaLaura = crearCuenta(laura.getCorreo(), cliente);
+        cuentaLaura.vincularContratante(laura);
+        repositorioCuenta.guardar(cuentaLaura);
+        CuentaUsuario cuentaAndres = crearCuenta(andres.getCorreo(), administrador);
+        cuentaAndres.vincularEmpleado(andres);
+        repositorioCuenta.guardar(cuentaAndres);
+
+        Registrador registroAndino = new Registrador("Registro Andino S.A.S.",
+                "https://epp.registroandino.com.co/solicitudes", "boveda:registradores/registro-andino", ".co");
+        registroAndino.agregarExtension(".com.co");
+        registroAndino = repositorioRegistrador.guardar(registroAndino);
+        Registrador domiNet = new Registrador("DomiNet Global",
+                "https://api.dominetglobal.net/v1/requests", "boveda:registradores/dominet-global", ".com");
+        domiNet.agregarExtension(".net");
+        domiNet.agregarExtension(".org");
+        domiNet = repositorioRegistrador.guardar(domiNet);
+
+        SolicitudDominio rechazada = new SolicitudDominio("SD-2026-000052", TipoSolicitud.REGISTRO, "mitienda.net", 1,
+                laura, tiendaLaura, domiNet, titular(laura));
+        rechazada.setFechaSolicitud(fechaHora(2026, 9, 21, 14, 40));
+        rechazada.registrarEnvio("RA-55871", fechaHora(2026, 9, 21, 15, 4));
+        rechazada.registrarRespuesta(EstadoSolicitud.RECHAZADA, "2302", "El nombre de dominio ya está registrado.",
+                fechaHora(2026, 9, 22, 13, 31));
+        repositorioSolicitud.guardar(rechazada);
+
+        SolicitudDominio enTramite = new SolicitudDominio("SD-2026-000064", TipoSolicitud.TRANSFERENCIA,
+                "lauragomez.com", 1, laura, tiendaLaura, domiNet, titular(laura));
+        enTramite.setCodigoAutorizacionTransferencia("Tr4nsf-8KQ2-ZP61");
+        enTramite.setFechaSolicitud(fechaHora(2026, 10, 9, 16, 12));
+        enTramite.registrarEnvio("DN-20261009-4471", fechaHora(2026, 10, 9, 17, 30));
+        enTramite.registrarRespuesta(EstadoSolicitud.EN_TRAMITE, "1001",
+                "Transferencia recibida; esperando confirmación del proveedor actual.", fechaHora(2026, 10, 10, 14, 0));
+        repositorioSolicitud.guardar(enTramite);
+
+        SolicitudDominio aprobada = new SolicitudDominio("SD-2026-000071", TipoSolicitud.REGISTRO, "sugamuxi.co", 2,
+                laura, tiendaLaura, registroAndino, titular(laura));
+        aprobada.setFechaSolicitud(fechaHora(2026, 10, 14, 13, 5));
+        aprobada.registrarEnvio("RA-56210", fechaHora(2026, 10, 14, 13, 20));
+        aprobada.registrarRespuesta(EstadoSolicitud.APROBADA, "1000", "Dominio registrado correctamente.",
+                fechaHora(2026, 10, 15, 14, 2));
+        repositorioSolicitud.guardar(aprobada);
+
+        LOG.info("Datos semilla cargados: 7 roles, 2 cuentas, 2 registradores, 3 solicitudes.");
+    }
+
+    private CuentaUsuario crearCuenta(String correo, Rol rol) {
+        String sal = funcionHash.generarSal();
+        return new CuentaUsuario(correo, funcionHash.calcular(CONTRASENIA_SEMILLA, sal), sal, rol);
+    }
+
+    private ContactoDominio titular(Cliente cliente) {
+        return new ContactoDominio(TipoContacto.TITULAR, cliente.obtenerNombreCompleto(), null,
+                cliente.getCorreo(), cliente.getTelefono(), cliente.getDireccion());
+    }
+
+    private static FechaHora fechaHora(int anio, int mes, int dia, int hora, int minuto) {
+        return new FechaHora(new Fecha(anio, mes, dia), hora, minuto, 0);
+    }
+}

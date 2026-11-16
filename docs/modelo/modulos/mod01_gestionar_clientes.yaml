@@ -1,0 +1,451 @@
+clave: mod01_gestionar_clientes
+modulo: MOD-01
+nombre: Gestión de Clientes
+cu: CU-01 a CU-09 y CU-53 (fachada)
+clases:
+- n: ServicioCliente
+  tipo: interfaz
+  capa: servicio
+  desc: Operaciones del ciclo de vida del perfil de cliente. Es la única puerta de entrada al cliente para la IGU y para los demás módulos.
+  m: |
+    + crear(cliente : Cliente) : Cliente | Persiste un cliente nuevo después de comprobar que su dirección y su medio de pago son válidos y que el documento no está registrado; si la base de datos no responde, el repositorio lo deja en el archivo de contingencia | CU-01
+    + actualizar(cliente : Cliente) : Cliente | Guarda los cambios de datos personales o de dirección, validando de nuevo la dirección si cambió | CU-04
+    + agregarMedioPago(idCliente : Integer, medioPago : MedioPago) : void | Valida y agrega una tarjeta al cliente | CU-04
+    + retirarMedioPago(idCliente : Integer, idMedioPago : Integer) : void | Retira una tarjeta sin dejar al cliente activo sin medio de pago | CU-04
+    + darDeBaja(idCliente : Integer) : void | Consulta las restricciones de baja (cobros pendientes, tickets abiertos) y los dominios activos; si no hay impedimentos, inactiva el perfil y destruye sus medios de pago | CU-05
+    + buscarPorId(idCliente : Integer) : Cliente [0..1] | Recupera el cliente con sus sitios web y dominios para la vista detallada | CU-18
+    + buscar(criterio : CriterioBusquedaCliente) : Cliente [0..*] | Devuelve una página de clientes que cumplen el criterio, para la vista básica | CU-17
+- n: ServicioSitioWeb
+  tipo: interfaz
+  capa: servicio
+  desc: Operaciones sobre los sitios web contratados por los clientes y su relación con el ciclo de cobro y con los dominios.
+  m: |
+    + registrar(idCliente : Integer, sitioWeb : SitioWeb) : SitioWeb | Asocia un sitio web nuevo al cliente y lo persiste | CU-06
+    + actualizar(sitioWeb : SitioWeb) : SitioWeb | Guarda el cambio de paquete, plan o plataforma de un sitio | CU-07
+    + darDeBaja(idSitioWeb : Integer) : void | Cambia el sitio a DADO_DE_BAJA; conserva el histórico | CU-08
+    + buscarPorCliente(idCliente : Integer) : SitioWeb [0..*] | Lista los sitios de un cliente | CU-18
+    + listarPorCobrar(fecha : Fecha) : SitioWeb [0..*] | Lista los sitios activos cuya fecha de próximo cobro es igual o anterior a la fecha dada; la usa MOD-04 | CU-23
+    + registrarCobroGenerado(idSitioWeb : Integer) : void | Avanza la fecha de próximo cobro del sitio un periodo de su plan, después de que MOD-04 genera la orden | CU-23
+    + asociarDominio(idSitioWeb : Integer, dominio : Dominio) : void | Agrega al sitio el dominio aprobado por el registrador; la invoca MOD-05 | CU-31
+- n: ServicioCatalogo
+  tipo: interfaz
+  capa: servicio
+  desc: Administración del catálogo de paquetes de hosting, planes de pago y tarifas por combinación paquete–plan.
+  m: |
+    + crearPaquete(paquete : PaqueteHosting) : PaqueteHosting | Registra un paquete de hosting | CU-09
+    + actualizarPaquete(paquete : PaqueteHosting) : PaqueteHosting | Guarda los cambios o la desactivación de un paquete | CU-09
+    + crearPlan(plan : PlanPago) : PlanPago | Registra un plan de pago | CU-09
+    + actualizarPlan(plan : PlanPago) : PlanPago | Guarda los cambios o la desactivación de un plan | CU-09
+    + fijarTarifa(idPaquete : Integer, idPlan : Integer, valor : Dinero, fechaVigencia : Fecha) : Tarifa | Crea o actualiza la tarifa de la combinación paquete–plan | CU-09
+    + listarPaquetesActivos() : PaqueteHosting [0..*] | Lista los paquetes que se pueden contratar | CU-06, CU-09
+    + listarPlanesActivos() : PlanPago [0..*] | Lista los planes que se pueden elegir | CU-06, CU-09
+- n: RestriccionBajaCliente
+  tipo: interfaz
+  capa: servicio
+  desc: Interfaz separada (inversión de dependencias, la D de SOLID) que implementan los módulos que pueden impedir la baja de un cliente (MOD-04 por cobros pendientes, MOD-07 por tickets abiertos). Así MOD-01 no depende de ellos y no hay dependencias cíclicas entre módulos (RNF-12); un impedimento nuevo se agrega con una clase nueva, sin modificar MOD-01.
+  m: |
+    + obtenerImpedimento(idCliente : Integer) : String [0..1] | Devuelve la descripción del motivo que impide dar de baja al cliente, o nada si no hay impedimento | CU-05
+- n: ServicioClienteImpl
+  capa: servicio
+  ocultar: true
+  realiza: ServicioCliente
+  desc: Clase realizadora de ServicioCliente. Coordina repositorio y dominio; no contiene reglas del concepto cliente, que viven en el dominio.
+  a: |
+    - repositorioCliente : RepositorioCliente | Repositorio de clientes, inyectado por el constructor | asoc
+    - restricciones : RestriccionBajaCliente [0..*] | Implementaciones de los otros módulos que se consultan antes de una baja | asoc
+  m: |
+    + ServicioClienteImpl(repositorioCliente : RepositorioCliente, restricciones : RestriccionBajaCliente [0..*]) | Recibe sus dependencias (inyección por constructor)
+- n: ServicioSitioWebImpl
+  capa: servicio
+  ocultar: true
+  realiza: ServicioSitioWeb
+  desc: Clase realizadora de ServicioSitioWeb.
+  a: |
+    - repositorioSitioWeb : RepositorioSitioWeb | Repositorio de sitios web | asoc
+    - repositorioCliente : RepositorioCliente | Repositorio de clientes, para cargar al titular del sitio | asoc
+  m: |
+    + ServicioSitioWebImpl(repositorioSitioWeb : RepositorioSitioWeb, repositorioCliente : RepositorioCliente) | Recibe sus dependencias (inyección por constructor)
+- n: ServicioCatalogoImpl
+  capa: servicio
+  ocultar: true
+  realiza: ServicioCatalogo
+  desc: Clase realizadora de ServicioCatalogo.
+  a: |
+    - repositorioPaquete : RepositorioPaqueteHosting | Repositorio de paquetes | asoc
+    - repositorioPlan : RepositorioPlanPago | Repositorio de planes | asoc
+  m: |
+    + ServicioCatalogoImpl(repositorioPaquete : RepositorioPaqueteHosting, repositorioPlan : RepositorioPlanPago) | Recibe sus dependencias (inyección por constructor)
+- n: RepositorioCliente
+  tipo: interfaz
+  capa: repositorio
+  desc: Repositorio (Fowler) de la raíz Cliente; persiste también sus partes (medios de pago y autorizaciones). Su implementación la provee el framework (Data Mapper); en contingencia se envuelve con RepositorioClienteProxy.
+  m: |
+    + guardar(cliente : Cliente) : Cliente | Inserta un cliente nuevo y devuelve la instancia con id asignado
+    + actualizar(cliente : Cliente) : Cliente | Guarda los cambios de un cliente existente
+    + buscarPorId(id : Integer) : Cliente [0..1] | Busca por identificador
+    + buscarPorDocumento(tipo : TipoDocumento, numero : String) : Cliente [0..1] | Busca por documento; se usa para impedir duplicados
+    + buscarPorCriterio(criterio : CriterioBusquedaCliente) : Cliente [0..*] | Ejecuta el objeto de consulta y devuelve una página de resultados
+- n: RepositorioSitioWeb
+  tipo: interfaz
+  capa: repositorio
+  desc: Repositorio de la raíz SitioWeb. En contingencia se envuelve con RepositorioSitioWebProxy.
+  m: |
+    + guardar(sitioWeb : SitioWeb) : SitioWeb | Inserta un sitio web nuevo
+    + actualizar(sitioWeb : SitioWeb) : SitioWeb | Guarda los cambios de un sitio web
+    + buscarPorId(id : Integer) : SitioWeb [0..1] | Busca por identificador
+    + buscarPorCliente(idCliente : Integer) : SitioWeb [0..*] | Sitios web de un cliente
+    + buscarPorCobrar(fecha : Fecha) : SitioWeb [0..*] | Sitios activos con fecha de próximo cobro menor o igual a la fecha
+- n: RepositorioPaqueteHosting
+  tipo: interfaz
+  capa: repositorio
+  desc: Repositorio de la raíz PaqueteHosting; persiste también sus tarifas.
+  m: |
+    + guardar(paquete : PaqueteHosting) : PaqueteHosting | Inserta un paquete nuevo
+    + actualizar(paquete : PaqueteHosting) : PaqueteHosting | Guarda los cambios de un paquete y sus tarifas
+    + buscarPorId(id : Integer) : PaqueteHosting [0..1] | Busca por identificador
+    + listarActivos() : PaqueteHosting [0..*] | Paquetes con activo = true
+- n: RepositorioPlanPago
+  tipo: interfaz
+  capa: repositorio
+  desc: Repositorio de la raíz PlanPago.
+  m: |
+    + guardar(plan : PlanPago) : PlanPago | Inserta un plan nuevo
+    + actualizar(plan : PlanPago) : PlanPago | Guarda los cambios de un plan
+    + buscarPorId(id : Integer) : PlanPago [0..1] | Busca por identificador
+    + listarActivos() : PlanPago [0..*] | Planes con activo = true
+- n: CriterioBusquedaCliente
+  capa: repositorio
+  desc: Objeto de consulta (Query Object, Fowler) con los filtros de la búsqueda de clientes (RF-15). No es persistente, por eso no tiene id. Los filtros vacíos no restringen.
+  a: |
+    - numeroDocumento : String [0..1] | Número de documento exacto
+    - nombre : String [0..1] | Texto contenido en nombres o apellidos, sin distinguir mayúsculas
+    - codigoPais : String [0..1] | País de la dirección, código ISO 3166-1 alfa-2 (CO, EC, PE, ...)
+    - nombreDominio : String [0..1] | Dominio asociado a alguno de sus sitios web
+    - estado : EstadoContratante [0..1] | {ACTIVO, INACTIVO}
+    - pagina : Integer = 1 | Número de página solicitada; entero >= 1
+    - tamanioPagina : Integer = 20 | Registros por página (RNF-05); entero entre 1 y 100
+  m: |
+    + CriterioBusquedaCliente(pagina : Integer) | Crea un criterio sin filtros para la página indicada
+    + estaVacio() : Boolean | Indica si no se fijó ningún filtro | CU-17
+- n: Contratante
+  tipo: abstracta
+  capa: dominio
+  desc: Persona o empresa que contrata servicios con ChibchaWEB y le paga (cliente directo o distribuidor autorizado). Reúne lo que ambos comparten, de modo que las órdenes de cobro, los tickets y las cuentas de usuario se relacionan con un solo tipo.
+  a: |
+    - id : Integer | Identificador asignado por la base de datos; entero > 0
+    - tipoDocumento : TipoDocumento | {CC, CE, NIT, PASAPORTE}
+    - numeroDocumento : String | Número del documento; 5 a 20 caracteres alfanuméricos; único por tipo
+    - correo : String | Correo de contacto y de notificaciones; formato usuario@dominio
+    - telefono : String | Teléfono con indicativo internacional (E.164), por ejemplo +573001234567
+    - direccion : Direccion | Dirección postal validada (ver Direccion)
+    - estado : EstadoContratante | {ACTIVO, INACTIVO}; la baja es lógica
+    - fechaRegistro : Fecha | Fecha de creación del perfil
+    - mediosPago : MedioPago [0..*] | Medios de pago del contratante (composición: se destruyen con él); al menos uno mientras esté ACTIVO | asoc
+  m: |
+    # Contratante(tipoDocumento : TipoDocumento, numeroDocumento : String, correo : String, telefono : String, direccion : Direccion, medioPago : MedioPago) | Inicializa los datos comunes con el primer medio de pago; protegido porque la clase es abstracta
+    + actualizarContacto(correo : String, telefono : String) : void | Cambia correo y teléfono | CU-04, CU-14
+    + cambiarDireccion(direccion : Direccion) : void | Reemplaza la dirección si direccion.esValida(); si no, rechaza el cambio | CU-02, CU-04
+    + agregarMedioPago(medioPago : MedioPago) : void | Agrega el medio a la colección si medioPago.esValido() | CU-03, CU-04
+    + retirarMedioPago(idMedioPago : Integer) : void | Retira el medio indicado; rechaza retirar el último si el contratante está ACTIVO | CU-04
+    + obtenerMedioPagoVigente() : MedioPago [0..1] | Devuelve el primer medio de pago de la colección que sigue siendo válido | CU-24
+    + darDeBaja() : void | Pasa el estado a INACTIVO y destruye los medios de pago | CU-05
+    + estaActivo() : Boolean | Indica si estado = ACTIVO
+- n: Cliente
+  capa: dominio
+  hereda: Contratante
+  desc: Cliente de ChibchaWEB (persona natural o jurídica) que contrata hospedaje para uno o varios sitios web. Puede ser cliente directo o pertenecer a la cartera de un distribuidor.
+  a: |
+    - nombres : String | Nombres o razón social; 1 a 80 caracteres
+    - apellidos : String | Apellidos; 0 a 80 caracteres (vacío para personas jurídicas)
+    - autorizaciones : AutorizacionTratamientoDatos [1..*] | Autorizaciones de tratamiento de datos aceptadas (composición) | asoc
+    - sitiosWeb : SitioWeb [0..*] | Sitios web contratados por el cliente | asoc
+  m: |
+    + Cliente(tipoDocumento : TipoDocumento, numeroDocumento : String, nombres : String, apellidos : String, correo : String, telefono : String, direccion : Direccion, medioPago : MedioPago, autorizacion : AutorizacionTratamientoDatos) | Crea el cliente con el mínimo que exigen las multiplicidades: un medio de pago y una autorización | CU-01
+    + actualizarNombres(nombres : String, apellidos : String) : void | Corrige nombres y apellidos | CU-04
+    + registrarAutorizacion(autorizacion : AutorizacionTratamientoDatos) : void | Agrega una autorización cuando cambia la versión de la política | CU-04
+    + agregarSitioWeb(sitioWeb : SitioWeb) : void | Agrega el sitio a la colección y fija al cliente como su titular | CU-06
+    + tieneDominiosActivos() : Boolean | Recorre sitiosWeb y sus dominios; verdadero si alguno está ACTIVO | CU-05
+- n: AutorizacionTratamientoDatos
+  capa: dominio
+  desc: Constancia de que el cliente aceptó la política de tratamiento de datos personales vigente (Ley 1581 de 2012).
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - versionPolitica : String | Versión de la política aceptada, por ejemplo "2026.1"
+    - fechaAceptacion : FechaHora | Momento de la aceptación, en UTC
+  m: |
+    + AutorizacionTratamientoDatos(versionPolitica : String, fechaAceptacion : FechaHora) | Registra la aceptación | CU-01
+- n: TipoDocumento
+  tipo: enumeracion
+  capa: dominio
+  desc: Tipos de documento de identidad aceptados.
+  lit: |
+    CC | Cédula de ciudadanía
+    CE | Cédula de extranjería
+    NIT | Número de identificación tributaria (personas jurídicas y distribuidores)
+    PASAPORTE | Pasaporte (clientes de otros países)
+- n: EstadoContratante
+  tipo: enumeracion
+  capa: dominio
+  desc: Estado del perfil de un contratante; la baja es lógica.
+  lit: |
+    ACTIVO | Puede contratar, ser cobrado y operar en el sistema
+    INACTIVO | Dado de baja; se conserva el histórico
+- n: SitioWeb
+  capa: dominio
+  desc: Sitio web de un cliente hospedado por ChibchaWEB con un paquete, una plataforma y un plan de pago.
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - nombre : String | Nombre del sitio; 1 a 100 caracteres
+    - plataforma : Plataforma | {WINDOWS, UNIX}
+    - estado : EstadoSitioWeb | {ACTIVO, SUSPENDIDO, DADO_DE_BAJA}
+    - fechaContratacion : Fecha | Fecha de inicio del servicio
+    - fechaProximoCobro : Fecha | Próxima fecha de facturación; fechaContratacion + n periodos del plan
+    - titular : Cliente | Cliente dueño del sitio | asoc
+    - paquete : PaqueteHosting | Paquete contratado | asoc
+    - plan : PlanPago | Plan de pago elegido | asoc
+    - dominios : Dominio [0..*] | Dominios que apuntan al sitio | asoc
+  m: |
+    + SitioWeb(nombre : String, plataforma : Plataforma, paquete : PaqueteHosting, plan : PlanPago, fechaContratacion : Fecha) | Crea el sitio ACTIVO; la fecha de próximo cobro es la de contratación | CU-06
+    + cambiarPaquete(paquete : PaqueteHosting) : void | Cambia el paquete si está activo | CU-07
+    + cambiarPlan(plan : PlanPago) : void | Cambia el plan si está activo | CU-07
+    + cambiarPlataforma(plataforma : Plataforma) : void | Cambia la plataforma | CU-07
+    + agregarDominio(dominio : Dominio) : void | Agrega un dominio a la colección | CU-31
+    + retirarDominio(idDominio : Integer) : void | Retira un dominio de la colección | CU-07
+    + calcularValorPeriodo() : Dinero | Valor de un periodo: paquete.obtenerTarifa(plan).valor | CU-23
+    + estaPorCobrar(fecha : Fecha) : Boolean | Verdadero si está ACTIVO y fechaProximoCobro <= fecha | CU-23
+    + avanzarFechaProximoCobro() : void | Suma plan.mesesPeriodo meses a fechaProximoCobro | CU-23
+    + darDeBaja() : void | Pasa el estado a DADO_DE_BAJA | CU-08
+- n: Dominio
+  capa: dominio
+  desc: Nombre de dominio registrado ante un registrador externo y asociado a un sitio web. ChibchaWEB no es registrador; solo guarda el resultado.
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - nombre : String | Nombre completo en minúsculas, por ejemplo "tienda.com.co"; 4 a 253 caracteres
+    - estado : EstadoDominio | {ACTIVO, VENCIDO, CANCELADO}
+    - fechaRegistro : Fecha | Fecha de registro o de transferencia aprobada
+    - fechaVencimiento : Fecha | Fecha hasta la que está pagado el dominio; posterior a fechaRegistro
+  m: |
+    + Dominio(nombre : String, fechaRegistro : Fecha, fechaVencimiento : Fecha) | Crea el dominio ACTIVO con la respuesta del registrador | CU-31
+    + obtenerExtension() : String | Devuelve la extensión (".com", ".com.co", ...) | CU-29
+    + cambiarEstado(estado : EstadoDominio) : void | Actualiza el estado del dominio | CU-31
+    + estaActivo() : Boolean | Indica si estado = ACTIVO | CU-05, CU-15
+- n: EstadoSitioWeb
+  tipo: enumeracion
+  capa: dominio
+  desc: Estado del servicio de hospedaje de un sitio web.
+  lit: |
+    ACTIVO | En servicio y sujeto a cobro
+    SUSPENDIDO | Fuera de servicio temporalmente (por ejemplo, por pago rechazado)
+    DADO_DE_BAJA | Terminado; se conserva el histórico
+- n: Plataforma
+  tipo: enumeracion
+  capa: dominio
+  desc: Sistema operativo del servidor que hospeda el sitio.
+  lit: |
+    WINDOWS | Servidor Windows
+    UNIX | Servidor Unix
+- n: EstadoDominio
+  tipo: enumeracion
+  capa: dominio
+  desc: Estado de un dominio frente a su registrador.
+  lit: |
+    ACTIVO | Registrado y vigente
+    VENCIDO | No se renovó antes de fechaVencimiento
+    CANCELADO | Cancelado o transferido a otro proveedor
+- n: PaqueteHosting
+  capa: dominio
+  desc: Paquete de hospedaje ofrecido (Chibcha-Platino, Chibcha-Plata, Chibcha-Oro). Para agregar un paquete basta con crear una instancia nueva; no se requieren clases nuevas.
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - nombre : String | Nombre comercial, único; por ejemplo "Chibcha-Oro"
+    - descripcion : String | Características del paquete; hasta 500 caracteres
+    - activo : Boolean | true si se puede contratar
+    - planes : PlanPago [0..*] | Planes con los que se vende el paquete | asoc
+    - tarifas : Tarifa [0..*] | Objetos de la clase asociación Tarifa, uno por plan | asoc
+  m: |
+    + PaqueteHosting(nombre : String, descripcion : String) | Crea el paquete activo y sin tarifas | CU-09
+    + modificar(nombre : String, descripcion : String) : void | Cambia nombre y descripción | CU-09
+    + fijarTarifa(plan : PlanPago, valor : Dinero, fechaVigencia : Fecha) : void | Crea la tarifa del plan o actualiza la existente | CU-09
+    + obtenerTarifa(plan : PlanPago) : Tarifa [0..1] | Busca en tarifas la del plan dado | CU-23
+    + desactivar() : void | activo = false; los sitios existentes conservan el paquete | CU-09
+- n: PlanPago
+  capa: dominio
+  desc: Periodicidad de cobro (mensual, trimestral, semestral, anual).
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - nombre : String | Nombre del plan, único; por ejemplo "Trimestral"
+    - mesesPeriodo : Integer | Meses que cubre cada cobro; {1, 3, 6, 12}
+    - activo : Boolean | true si se puede elegir
+  m: |
+    + PlanPago(nombre : String, mesesPeriodo : Integer) | Crea el plan activo | CU-09
+    + modificar(nombre : String, mesesPeriodo : Integer) : void | Cambia nombre y periodicidad | CU-09
+    + desactivar() : void | activo = false | CU-09
+- n: Tarifa
+  capa: dominio
+  desc: Clase asociación entre PaqueteHosting y PlanPago; guarda el valor que se cobra por un periodo de esa combinación.
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - valor : Dinero | Valor por periodo; monto > 0
+    - fechaVigencia : Fecha | Fecha desde la cual aplica el valor
+  m: |
+    + Tarifa(valor : Dinero, fechaVigencia : Fecha) | Crea la tarifa | CU-09
+    + actualizarValor(valor : Dinero, fechaVigencia : Fecha) : void | Cambia el valor desde la fecha dada | CU-09
+- n: MedioPago
+  tipo: abstracta
+  capa: dominio
+  desc: Medio con el que un contratante paga. Es abstracta para admitir cheques personales en el futuro (RNF-13) agregando una subclase, sin modificar las existentes.
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - fechaRegistro : Fecha | Fecha en que se registró el medio
+  m: |
+    # MedioPago() | Inicializa la fecha de registro; protegido porque la clase es abstracta
+    {abstract} + esValido() : Boolean | Indica si el medio puede usarse para cobrar; lo define cada subclase | CU-03
+- n: TarjetaCredito
+  tipo: abstracta
+  capa: dominio
+  hereda: MedioPago
+  desc: Tarjeta de crédito. Aplica el patrón Método Plantilla - esValido() fija el orden de los seis pasos de validación; tres son comunes y tres los define cada franquicia. Para aceptar una franquicia nueva basta con agregar una subclase.
+  a: |
+    - numero : String | Número de la tarjeta, 13 a 19 dígitos; se cifra al persistir (RNF-03) y nunca se muestra completo
+    - nombreTitular : String | Nombre impreso en la tarjeta; 2 a 60 caracteres
+    - mesVencimiento : Integer | Mes de vencimiento; 1 a 12
+    - anioVencimiento : Integer | Año de vencimiento con cuatro dígitos; >= año actual
+  m: |
+    # TarjetaCredito(numero : String, nombreTitular : String, mesVencimiento : Integer, anioVencimiento : Integer) | Inicializa los datos comunes; protegido porque la clase es abstracta
+    + esValido() : Boolean {leaf} | Método plantilla, final (no se puede sobrescribir) - ejecuta los seis pasos en orden y devuelve false en el primero que falle | CU-03
+    # esFechaVencimientoValida() : Boolean | Paso 1, común - el vencimiento no es anterior al mes actual | CU-03
+    {abstract} # esLongitudValida() : Boolean | Paso 2, propio de cada franquicia - cantidad de dígitos | CU-03
+    {abstract} # esPrefijoValido() : Boolean | Paso 3, propio de cada franquicia - dígitos iniciales | CU-03
+    # tieneCaracteresValidos() : Boolean | Paso 4, común - solo dígitos y titular diligenciado | CU-03
+    # esDigitoControlValido() : Boolean | Paso 5, común - algoritmo de Luhn | CU-03
+    {abstract} # estaCuentaAlDia() : Boolean | Paso 6, propio de cada franquicia - lo resuelve la franquicia por su API; ChibchaWEB no lo valida por sí misma | CU-03
+    + obtenerNumeroEnmascarado() : String | Devuelve solo los últimos cuatro dígitos, por ejemplo "**** 1234" (RNF-03)
+- n: TarjetaVisa
+  capa: dominio
+  hereda: TarjetaCredito
+  desc: Tarjeta de la franquicia VISA.
+  m: |
+    + TarjetaVisa(numero : String, nombreTitular : String, mesVencimiento : Integer, anioVencimiento : Integer) | Crea la tarjeta | CU-01, CU-04
+    # esLongitudValida() : Boolean | 13 o 16 dígitos | CU-03
+    # esPrefijoValido() : Boolean | Empieza por 4 | CU-03
+    # estaCuentaAlDia() : Boolean | Consulta a VISA mediante su API | CU-03
+- n: TarjetaMastercard
+  capa: dominio
+  hereda: TarjetaCredito
+  desc: Tarjeta de la franquicia MASTERCARD.
+  m: |
+    + TarjetaMastercard(numero : String, nombreTitular : String, mesVencimiento : Integer, anioVencimiento : Integer) | Crea la tarjeta | CU-01, CU-04
+    # esLongitudValida() : Boolean | 16 dígitos | CU-03
+    # esPrefijoValido() : Boolean | Empieza por 51 a 55 | CU-03
+    # estaCuentaAlDia() : Boolean | Consulta a MASTERCARD mediante su API | CU-03
+- n: TarjetaDiners
+  capa: dominio
+  hereda: TarjetaCredito
+  desc: Tarjeta de la franquicia DINERS.
+  m: |
+    + TarjetaDiners(numero : String, nombreTitular : String, mesVencimiento : Integer, anioVencimiento : Integer) | Crea la tarjeta | CU-01, CU-04
+    # esLongitudValida() : Boolean | 14 dígitos | CU-03
+    # esPrefijoValido() : Boolean | Empieza por 30, 36 o 38 | CU-03
+    # estaCuentaAlDia() : Boolean | Consulta a DINERS mediante su API | CU-03
+- n: Direccion
+  tipo: datatype
+  capa: dominio
+  desc: Dirección postal. Contempla Colombia, países vecinos y África - por eso el código postal es opcional.
+  a: |
+    - lineaDireccion : String | Calle, número y complemento; 5 a 150 caracteres
+    - ciudad : String | Ciudad o municipio; 2 a 80 caracteres
+    - region : String | Departamento, provincia o estado; 2 a 80 caracteres
+    - codigoPostal : String [0..1] | Código postal, con el formato del país cuando el país lo usa
+    - codigoPais : String | País, código ISO 3166-1 alfa-2 (CO, EC, VE, PE, BR, NG, KE, ...)
+  m: |
+    + Direccion(lineaDireccion : String, ciudad : String, region : String, codigoPostal : String [0..1], codigoPais : String) | Crea la dirección
+    + esValida() : Boolean | Campos obligatorios diligenciados, codigoPais en ISO 3166-1 y codigoPostal con el formato del país | CU-02
+- n: Dinero
+  tipo: datatype
+  capa: dominio
+  desc: Cantidad de dinero en una moneda. Se calcula con aritmética decimal exacta (RNF-10); en la implementación, un decimal de precisión fija.
+  a: |
+    - monto : Real | Valor con dos decimales; >= 0
+    - codigoMoneda : String | Moneda, código ISO 4217 (COP, USD, ...)
+  m: |
+    + Dinero(monto : Real, codigoMoneda : String) | Crea la cantidad
+    + sumar(otro : Dinero) : Dinero | Suma dos cantidades de la misma moneda | CU-23
+    + multiplicar(factor : Real) : Dinero | Multiplica por un factor, redondeando a dos decimales | CU-34
+    + enLetras() : String | Valor escrito en letras para el cheque | CU-36
+- n: Fecha
+  tipo: datatype
+  capa: dominio
+  desc: Fecha de calendario sin hora.
+  a: |
+    - anio : Integer | Año; cuatro dígitos
+    - mes : Integer | Mes; 1 a 12
+    - dia : Integer | Día; 1 a 31 según el mes
+  m: |
+    + Fecha(anio : Integer, mes : Integer, dia : Integer) | Crea la fecha si es válida
+    + sumarMeses(meses : Integer) : Fecha | Fecha desplazada n meses; ajusta el día al último del mes si hace falta | CU-23
+    + esAnterior(otra : Fecha) : Boolean | Compara dos fechas | CU-23
+- n: FechaHora
+  tipo: datatype
+  capa: dominio
+  desc: Instante en UTC (los clientes están en distintas zonas horarias, RNF-07).
+  a: |
+    - fecha : Fecha | Parte de fecha
+    - hora : Integer | 0 a 23
+    - minuto : Integer | 0 a 59
+    - segundo : Integer | 0 a 59
+  m: |
+    + FechaHora(fecha : Fecha, hora : Integer, minuto : Integer, segundo : Integer) | Crea el instante
+    + sumarMinutos(minutos : Integer) : FechaHora | Instante desplazado n minutos | CU-49, CU-52
+    + esAnterior(otra : FechaHora) : Boolean | Compara dos instantes | CU-49
+- n: Periodo
+  tipo: datatype
+  capa: dominio
+  desc: Rango cerrado de fechas.
+  a: |
+    - inicio : Fecha | Primer día
+    - fin : Fecha | Último día; no anterior a inicio
+  m: |
+    + Periodo(inicio : Fecha, fin : Fecha) | Crea el periodo si fin no es anterior a inicio
+    + contiene(fecha : Fecha) : Boolean | inicio <= fecha <= fin | CU-27, CU-33
+- n: Distribuidor
+  tipo: referencia
+  ref: MOD-02 Gestionar Empleados y Distribuidores
+rel: |
+  ServicioClienteImpl .up.|> ServicioCliente
+  ServicioSitioWebImpl .up.|> ServicioSitioWeb
+  ServicioCatalogoImpl .up.|> ServicioCatalogo
+  ServicioClienteImpl --> [restricciones 0..*] RestriccionBajaCliente
+  ServicioClienteImpl --> [repositorioCliente 1] RepositorioCliente
+  ServicioSitioWebImpl --> [repositorioSitioWeb 1] RepositorioSitioWeb
+  ServicioSitioWebImpl --> [repositorioCliente 1] RepositorioCliente
+  ServicioCatalogoImpl --> [repositorioPaquete 1] RepositorioPaqueteHosting
+  ServicioCatalogoImpl --> [repositorioPlan 1] RepositorioPlanPago
+  RepositorioCliente ..> CriterioBusquedaCliente : <<use>>
+  RepositorioCliente --> Cliente : gestiona persistencia de
+  RepositorioSitioWeb --> SitioWeb : gestiona persistencia de
+  RepositorioPaqueteHosting --> PaqueteHosting : gestiona persistencia de
+  RepositorioPlanPago --> PlanPago : gestiona persistencia de
+  Contratante <|-- Cliente
+  Contratante <|-- Distribuidor : {complete, disjoint}
+  Contratante [titular 1] *--> [mediosPago 0..*] MedioPago
+  Cliente [titular 1] *--> [autorizaciones 1..*] AutorizacionTratamientoDatos
+  Cliente [titular 1] -- [sitiosWeb 0..*] SitioWeb
+  SitioWeb [sitiosWeb 0..*] --> [paquete 1] PaqueteHosting
+  SitioWeb [sitiosWeb 0..*] --> [plan 1] PlanPago
+  SitioWeb [sitioWeb 1] --> [dominios 0..*] Dominio
+  PaqueteHosting [paquetes 0..*] -right-> [planes 0..*] PlanPago
+  (PaqueteHosting, PlanPago) .down. Tarifa
+  MedioPago <|-- TarjetaCredito : {incomplete, disjoint}
+  TarjetaCredito <|-- TarjetaVisa
+  TarjetaCredito <|-- TarjetaMastercard : {incomplete, disjoint}
+  TarjetaCredito <|-- TarjetaDiners
+  RepositorioCliente -[hidden]down- Contratante
+  RepositorioCliente -[hidden]down- MedioPago
+  CriterioBusquedaCliente -[hidden]down- Contratante
+  RepositorioSitioWeb -[hidden]down- SitioWeb
+notas:
+- clase: Contratante
+  lado: right
+  texto: |
+    {estado = EstadoContratante::ACTIVO
+     implies mediosPago->notEmpty()}

@@ -1,0 +1,130 @@
+clave: mod03_buscar_consultar
+modulo: MOD-03
+nombre: Búsquedas y Consultas
+cu: CU-17 a CU-22 y CU-55 (fachada)
+clases:
+- n: ServicioConsulta
+  tipo: interfaz
+  capa: servicio
+  desc: Punto único para las búsquedas en vista básica y las consultas en vista detallada de clientes, empleados y distribuidores (RF-15 a RF-17). Compone la respuesta pidiendo los datos a los servicios de los módulos dueños de cada dato; MOD-03 no tiene repositorios propios ni accede a los de otros módulos (RNF-12).
+  m: |
+    + consultarClientes(criterio : CriterioBusquedaCliente, idDistribuidor : Integer [0..1]) : Cliente [0..*] | Vista básica - página de clientes que cumplen el criterio; si se da idDistribuidor, se limita a su cartera | CU-17
+    + consultarDetalleCliente(idCliente : Integer) : DetalleCliente [0..1] | Vista detallada - cliente con sus sitios, dominios, pagos y tickets | CU-18
+    + consultarEmpleados(criterio : CriterioBusquedaEmpleado, idNivelSoporte : Integer [0..1]) : Empleado [0..*] | Vista básica - página de empleados; si se da idNivelSoporte, se limita a los agentes de ese nivel | CU-19
+    + consultarDetalleEmpleado(idEmpleado : Integer) : DetalleEmpleado [0..1] | Vista detallada - empleado con su nivel de soporte y los tickets que ha atendido | CU-20
+    + consultarDistribuidores(criterio : CriterioBusquedaDistribuidor) : Distribuidor [0..*] | Vista básica - página de distribuidores | CU-21
+    + consultarDetalleDistribuidor(idDistribuidor : Integer) : DetalleDistribuidor [0..1] | Vista detallada - distribuidor con su cartera, dominios administrados y liquidaciones de comisión | CU-22
+- n: ServicioConsultaImpl
+  capa: servicio
+  ocultar: true
+  realiza: ServicioConsulta
+  desc: Clase realizadora de ServicioConsulta. Compone las vistas detalladas pidiendo a cada módulo lo suyo, solo a través de sus interfaces de servicio.
+  a: |
+    - servicioCliente : ServicioCliente | Servicio de MOD-01 | asoc
+    - servicioEmpleado : ServicioEmpleado | Servicio de empleados de MOD-02 | asoc
+    - servicioDistribuidor : ServicioDistribuidor | Servicio de distribuidores de MOD-02 | asoc
+    - servicioCobro : ServicioCobro | Servicio de MOD-04, para el histórico de pagos | asoc
+    - servicioComision : ServicioComision | Servicio de MOD-06, para las liquidaciones | asoc
+    - servicioTicket : ServicioTicket | Servicio de tickets de MOD-07 | asoc
+    - servicioEnrutamiento : ServicioEnrutamiento | Servicio de enrutamiento de MOD-07, para los niveles de soporte y sus agentes | asoc
+  m: |
+    + ServicioConsultaImpl(servicioCliente : ServicioCliente, servicioEmpleado : ServicioEmpleado, servicioDistribuidor : ServicioDistribuidor, servicioCobro : ServicioCobro, servicioComision : ServicioComision, servicioTicket : ServicioTicket, servicioEnrutamiento : ServicioEnrutamiento) | Recibe sus dependencias (inyección por constructor)
+- n: DetalleCliente
+  capa: dominio
+  inmutable: true
+  desc: Vista detallada de un cliente armada con datos de varios módulos. Es un objeto de consulta de solo lectura - no se persiste, por eso no tiene id ni repositorio.
+  a: |
+    - fechaConsulta : FechaHora | Momento en que se armó la vista
+    - cliente : Cliente | Cliente consultado, con sus sitios web y dominios | asoc
+    - pagos : Pago [0..*] | Histórico de pagos del cliente, del más reciente al más antiguo | asoc
+    - tickets : Ticket [0..*] | Tickets reportados por el cliente | asoc
+  m: |
+    + DetalleCliente(cliente : Cliente, pagos : Pago [0..*], tickets : Ticket [0..*], fechaConsulta : FechaHora) | Arma la vista | CU-18
+- n: DetalleEmpleado
+  capa: dominio
+  inmutable: true
+  desc: Vista detallada de un empleado. Objeto de consulta de solo lectura, no persistente.
+  a: |
+    - fechaConsulta : FechaHora | Momento en que se armó la vista
+    - empleado : Empleado | Empleado consultado | asoc
+    - nivel : NivelSoporte [0..1] | Nivel en el que atiende, si es agente de soporte | asoc
+    - ticketsAtendidos : Ticket [0..*] | Tickets que tuvo asignados | asoc
+  m: |
+    + DetalleEmpleado(empleado : Empleado, nivel : NivelSoporte [0..1], ticketsAtendidos : Ticket [0..*], fechaConsulta : FechaHora) | Arma la vista | CU-20
+- n: DetalleDistribuidor
+  capa: dominio
+  inmutable: true
+  desc: Vista detallada de un distribuidor. Objeto de consulta de solo lectura, no persistente. La cartera y los dominios se recorren desde el distribuidor.
+  a: |
+    - fechaConsulta : FechaHora | Momento en que se armó la vista
+    - distribuidor : Distribuidor | Distribuidor consultado, con su cartera | asoc
+    - liquidaciones : LiquidacionComision [0..*] | Liquidaciones de comisión del distribuidor | asoc
+  m: |
+    + DetalleDistribuidor(distribuidor : Distribuidor, liquidaciones : LiquidacionComision [0..*], fechaConsulta : FechaHora) | Arma la vista | CU-22
+- n: ServicioCliente
+  tipo: referencia
+  st: interface
+  ref: MOD-01 Gestionar Clientes
+- n: Cliente
+  tipo: referencia
+  ref: MOD-01 Gestionar Clientes
+- n: ServicioEmpleado
+  tipo: referencia
+  st: interface
+  ref: MOD-02 Gestionar Empleados y Distribuidores
+- n: ServicioDistribuidor
+  tipo: referencia
+  st: interface
+  ref: MOD-02 Gestionar Empleados y Distribuidores
+- n: Empleado
+  tipo: referencia
+  ref: MOD-02 Gestionar Empleados y Distribuidores
+- n: Distribuidor
+  tipo: referencia
+  ref: MOD-02 Gestionar Empleados y Distribuidores
+- n: ServicioCobro
+  tipo: referencia
+  st: interface
+  ref: MOD-04 Procesar Cobros
+- n: Pago
+  tipo: referencia
+  ref: MOD-04 Procesar Cobros
+- n: ServicioComision
+  tipo: referencia
+  st: interface
+  ref: MOD-06 Liquidar Comisiones y Cheques
+- n: LiquidacionComision
+  tipo: referencia
+  ref: MOD-06 Liquidar Comisiones y Cheques
+- n: ServicioTicket
+  tipo: referencia
+  st: interface
+  ref: MOD-07 Atender Soporte Técnico
+- n: ServicioEnrutamiento
+  tipo: referencia
+  st: interface
+  ref: MOD-07 Atender Soporte Técnico
+- n: Ticket
+  tipo: referencia
+  ref: MOD-07 Atender Soporte Técnico
+- n: NivelSoporte
+  tipo: referencia
+  st: abstract
+  ref: MOD-07 Atender Soporte Técnico
+rel: |
+  ServicioConsultaImpl .up.|> ServicioConsulta
+  ServicioConsultaImpl --> [servicioCliente 1] ServicioCliente
+  ServicioConsultaImpl --> [servicioEmpleado 1] ServicioEmpleado
+  ServicioConsultaImpl --> [servicioDistribuidor 1] ServicioDistribuidor
+  ServicioConsultaImpl --> [servicioCobro 1] ServicioCobro
+  ServicioConsultaImpl --> [servicioComision 1] ServicioComision
+  ServicioConsultaImpl --> [servicioTicket 1] ServicioTicket
+  ServicioConsultaImpl --> [servicioEnrutamiento 1] ServicioEnrutamiento
+  DetalleCliente [0..*] --> [cliente 1] Cliente
+  DetalleCliente [0..*] --> [pagos 0..*] Pago
+  DetalleCliente [0..*] --> [tickets 0..*] Ticket
+  DetalleEmpleado [0..*] --> [empleado 1] Empleado
+  DetalleEmpleado [0..*] --> [nivel 0..1] NivelSoporte
+  DetalleEmpleado [0..*] --> [ticketsAtendidos 0..*] Ticket
+  DetalleDistribuidor [0..*] --> [distribuidor 1] Distribuidor
+  DetalleDistribuidor [0..*] --> [liquidaciones 0..*] LiquidacionComision

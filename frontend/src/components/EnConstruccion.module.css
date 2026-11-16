@@ -1,0 +1,28 @@
+.tarjeta {
+  max-width: 720px;
+  padding: 32px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-grande);
+}
+
+.icono {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--primario-suave);
+  color: var(--primario);
+  margin-bottom: 16px;
+}
+
+.tarjeta h1 {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.tarjeta p {
+  margin-top: 6px;
+  color: var(--texto-suave);
+}

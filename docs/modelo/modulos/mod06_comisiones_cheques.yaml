@@ -1,0 +1,164 @@
+clave: mod06_comisiones_cheques
+modulo: MOD-06
+nombre: Comisiones y Cheques
+cu: CU-33 a CU-37 y CU-58 (fachada)
+clases:
+- n: ServicioComision
+  tipo: interfaz
+  capa: servicio
+  desc: Ciclo de la comisión de los distribuidores - base, cálculo, aprobación, giro del cheque y seguimiento de su estado.
+  m: |
+    + contabilizarBase(periodo : Periodo) : Integer | Crea una liquidación por distribuidor activo con los dominios administrados y el valor facturado del periodo; devuelve cuántas creó | CU-33
+    + calcularComisiones(periodo : Periodo) : Integer | Aplica a cada liquidación contabilizada la política de la categoría de su distribuidor | CU-34
+    + aprobarLiquidacion(idLiquidacion : Integer, idEmpleado : Integer) : LiquidacionComision | Registra la confirmación del empleado responsable antes del giro | CU-35
+    + generarCheque(idLiquidacion : Integer) : Cheque | Gira el cheque de una liquidación aprobada con el siguiente consecutivo | CU-36
+    + registrarEstadoCheque(consecutivo : String, estado : EstadoCheque) : void | Registra el avance del cheque en su ciclo | CU-37
+    + consultarPorDistribuidor(idDistribuidor : Integer) : LiquidacionComision [0..*] | Liquidaciones de un distribuidor; la usa MOD-03 | CU-22
+- n: ServicioComisionImpl
+  capa: servicio
+  ocultar: true
+  realiza: ServicioComision
+  desc: Clase realizadora de ServicioComision. Es el contexto que elige la estrategia (patrón Strategy) según la categoría del distribuidor; las políticas se buscan por categoría (asociación cualificada).
+  a: |
+    - repositorioLiquidacion : RepositorioLiquidacionComision | Repositorio de liquidaciones | asoc
+    - servicioDistribuidor : ServicioDistribuidor | Servicio de MOD-02 para los distribuidores activos | asoc
+    - servicioEmpleado : ServicioEmpleado | Servicio de MOD-02 para el empleado que aprueba | asoc
+    - servicioCobro : ServicioCobro | Servicio de MOD-04 para el valor facturado | asoc
+    - politicas : PoliticaComision [1..*] | Una política por categoría, accesible por la llave categoria (mapa) | asoc cualificada
+  m: |
+    + ServicioComisionImpl(repositorioLiquidacion : RepositorioLiquidacionComision, servicioDistribuidor : ServicioDistribuidor, servicioEmpleado : ServicioEmpleado, servicioCobro : ServicioCobro, politicas : PoliticaComision [1..*]) | Recibe sus dependencias y registra cada política bajo su categoría
+- n: RepositorioLiquidacionComision
+  tipo: interfaz
+  capa: repositorio
+  desc: Repositorio de la raíz LiquidacionComision; persiste también su cheque.
+  m: |
+    + guardar(liquidacion : LiquidacionComision) : LiquidacionComision | Inserta una liquidación nueva
+    + actualizar(liquidacion : LiquidacionComision) : LiquidacionComision | Guarda cálculo, aprobación, cheque y estados
+    + buscarPorId(id : Integer) : LiquidacionComision [0..1] | Busca por identificador
+    + buscarPorPeriodo(periodo : Periodo, estado : EstadoLiquidacion [0..1]) : LiquidacionComision [0..*] | Liquidaciones del periodo, opcionalmente en un estado
+    + buscarPorDistribuidor(idDistribuidor : Integer) : LiquidacionComision [0..*] | Liquidaciones de un distribuidor
+    + buscarPorConsecutivoCheque(consecutivo : String) : LiquidacionComision [0..1] | Liquidación dueña del cheque
+    + siguienteNumero() : String | Siguiente consecutivo de liquidación, por ejemplo "LQ-2026-0012"
+    + siguienteConsecutivoCheque() : String | Siguiente consecutivo de cheque, sin saltos
+- n: LiquidacionComision
+  capa: dominio
+  desc: Cálculo de la comisión de un distribuidor en un periodo. Guarda la base, la tasa y la categoría aplicadas (RNF-10) para que el cálculo sea verificable aunque luego cambien la categoría o las tasas.
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - numero : String | Consecutivo único, formato LQ-AAAA-NNNN
+    - periodo : Periodo | Periodo liquidado (normalmente un mes)
+    - numeroDominios : Integer | Dominios activos administrados al cierre del periodo; entero >= 0
+    - baseComision : Dinero | Valor facturado al distribuidor en el periodo; monto >= 0
+    - categoriaAplicada : CategoriaDistribuidor [0..1] | Categoría con la que se calculó; vacía hasta calcular
+    - tasaAplicada : Real [0..1] | Tasa usada, por ejemplo 0.10 o 0.15; vacía hasta calcular
+    - valorComision : Dinero [0..1] | baseComision x tasaAplicada, con aritmética decimal exacta (RNF-10)
+    - estado : EstadoLiquidacion | {CONTABILIZADA, CALCULADA, APROBADA, GIRADA, ANULADA}
+    - fechaGeneracion : Fecha | Fecha de creación
+    - fechaAprobacion : Fecha [0..1] | Fecha de la confirmación del empleado
+    - distribuidor : Distribuidor | Distribuidor liquidado | asoc
+    - aprobador : Empleado [0..1] | Empleado que confirmó la liquidación | asoc
+    - cheque : Cheque [0..1] | Cheque girado (composición) | asoc
+  m: |
+    + LiquidacionComision(numero : String, distribuidor : Distribuidor, periodo : Periodo, numeroDominios : Integer, baseComision : Dinero, fechaGeneracion : Fecha) | Crea la liquidación CONTABILIZADA | CU-33
+    + calcular(politica : PoliticaComision) : void | Pide a la política el valor y guarda categoría, tasa y valor; pasa a CALCULADA | CU-34
+    + aprobar(aprobador : Empleado, fecha : Fecha) : void | Registra la confirmación; pasa a APROBADA | CU-35
+    + asignarCheque(cheque : Cheque) : void | Enlaza el cheque girado; pasa a GIRADA | CU-36
+    + puedeGirarse() : Boolean | Verdadero si está APROBADA y no tiene cheque | CU-36
+    + anular() : void | Pasa a ANULADA si no tiene cheque cobrado | CU-35
+- n: Cheque
+  capa: dominio
+  desc: Cheque girado al distribuidor por una liquidación aprobada.
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - consecutivo : String | Número del cheque, único y sin saltos
+    - beneficiario : String | Nombre a cuyo favor se gira; tomado de Distribuidor.beneficiarioCheque
+    - valor : Dinero | Valor en números; igual a valorComision de la liquidación
+    - /valorEnLetras : String | valor.enLetras(), por ejemplo "UN MILLÓN DOSCIENTOS MIL PESOS M/CTE" (RNF-10)
+    - fechaGiro : Fecha | Fecha de giro
+    - estado : EstadoCheque | {GIRADO, ENVIADO, ENTREGADO, COBRADO, ANULADO}
+    - fechaEstado : Fecha | Fecha del último cambio de estado
+    - liquidacion : LiquidacionComision | Liquidación que lo originó (trazabilidad, RF-33) | asoc
+  m: |
+    + Cheque(consecutivo : String, beneficiario : String, valor : Dinero, fechaGiro : Fecha) | Crea el cheque GIRADO | CU-36
+    + puedeCambiarA(estado : EstadoCheque) : Boolean | Aplica el ciclo GIRADO -> ENVIADO -> ENTREGADO -> COBRADO; ANULADO desde cualquier estado menos COBRADO | CU-37
+    + cambiarEstado(estado : EstadoCheque, fecha : Fecha) : void | Cambia el estado si puedeCambiarA(estado) | CU-37
+- n: PoliticaComision
+  tipo: interfaz
+  capa: dominio
+  desc: Estrategia (patrón Strategy) de cálculo de la comisión. Para una categoría nueva de distribuidor basta con agregar una clase que la realice (RNF-13).
+  m: |
+    + obtenerCategoria() : CategoriaDistribuidor | Categoría a la que aplica | CU-34
+    + obtenerTasa() : Real | Tasa de comisión | CU-34
+    + calcular(base : Dinero) : Dinero | Valor de la comisión sobre la base | CU-34
+- n: PoliticaComisionBasica
+  capa: dominio
+  realiza: PoliticaComision
+  sin_accesores: true
+  desc: Política para distribuidores BASICO.
+  a: |
+    - tasa : Real = 0.10 {readOnly} | Tasa configurable (RNF-13); valor entre 0 y 1
+  m: |
+    + PoliticaComisionBasica(tasa : Real) | Crea la política con la tasa configurada
+    + calcular(base : Dinero) : Dinero | base x tasa | CU-34
+- n: PoliticaComisionPremium
+  capa: dominio
+  realiza: PoliticaComision
+  sin_accesores: true
+  desc: Política para distribuidores PREMIUM.
+  a: |
+    - tasa : Real = 0.15 {readOnly} | Tasa configurable (RNF-13); valor entre 0 y 1
+  m: |
+    + PoliticaComisionPremium(tasa : Real) | Crea la política con la tasa configurada
+    + calcular(base : Dinero) : Dinero | base x tasa | CU-34
+- n: EstadoLiquidacion
+  tipo: enumeracion
+  capa: dominio
+  desc: Estado de una liquidación de comisión.
+  lit: |
+    CONTABILIZADA | Tiene la base del periodo
+    CALCULADA | Tiene categoría, tasa y valor
+    APROBADA | Confirmada por el empleado responsable
+    GIRADA | Tiene cheque
+    ANULADA | Descartada
+- n: EstadoCheque
+  tipo: enumeracion
+  capa: dominio
+  desc: Ciclo del cheque (RF-33).
+  lit: |
+    GIRADO | Emitido
+    ENVIADO | Despachado al distribuidor
+    ENTREGADO | Recibido por el distribuidor
+    COBRADO | Pagado por el banco
+    ANULADO | Invalidado
+- n: ServicioDistribuidor
+  tipo: referencia
+  st: interface
+  ref: MOD-02 Gestionar Empleados y Distribuidores
+- n: ServicioEmpleado
+  tipo: referencia
+  st: interface
+  ref: MOD-02 Gestionar Empleados y Distribuidores
+- n: Distribuidor
+  tipo: referencia
+  ref: MOD-02 Gestionar Empleados y Distribuidores
+- n: Empleado
+  tipo: referencia
+  ref: MOD-02 Gestionar Empleados y Distribuidores
+- n: ServicioCobro
+  tipo: referencia
+  st: interface
+  ref: MOD-04 Procesar Cobros
+rel: |
+  ServicioComisionImpl .up.|> ServicioComision
+  PoliticaComisionBasica .up.|> PoliticaComision
+  PoliticaComisionPremium .up.|> PoliticaComision
+  ServicioComisionImpl --> [repositorioLiquidacion 1] RepositorioLiquidacionComision
+  ServicioComisionImpl --> [servicioDistribuidor 1] ServicioDistribuidor
+  ServicioComisionImpl --> [servicioEmpleado 1] ServicioEmpleado
+  ServicioComisionImpl --> [servicioCobro 1] ServicioCobro
+  ServicioComisionImpl --> [politicas 0..1] PoliticaComision : {calificador: categoria : CategoriaDistribuidor}
+  RepositorioLiquidacionComision --> LiquidacionComision : gestiona persistencia de
+  LiquidacionComision [liquidaciones 0..*] --> [distribuidor 1] Distribuidor
+  LiquidacionComision [liquidacionesAprobadas 0..*] --> [aprobador 0..1] Empleado
+  LiquidacionComision [liquidacion 1] *-- [cheque 0..1] Cheque
+  LiquidacionComision ..> PoliticaComision : <<use>>

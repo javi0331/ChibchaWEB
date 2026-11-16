@@ -1,0 +1,260 @@
+.pagina {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+}
+
+.tarjeta {
+  width: 100%;
+  max-width: 1360px;
+  min-height: min(760px, calc(100vh - 64px));
+  display: grid;
+  grid-template-columns: minmax(420px, 37%) 1fr;
+  background: var(--superficie);
+  border-radius: var(--radio-grande);
+  box-shadow: var(--sombra);
+  overflow: hidden;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  padding: 56px 72px 48px;
+}
+
+.formulario form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.encabezado {
+  margin: 26px 0 24px;
+}
+
+.encabezado h1 {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.encabezado p {
+  margin-top: 4px;
+  font-size: 16px;
+  color: var(--texto-suave);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.etiqueta {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.obligatorio {
+  color: #d92d20;
+}
+
+.entrada {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio);
+  color: var(--texto-tenue);
+  background: var(--superficie);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.entrada:focus-within {
+  border-color: var(--primario);
+  box-shadow: 0 0 0 3px rgba(20, 88, 196, 0.15);
+}
+
+.entrada input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 16px;
+  color: var(--texto);
+}
+
+.entrada input::placeholder {
+  color: var(--texto-tenue);
+}
+
+.verContrasenia {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--texto-tenue);
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.verContrasenia:hover {
+  color: var(--primario);
+}
+
+.alertaError,
+.alertaInfo,
+.avisoBloqueo {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px 18px;
+  border-radius: var(--radio);
+  font-size: 15px;
+}
+
+.alertaError {
+  background: var(--error-fondo);
+  border: 1px solid var(--error-borde);
+  color: var(--error);
+  align-items: center;
+}
+
+.alertaInfo {
+  background: var(--info-fondo);
+  border: 1px solid var(--info-borde);
+  color: var(--primario);
+}
+
+.avisoBloqueo {
+  background: var(--info-fondo);
+  border: 1px solid var(--info-borde);
+  color: var(--texto);
+  line-height: 1.55;
+}
+
+.avisoBloqueo svg,
+.alertaInfo svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.avisoBloqueo svg {
+  color: var(--texto);
+}
+
+.olvido {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.olvido a {
+  font-weight: 600;
+  color: var(--primario);
+}
+
+.olvido a:hover {
+  text-decoration: underline;
+}
+
+.botonIngresar {
+  height: 50px;
+  border: 0;
+  border-radius: var(--radio);
+  background: var(--primario);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+
+.botonIngresar:hover:not(:disabled) {
+  background: var(--primario-hover);
+}
+
+.botonIngresar:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.pie {
+  margin-top: auto;
+  padding-top: 40px;
+  font-size: 14px;
+  color: var(--texto-suave);
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+  padding: 64px 80px;
+  background: linear-gradient(150deg, #0b2a5b 0%, #123b7a 45%, #1458c4 100%);
+  color: #ffffff;
+}
+
+.panelContenido {
+  max-width: 600px;
+}
+
+.panelContenido h2 {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.panelContenido > p {
+  margin-top: 24px;
+  font-size: 19px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 32px;
+  list-style: none;
+}
+
+.chips li {
+  padding: 6px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.panelContenido .cifrado {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 56px;
+  font-size: 17px;
+}
+
+@media (max-width: 960px) {
+  .pagina {
+    padding: 16px;
+  }
+
+  .tarjeta {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+
+  .formulario {
+    padding: 40px 28px 32px;
+  }
+
+  .panel {
+    display: none;
+  }
+}

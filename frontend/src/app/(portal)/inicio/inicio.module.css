@@ -1,0 +1,77 @@
+.inicio {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1200px;
+}
+
+.bienvenida {
+  padding: 28px 32px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-grande);
+}
+
+.bienvenida h1 {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.bienvenida p {
+  margin-top: 6px;
+  color: var(--texto-suave);
+  font-size: 16px;
+}
+
+.accesos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+.acceso {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px;
+  min-height: 150px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-grande);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+a.acceso:hover {
+  border-color: var(--primario);
+  box-shadow: var(--sombra);
+}
+
+.icono {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--primario-suave);
+  color: var(--primario);
+  margin-bottom: 4px;
+}
+
+.acceso strong {
+  font-size: 17px;
+}
+
+.descripcion {
+  font-size: 14px;
+  color: var(--texto-suave);
+}
+
+.inactivo {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.inactivo .icono {
+  background: var(--neutro-fondo);
+  color: var(--texto-tenue);
+}

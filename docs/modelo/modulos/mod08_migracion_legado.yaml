@@ -1,0 +1,215 @@
+clave: mod08_migracion_legado
+modulo: MOD-08
+nombre: Migración de Datos Legados
+cu: CU-45 a CU-48 y CU-60 (fachada)
+clases:
+- n: ServicioMigracion
+  tipo: interfaz
+  capa: servicio
+  desc: Migración del sistema legado de hosting - carga a un área temporal, validación de confiabilidad, inconsistencias y consolidación. Los datos entran al modelo nuevo solo a través de los servicios de MOD-01 (Service Layer).
+  m: |
+    + cargar(nombreArchivo : String) : LoteMigracion | Lee el archivo exportado del sistema legado y crea un lote CARGADO con sus registros | CU-45
+    + validar(idLote : Integer) : LoteMigracion | Aplica todas las reglas a cada registro y lo clasifica; si se interrumpe, continúa desde el último registro procesado (RNF-06) | CU-46
+    + obtenerInconsistencias(idLote : Integer) : RegistroLegado [0..*] | Registros DUDOSO y NO_CONFIABLE con sus inconsistencias; insumo del reporte, que arma la IGU | CU-47
+    + consolidar(idLote : Integer) : LoteMigracion | Crea en la base productiva, por ServicioCliente y ServicioSitioWeb, los registros CONFIABLE y guarda las cifras de control | CU-48
+- n: ServicioMigracionImpl
+  capa: servicio
+  ocultar: true
+  realiza: ServicioMigracion
+  desc: Clase realizadora de ServicioMigracion. Recorre las reglas sin conocer cuáles son (abierto/cerrado).
+  a: |
+    - repositorioLote : RepositorioLoteMigracion | Repositorio de lotes | asoc
+    - fuenteDatos : FuenteDatosLegados | Lector del formato legado (adaptador) | asoc
+    - reglas : ReglaValidacion [1..*] | Reglas de confiabilidad que se aplican a cada registro | asoc
+    - servicioCliente : ServicioCliente | Servicio de MOD-01 para crear clientes | asoc
+    - servicioSitioWeb : ServicioSitioWeb | Servicio de MOD-01 para crear sitios web | asoc
+    - servicioCatalogo : ServicioCatalogo | Servicio de MOD-01 para conocer paquetes y planes vigentes | asoc
+  m: |
+    + ServicioMigracionImpl(repositorioLote : RepositorioLoteMigracion, fuenteDatos : FuenteDatosLegados, reglas : ReglaValidacion [1..*], servicioCliente : ServicioCliente, servicioSitioWeb : ServicioSitioWeb, servicioCatalogo : ServicioCatalogo) | Recibe sus dependencias (inyección por constructor)
+- n: FuenteDatosLegados
+  tipo: interfaz
+  capa: repositorio
+  desc: Gateway (Fowler) para leer los datos exportados del sistema legado.
+  m: |
+    + leer(nombreArchivo : String) : RegistroLegado [0..*] | Devuelve un registro por cada línea del archivo, sin interpretar su contenido | CU-45
+- n: AdaptadorArchivoLegado
+  capa: repositorio
+  realiza: FuenteDatosLegados
+  desc: Adaptador para el archivo plano que exporta el sistema legado.
+  a: |
+    - separador : String = ";" | Carácter que separa los campos
+    - codificacion : String = "UTF-8" | Codificación de caracteres del archivo
+    - exportacion : ExportacionSistemaLegado | Archivo exportado por el sistema legado (clase adaptada) | asoc
+  m: |
+    + AdaptadorArchivoLegado(exportacion : ExportacionSistemaLegado, separador : String, codificacion : String) | Configura el adaptador
+- n: RepositorioLoteMigracion
+  tipo: interfaz
+  capa: repositorio
+  desc: Repositorio de la raíz LoteMigracion (área de trabajo temporal); persiste también registros e inconsistencias.
+  m: |
+    + guardar(lote : LoteMigracion) : LoteMigracion | Inserta un lote con sus registros
+    + actualizar(lote : LoteMigracion) : LoteMigracion | Guarda clasificaciones, avance y cifras de control
+    + buscarPorId(id : Integer) : LoteMigracion [0..1] | Busca por identificador
+    + listarPorEstado(estado : EstadoLote) : LoteMigracion [0..*] | Lotes en un estado
+- n: LoteMigracion
+  capa: dominio
+  desc: Conjunto de registros cargados de un archivo del sistema legado, con su avance y sus cifras de control (las del acta de cierre).
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - nombreArchivoOrigen : String | Nombre del archivo cargado
+    - fechaCarga : FechaHora | Momento de la carga
+    - estado : EstadoLote | {CARGADO, VALIDADO, CONSOLIDADO, CANCELADO}
+    - totalLeidos : Integer | Registros leídos (cifra de control de entrada); entero >= 0
+    - /totalConfiables : Integer | Registros CONFIABLE
+    - /totalDudosos : Integer | Registros DUDOSO
+    - /totalNoConfiables : Integer | Registros NO_CONFIABLE
+    - totalConsolidados : Integer | Registros trasladados a producción (cifra de control de salida)
+    - ultimoRegistroProcesado : Integer | Número de línea del último registro validado; permite reanudar (RNF-06)
+    - fechaConsolidacion : FechaHora [0..1] | Momento de la consolidación
+    - registros : RegistroLegado [0..*] | Registros del lote (composición) | asoc
+  m: |
+    + LoteMigracion(nombreArchivoOrigen : String, fechaCarga : FechaHora) | Crea el lote CARGADO sin registros | CU-45
+    + agregarRegistro(registro : RegistroLegado) : void | Agrega un registro y aumenta totalLeidos | CU-45
+    + obtenerRegistros(clasificacion : Clasificacion) : RegistroLegado [0..*] | Registros con esa clasificación | CU-47, CU-48
+    + registrarAvance(numeroLinea : Integer) : void | Actualiza ultimoRegistroProcesado | CU-46
+    + marcarValidado() : void | Pasa a VALIDADO cuando todos los registros están clasificados | CU-46
+    + registrarConsolidacion(totalConsolidados : Integer, fecha : FechaHora) : void | Guarda la cifra de salida y pasa a CONSOLIDADO | CU-48
+    + cuadraControl() : Boolean | Verdadero si totalLeidos = totalConsolidados + totalDudosos + totalNoConfiables | CU-48
+- n: RegistroLegado
+  capa: dominio
+  desc: Una línea del archivo legado (cliente, sitio, dominio, medio de pago o contrato de hosting) mientras está en el área temporal.
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - numeroLinea : Integer | Línea del archivo; entero >= 1
+    - tipo : TipoRegistroLegado | {CLIENTE, SITIO_WEB, DOMINIO, MEDIO_PAGO, CONTRATO_HOSTING}
+    - claveLegada : String | Identificador del registro en el sistema legado
+    - contenido : String | Campos del registro como pares nombre=valor; los datos de tarjeta se guardan cifrados (RNF-03)
+    - clasificacion : Clasificacion | {SIN_VALIDAR, CONFIABLE, DUDOSO, NO_CONFIABLE}
+    - consolidado : Boolean | true si ya se trasladó a producción
+    - inconsistencias : Inconsistencia [0..*] | Reglas que incumplió (composición) | asoc
+  m: |
+    + RegistroLegado(numeroLinea : Integer, tipo : TipoRegistroLegado, claveLegada : String, contenido : String) | Crea el registro SIN_VALIDAR | CU-45
+    + obtenerCampo(nombre : String) : String [0..1] | Valor de un campo de contenido | CU-46
+    + agregarInconsistencia(inconsistencia : Inconsistencia) : void | Registra una regla incumplida | CU-46
+    + clasificar() : void | CONFIABLE si no hay inconsistencias; si no, la peor clasificacionSiFalla de sus reglas | CU-46
+    + marcarConsolidado() : void | consolidado = true | CU-48
+- n: Inconsistencia
+  capa: dominio
+  desc: Incumplimiento de una regla por un registro; es el detalle del reporte de inconsistencias (RF-43).
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - detalle : String | Qué falló, por ejemplo "el dominio X no tiene sitio en el lote"
+    - regla : ReglaValidacion | Regla incumplida | asoc
+  m: |
+    + Inconsistencia(regla : ReglaValidacion, detalle : String) | Crea la inconsistencia | CU-46
+- n: ReglaValidacion
+  tipo: abstracta
+  capa: dominio
+  desc: Regla de confiabilidad de los registros de hosting (RF-42). Cada regla es una clase (patrón Strategy) - para agregar una regla basta con agregar una subclase.
+  a: |
+    - id : Integer | Identificador; entero > 0
+    - codigo : String | Código único de la regla, por ejemplo "R-INT-01"
+    - descripcion : String | Qué verifica la regla
+    - clasificacionSiFalla : Clasificacion | DUDOSO o NO_CONFIABLE; lo que vale el registro si la incumple
+  m: |
+    # ReglaValidacion(codigo : String, descripcion : String, clasificacionSiFalla : Clasificacion) | Inicializa la regla; protegido porque la clase es abstracta
+    {abstract} + evaluar(registro : RegistroLegado, lote : LoteMigracion) : String [0..1] | Devuelve el detalle del incumplimiento, o nada si el registro cumple | CU-46
+- n: ReglaIntegridadReferencial
+  capa: dominio
+  hereda: ReglaValidacion
+  desc: Integridad de la relación cliente–sitio–dominio dentro del lote.
+  m: |
+    + ReglaIntegridadReferencial() | Crea la regla con clasificacionSiFalla NO_CONFIABLE
+    + evaluar(registro : RegistroLegado, lote : LoteMigracion) : String [0..1] | Verifica que el cliente del sitio y el sitio del dominio existan en el lote | CU-46
+- n: ReglaVigenciaPaquete
+  capa: dominio
+  hereda: ReglaValidacion
+  desc: Vigencia del paquete contratado.
+  a: |
+    - paquetesVigentes : String [0..*] | Nombres de los paquetes activos del catálogo, cargados antes de validar
+  m: |
+    + ReglaVigenciaPaquete(paquetesVigentes : String [0..*]) | Crea la regla con clasificacionSiFalla DUDOSO
+    + evaluar(registro : RegistroLegado, lote : LoteMigracion) : String [0..1] | Verifica que el paquete del contrato esté en paquetesVigentes | CU-46
+- n: ReglaConsistenciaPlan
+  capa: dominio
+  hereda: ReglaValidacion
+  desc: Consistencia del plan de pago con las fechas y el valor del contrato.
+  a: |
+    - mesesValidos : Integer [1..*] | Periodicidades aceptadas, {1, 3, 6, 12}
+  m: |
+    + ReglaConsistenciaPlan(mesesValidos : Integer [1..*]) | Crea la regla con clasificacionSiFalla DUDOSO
+    + evaluar(registro : RegistroLegado, lote : LoteMigracion) : String [0..1] | Verifica que la periodicidad sea válida y que la próxima fecha de cobro corresponda a ella | CU-46
+- n: ReglaValidezMedioPago
+  capa: dominio
+  hereda: ReglaValidacion
+  desc: Validez del medio de pago; reutiliza la validación de TarjetaCredito de MOD-01.
+  m: |
+    + ReglaValidezMedioPago() | Crea la regla con clasificacionSiFalla NO_CONFIABLE
+    + evaluar(registro : RegistroLegado, lote : LoteMigracion) : String [0..1] | Construye la tarjeta de su franquicia y comprueba esValido() | CU-46
+- n: EstadoLote
+  tipo: enumeracion
+  capa: dominio
+  desc: Estado de un lote de migración.
+  lit: |
+    CARGADO | Registros en el área temporal, sin validar
+    VALIDADO | Todos los registros clasificados
+    CONSOLIDADO | Registros confiables trasladados a producción
+    CANCELADO | Descartado
+- n: Clasificacion
+  tipo: enumeracion
+  capa: dominio
+  desc: Confiabilidad de un registro legado (RF-42).
+  lit: |
+    SIN_VALIDAR | Aún no evaluado
+    CONFIABLE | Cumple todas las reglas; se puede consolidar
+    DUDOSO | Incumple reglas menores; requiere depuración manual
+    NO_CONFIABLE | Incumple reglas graves; no se consolida
+- n: TipoRegistroLegado
+  tipo: enumeracion
+  capa: dominio
+  desc: Qué representa una línea del archivo legado (RF-41).
+  lit: |
+    CLIENTE | Datos de un cliente
+    SITIO_WEB | Datos de un sitio
+    DOMINIO | Datos de un dominio
+    MEDIO_PAGO | Datos de una tarjeta
+    CONTRATO_HOSTING | Paquete, plan y fechas de un sitio
+- n: ServicioCliente
+  tipo: referencia
+  st: interface
+  ref: MOD-01 Gestionar Clientes
+- n: ServicioSitioWeb
+  tipo: referencia
+  st: interface
+  ref: MOD-01 Gestionar Clientes
+- n: ServicioCatalogo
+  tipo: referencia
+  st: interface
+  ref: MOD-01 Gestionar Clientes
+- n: TarjetaCredito
+  tipo: referencia
+  st: abstract
+  ref: MOD-01 Gestionar Clientes
+- n: ExportacionSistemaLegado
+  tipo: referencia
+  st: external
+  ref: 'Sistema externo: sistema legado de hosting'
+rel: |
+  ServicioMigracionImpl .up.|> ServicioMigracion
+  AdaptadorArchivoLegado .up.|> FuenteDatosLegados
+  ServicioMigracionImpl --> [fuenteDatos 1] FuenteDatosLegados
+  ServicioMigracionImpl --> [repositorioLote 1] RepositorioLoteMigracion
+  ServicioMigracionImpl --> [servicioCliente 1] ServicioCliente
+  ServicioMigracionImpl --> [servicioSitioWeb 1] ServicioSitioWeb
+  ServicioMigracionImpl --> [servicioCatalogo 1] ServicioCatalogo
+  ServicioMigracionImpl --> [reglas 1..*] ReglaValidacion
+  AdaptadorArchivoLegado -right-> [exportacion 1] ExportacionSistemaLegado
+  RepositorioLoteMigracion --> LoteMigracion : gestiona persistencia de
+  LoteMigracion [lote 1] *--> [registros 0..*] RegistroLegado
+  RegistroLegado [registro 1] *--> [inconsistencias 0..*] Inconsistencia
+  Inconsistencia [inconsistencias 0..*] --> [regla 1] ReglaValidacion
+  ReglaValidacion <|-- ReglaIntegridadReferencial
+  ReglaValidacion <|-- ReglaVigenciaPaquete : {incomplete, disjoint}
+  ReglaValidacion <|-- ReglaConsistenciaPlan
+  ReglaValidacion <|-- ReglaValidezMedioPago
+  ReglaValidezMedioPago ..> TarjetaCredito : <<use>>
