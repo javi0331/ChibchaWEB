@@ -265,17 +265,17 @@ INSERT INTO rol_permiso (id_rol, id_permiso) VALUES
 (7, 4), (7, 5), (7, 16), (7, 26), (7, 27), (7, 28), (7, 29), (7, 30), (7, 31);
 
 INSERT INTO cuenta_usuario (id, nombre_usuario, hash_contrasenia, sal, estado, intentos_fallidos, fecha_ultimo_acceso, id_titular_contratante, id_titular_empleado) OVERRIDING SYSTEM VALUE VALUES
-(1, 'laura.gomez@correo.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsTGF1cmE$4fKq0bM9dR2xT7yN1vC8hL3pW6sZ5aJ0', 'c2FsTGF1cmE', 'ACTIVA', 0, '2026-10-31 13:20:00+00', 6, NULL),
-(2, 'valeria.gomez@correo.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsVmFsZXJpYQ$7hRt2uK5wP8zX1cV4bN7mQ0eA3sD6fG9', 'c2FsVmFsZXJpYQ', 'ACTIVA', 0, '2026-10-29 19:02:00+00', 7, NULL),
-(3, 'pedro.saenz@correo.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsUGVkcm8$9jLm3nB6vC1xZ4aS7dF0gH2kQ5wE8rT1', 'c2FsUGVkcm8', 'BLOQUEADA', 5, '2026-10-15 08:10:00+00', 8, NULL),
-(4, 'contacto@tecnored.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsVGVjbm9SZWQ$2pQw5eR8tY1uI4oP7aS0dF3gH6jK9lZ2', 'c2FsVGVjbm9SZWQ', 'ACTIVA', 0, '2026-11-01 02:05:00+00', 1, NULL),
-(5, 'gerencia@redandina.com.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsUmVkQW5kaW5h$5sD8fG1hJ4kL7zX0cV3bN6mQ9wE2rT5y', 'c2FsUmVkQW5kaW5h', 'ACTIVA', 1, '2026-10-20 16:44:00+00', 2, NULL),
-(6, 'andres.pinto@chibchaweb.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsQW5kcmVz$8uI1oP4aS7dF0gH3jK6lZ9xC2vB5nM8q', 'c2FsQW5kcmVz', 'ACTIVA', 0, '2026-11-01 13:00:00+00', NULL, 1),
-(7, 'maria.lopez@chibchaweb.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsTWFyaWE$1zX4cV7bN0mQ3wE6rT9yU2iO5pA8sD1f', 'c2FsTWFyaWE', 'ACTIVA', 0, '2026-11-01 12:30:00+00', NULL, 2),
-(8, 'sofia.vargas@chibchaweb.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsU29maWE$6gH9jK2lZ5xC8vB1nM4qW7eR0tY3uI6o', 'c2FsU29maWE', 'ACTIVA', 0, '2026-11-01 11:15:00+00', NULL, 3),
-(9, 'carlos.rincon@chibchaweb.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsQ2FybG9z$3tY6uI9oP2aS5dF8gH1jK4lZ7xC0vB3n', 'c2FsQ2FybG9z', 'ACTIVA', 0, '2026-11-01 13:45:00+00', NULL, 4),
-(10, 'diana.torres@chibchaweb.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsRGlhbmE$0aS3dF6gH9jK2lZ5xC8vB1nM4qW7eR0t', 'c2FsRGlhbmE', 'ACTIVA', 0, '2026-10-31 22:00:00+00', NULL, 5),
-(11, 'julian.mesa@chibchaweb.co', '$argon2id$v=19$m=65536,t=3,p=4$c2FsSnVsaWFu$7eR0tY3uI6oP9aS2dF5gH8jK1lZ4xC7v', 'c2FsSnVsaWFu', 'ACTIVA', 0, '2026-10-30 09:30:00+00', NULL, 6);
+(1, 'laura.gomez@correo.co', 'JAkEfX0VIMneQy4Q8UlYRPC8xGNC+wgch9TpAYLI9y4=', 'nDH49rEXNrpBaRKXlNHMzA==', 'ACTIVA', 0, '2026-10-31 13:20:00+00', 6, NULL),
+(2, 'valeria.gomez@correo.co', '84AzihLwFkOUrLDd6pE4t7z4hwLfo5dqrStB3CHZm/k=', 'URPel3+fvGrvH/POkaAb6Q==', 'ACTIVA', 0, '2026-10-29 19:02:00+00', 7, NULL),
+(3, 'pedro.saenz@correo.co', '7vcySS7sGr/vJJFdybc7WbT7h8KpRBVUiHjeqXilolo=', 'L1/DPtxx664uwJLltM5cVA==', 'BLOQUEADA', 5, '2026-10-15 08:10:00+00', 8, NULL),
+(4, 'contacto@tecnored.co', 'ayBzMksMh6IH9Np1YMBLArD21vWrr4eQBLhZXXJzmho=', 'i1/82uA0PvZzfhWlNYtThg==', 'ACTIVA', 0, '2026-11-01 02:05:00+00', 1, NULL),
+(5, 'gerencia@redandina.com.co', '71Gyelr44L4ZiK0TEmOSqYLVVXd5/mJG87Kp64KOytI=', 'HeQlQJhb+zqFGb8Ys1dwig==', 'ACTIVA', 1, '2026-10-20 16:44:00+00', 2, NULL),
+(6, 'andres.pinto@chibchaweb.co', '+kK6HVoj8KlJ0CraBMUUBxDn4oBDc+mfJ1J6Grbn7uY=', 'ZrsKcuLC8Zhio/MRbh2QOw==', 'ACTIVA', 0, '2026-11-01 13:00:00+00', NULL, 1),
+(7, 'maria.lopez@chibchaweb.co', 'rRCj2Xg/QEhCwQILZIiAWUOgshxE6oNAJweVHO3ocIk=', 'vBFW6xRJCg8H2Ksvj+IroA==', 'ACTIVA', 0, '2026-11-01 12:30:00+00', NULL, 2),
+(8, 'sofia.vargas@chibchaweb.co', 'KfBRC74sRZw9FFTSIuuzgPmUQSQSl45Zxw36hXuvEiM=', 'gHdIARFEC1tJgEuBv/GFbQ==', 'ACTIVA', 0, '2026-11-01 11:15:00+00', NULL, 3),
+(9, 'carlos.rincon@chibchaweb.co', 'CO5ygdmXJOTcioi1vH4mQRi+8dZZGtPRMSV9TXL4aSM=', 'FJEHfOI9mf+7HwxIMgje5g==', 'ACTIVA', 0, '2026-11-01 13:45:00+00', NULL, 4),
+(10, 'diana.torres@chibchaweb.co', 'xUs6UuEDsR2Og6f/hLLYJ9ZnVq+0Mx+Vz84dQo562MI=', 'WLtYNelVfS4Asp8oT11cvQ==', 'ACTIVA', 0, '2026-10-31 22:00:00+00', NULL, 5),
+(11, 'julian.mesa@chibchaweb.co', 'UGxBOhqOAi9cCP/EBap0sWKRf8i45N7f33QdIY+31VE=', 'Vm7TavSP6+BpY7wtCb3FLg==', 'ACTIVA', 0, '2026-10-30 09:30:00+00', NULL, 6);
 
 INSERT INTO cuenta_rol (id_cuenta, id_rol) VALUES
 (1, 2), (2, 2), (3, 2), (4, 3), (5, 3),
