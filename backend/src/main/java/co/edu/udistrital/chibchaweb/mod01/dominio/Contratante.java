@@ -40,6 +40,9 @@ public abstract class Contratante {
     }
 
     public void cambiarDireccion(Direccion direccion) {
+        if (direccion == null || !direccion.esValida()) {
+            throw new IllegalArgumentException("La direccion no es valida.");
+        }
         this.direccion = direccion;
     }
 

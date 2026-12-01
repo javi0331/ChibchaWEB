@@ -1,6 +1,11 @@
 package co.edu.udistrital.chibchaweb.mod01.dominio;
 
+import java.util.Locale;
+import java.util.Set;
+
 public class Direccion {
+
+    private static final Set<String> PAISES_ISO = Set.of(Locale.getISOCountries());
 
     private String lineaDireccion;
 
@@ -24,12 +29,25 @@ public class Direccion {
     }
 
     public Boolean esValida() {
-        return noVacio(lineaDireccion) && noVacio(ciudad) && noVacio(region)
-                && codigoPais != null && codigoPais.matches("[A-Z]{2}");
+        return longitudEn(lineaDireccion, 5, 150) && longitudEn(ciudad, 2, 80) && longitudEn(region, 2, 80)
+                && codigoPais != null && PAISES_ISO.contains(codigoPais)
+                && codigoPostalValido();
     }
 
-    private static boolean noVacio(String texto) {
-        return texto != null && !texto.isBlank();
+    private boolean codigoPostalValido() {
+        boolean sinPostal = codigoPostal == null || codigoPostal.isBlank();
+        if ("CO".equals(codigoPais)) {
+            return !sinPostal && codigoPostal.matches("\\d{6}");
+        }
+        return sinPostal || codigoPostal.matches("[A-Za-z0-9]{1,10}");
+    }
+
+    private static boolean longitudEn(String texto, int minimo, int maximo) {
+        if (texto == null) {
+            return false;
+        }
+        int largo = texto.strip().length();
+        return largo >= minimo && largo <= maximo;
     }
 
     public String getLineaDireccion() {
