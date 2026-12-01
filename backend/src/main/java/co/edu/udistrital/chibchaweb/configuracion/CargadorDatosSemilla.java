@@ -1,6 +1,8 @@
 package co.edu.udistrital.chibchaweb.configuracion;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.Dinero;
 import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
+import java.math.BigDecimal;
 import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.AutorizacionTratamientoDatos;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
@@ -90,14 +92,29 @@ public class CargadorDatosSemilla implements ApplicationRunner {
         Rol administrador = repositorioRol.guardar(new Rol("ADMINISTRADOR",
                 "Seguridad, empleados, catálogo y migración", empleado));
 
-        repositorioPaquete.guardar(new PaqueteHosting("Chibcha-Plata", "Hospedaje de entrada para sitios personales"));
-        PaqueteHosting oro = repositorioPaquete.guardar(new PaqueteHosting("Chibcha-Oro", "Hospedaje para pequeños negocios"));
-        repositorioPaquete.guardar(new PaqueteHosting("Chibcha-Platino", "Hospedaje de alto tráfico para empresas"));
+        PlanPago[] planes = {
+            repositorioPlan.guardar(new PlanPago("Mensual", 1)),
+            repositorioPlan.guardar(new PlanPago("Trimestral", 3)),
+            repositorioPlan.guardar(new PlanPago("Semestral", 6)),
+            repositorioPlan.guardar(new PlanPago("Anual", 12))
+        };
+        PlanPago anual = planes[3];
 
-        repositorioPlan.guardar(new PlanPago("Mensual", 1));
-        repositorioPlan.guardar(new PlanPago("Trimestral", 3));
-        repositorioPlan.guardar(new PlanPago("Semestral", 6));
-        PlanPago anual = repositorioPlan.guardar(new PlanPago("Anual", 12));
+        PaqueteHosting plata = new PaqueteHosting("Chibcha-Plata", "Hospedaje de entrada para sitios personales");
+        PaqueteHosting oroNuevo = new PaqueteHosting("Chibcha-Oro", "Hospedaje para pequeños negocios");
+        PaqueteHosting platino = new PaqueteHosting("Chibcha-Platino", "Hospedaje de alto tráfico para empresas");
+        long[][] valores = {{29900, 84900, 161900, 299900}, {49900, 139900, 269900, 499900},
+            {79900, 224900, 429900, 799900}};
+        PaqueteHosting[] paquetes = {plata, oroNuevo, platino};
+        Fecha vigencia = new Fecha(2026, 1, 1);
+        for (int i = 0; i < paquetes.length; i++) {
+            for (int j = 0; j < planes.length; j++) {
+                paquetes[i].fijarTarifa(planes[j], new Dinero(BigDecimal.valueOf(valores[i][j]), "COP"), vigencia);
+            }
+        }
+        repositorioPaquete.guardar(plata);
+        PaqueteHosting oro = repositorioPaquete.guardar(oroNuevo);
+        repositorioPaquete.guardar(platino);
 
         Direccion direccionLaura = new Direccion("Calle 11 # 10-35", "Sogamoso", "Boyacá", "152210", "CO");
         Cliente laura = repositorioCliente.guardar(new Cliente(TipoDocumento.CC, "1052345678", "Laura Marcela",

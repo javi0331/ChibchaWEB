@@ -29,7 +29,7 @@ public class SitioWeb {
         this.paquete = paquete;
         this.plan = plan;
         this.fechaContratacion = fechaContratacion;
-        this.fechaProximoCobro = fechaContratacion.sumarMeses(plan.getMesesPeriodo());
+        this.fechaProximoCobro = fechaContratacion;
         this.estado = EstadoSitioWeb.ACTIVO;
     }
 
@@ -47,6 +47,12 @@ public class SitioWeb {
 
     public void avanzarFechaProximoCobro() {
         this.fechaProximoCobro = fechaProximoCobro.sumarMeses(plan.getMesesPeriodo());
+    }
+
+    public Dinero calcularValorPeriodo() {
+        return paquete.obtenerTarifa(plan)
+                .orElseThrow(() -> new IllegalStateException("El paquete no tiene tarifa para ese plan."))
+                .getValor();
     }
 
     public Boolean estaPorCobrar(Fecha fecha) {

@@ -203,6 +203,37 @@
             <basic name="descripcion" optional="false">
                 <column name="descripcion" nullable="false" length="500"/>
             </basic>
+            <one-to-many name="tarifas">
+                <map-key name="plan"/>
+                <join-column name="id_paquete" nullable="false"/>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
+        </attributes>
+    </entity>
+
+    <entity class="Tarifa" access="FIELD">
+        <table name="tarifa"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="fechaVigencia" optional="false">
+                <column name="fecha_vigencia" nullable="false"/>
+            </basic>
+            <many-to-one name="plan" optional="false">
+                <join-column name="id_plan" nullable="false"/>
+            </many-to-one>
+            <embedded name="valor">
+                <attribute-override name="monto">
+                    <column name="valor" nullable="false" precision="14" scale="2"/>
+                </attribute-override>
+                <attribute-override name="codigoMoneda">
+                    <column name="valor_moneda" nullable="false" length="3"/>
+                </attribute-override>
+            </embedded>
         </attributes>
     </entity>
 
@@ -224,6 +255,13 @@
             </basic>
         </attributes>
     </entity>
+
+    <embeddable class="Dinero" access="FIELD">
+        <attributes>
+            <basic name="monto"/>
+            <basic name="codigoMoneda"/>
+        </attributes>
+    </embeddable>
 
     <embeddable class="Direccion" access="FIELD">
         <attributes>

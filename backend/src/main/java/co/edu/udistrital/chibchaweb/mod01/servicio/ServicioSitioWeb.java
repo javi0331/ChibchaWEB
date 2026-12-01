@@ -5,5 +5,7 @@ import java.util.List;
 
 public interface ServicioSitioWeb {
 
+    SitioWeb registrar(Integer idCliente, SitioWeb sitioWeb);
+
     List<SitioWeb> buscarPorCliente(Integer idCliente);
 }
