@@ -55,6 +55,11 @@
                     <column name="direccion_codigo_pais" nullable="false" length="2"/>
                 </attribute-override>
             </embedded>
+            <one-to-many name="mediosPago" mapped-by="titular" orphan-removal="true">
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
         </attributes>
     </entity>
 
@@ -110,6 +115,54 @@
                 <join-column name="id_plan" nullable="false"/>
             </many-to-one>
         </attributes>
+    </entity>
+
+    <entity class="MedioPago" access="FIELD">
+        <table name="medio_pago"/>
+        <inheritance strategy="SINGLE_TABLE"/>
+        <discriminator-column name="tipo" length="10" discriminator-type="STRING"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="fechaRegistro" optional="false">
+                <column name="fecha_registro" nullable="false"/>
+            </basic>
+            <many-to-one name="titular" optional="false">
+                <join-column name="id_titular" nullable="false"/>
+            </many-to-one>
+        </attributes>
+    </entity>
+
+    <entity class="TarjetaCredito" access="FIELD">
+        <attributes>
+            <basic name="numero" optional="false">
+                <column name="numero" nullable="false" length="512"/>
+                <convert converter="co.edu.udistrital.chibchaweb.mod01.persistencia.ConvertidorNumeroTarjeta"/>
+            </basic>
+            <basic name="nombreTitular" optional="false">
+                <column name="nombre_titular" nullable="false" length="60"/>
+            </basic>
+            <basic name="mesVencimiento" optional="false">
+                <column name="mes_vencimiento" nullable="false"/>
+            </basic>
+            <basic name="anioVencimiento" optional="false">
+                <column name="anio_vencimiento" nullable="false"/>
+            </basic>
+        </attributes>
+    </entity>
+
+    <entity class="TarjetaVisa" access="FIELD">
+        <discriminator-value>VISA</discriminator-value>
+    </entity>
+
+    <entity class="TarjetaMastercard" access="FIELD">
+        <discriminator-value>MASTERCARD</discriminator-value>
+    </entity>
+
+    <entity class="TarjetaDiners" access="FIELD">
+        <discriminator-value>DINERS</discriminator-value>
     </entity>
 
     <entity class="PaqueteHosting" access="FIELD">

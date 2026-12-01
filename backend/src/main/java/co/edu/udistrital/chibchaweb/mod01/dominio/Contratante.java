@@ -1,5 +1,9 @@
 package co.edu.udistrital.chibchaweb.mod01.dominio;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 public abstract class Contratante {
 
     private Integer id;
@@ -17,6 +21,8 @@ public abstract class Contratante {
     private Fecha fechaRegistro;
 
     private Direccion direccion;
+
+    private List<MedioPago> mediosPago = new ArrayList<>();
 
     protected Contratante() {
     }
@@ -44,6 +50,14 @@ public abstract class Contratante {
             throw new IllegalArgumentException("La direccion no es valida.");
         }
         this.direccion = direccion;
+    }
+
+    public void agregarMedioPago(MedioPago medioPago) {
+        if (medioPago == null || !medioPago.esValido()) {
+            return;
+        }
+        medioPago.asignarTitular(this);
+        mediosPago.add(medioPago);
     }
 
     public void darDeBaja() {
@@ -84,5 +98,9 @@ public abstract class Contratante {
 
     public Direccion getDireccion() {
         return direccion;
+    }
+
+    public List<MedioPago> getMediosPago() {
+        return Collections.unmodifiableList(mediosPago);
     }
 }
