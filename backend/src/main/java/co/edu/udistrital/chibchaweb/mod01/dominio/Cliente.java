@@ -10,16 +10,28 @@ public class Cliente extends Contratante {
 
     private String apellidos;
 
+    private List<AutorizacionTratamientoDatos> autorizaciones = new ArrayList<>();
+
     private List<SitioWeb> sitiosWeb = new ArrayList<>();
 
     protected Cliente() {
     }
 
     public Cliente(TipoDocumento tipoDocumento, String numeroDocumento, String nombres, String apellidos,
-                   String correo, String telefono, Direccion direccion, Fecha fechaRegistro) {
-        super(tipoDocumento, numeroDocumento, correo, telefono, direccion, fechaRegistro);
+                   String correo, String telefono, Direccion direccion, MedioPago medioPago,
+                   AutorizacionTratamientoDatos autorizacion) {
+        super(tipoDocumento, numeroDocumento, correo, telefono, direccion,
+                exigir(medioPago, "El cliente necesita al menos un medio de pago."));
         this.nombres = nombres;
         this.apellidos = apellidos;
+        this.autorizaciones.add(exigir(autorizacion, "El cliente necesita aceptar el tratamiento de datos."));
+    }
+
+    private static <T> T exigir(T valor, String mensaje) {
+        if (valor == null) {
+            throw new IllegalArgumentException(mensaje);
+        }
+        return valor;
     }
 
     @Override
@@ -43,6 +55,10 @@ public class Cliente extends Contratante {
 
     public String getApellidos() {
         return apellidos;
+    }
+
+    public List<AutorizacionTratamientoDatos> getAutorizaciones() {
+        return Collections.unmodifiableList(autorizaciones);
     }
 
     public List<SitioWeb> getSitiosWeb() {

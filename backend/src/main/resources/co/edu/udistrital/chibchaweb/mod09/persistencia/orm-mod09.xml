@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings xmlns="http://www.hibernate.org/xsd/orm/mapping"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="http://www.hibernate.org/xsd/orm/mapping https://hibernate.org/xsd/orm/mapping/mapping-3.1.0.xsd"
+                 version="3.1">
+    <package>co.edu.udistrital.chibchaweb.mod09.dominio</package>
+
+    <entity class="Rol" access="FIELD">
+        <table name="rol"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="nombre" optional="false">
+                <column name="nombre" nullable="false" unique="true" length="40"/>
+            </basic>
+            <basic name="descripcion" optional="false">
+                <column name="descripcion" nullable="false" length="200"/>
+            </basic>
+            <many-to-one name="rolPadre">
+                <join-column name="id_rol_padre"/>
+            </many-to-one>
+            <one-to-many name="rolesHijos" mapped-by="rolPadre"/>
+        </attributes>
+    </entity>
+
+    <entity class="Sesion" access="FIELD">
+        <table name="sesion"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="identificador" optional="false">
+                <column name="identificador" nullable="false" unique="true" length="128"/>
+            </basic>
+            <basic name="inicio" optional="false">
+                <column name="inicio" nullable="false"/>
+            </basic>
+            <basic name="vencimiento" optional="false">
+                <column name="vencimiento" nullable="false"/>
+            </basic>
+            <basic name="cierre">
+                <column name="cierre"/>
+            </basic>
+        </attributes>
+    </entity>
+
+    <entity class="CuentaUsuario" access="FIELD">
+        <table name="cuenta_usuario"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="nombreUsuario" optional="false">
+                <column name="nombre_usuario" nullable="false" unique="true" length="254"/>
+            </basic>
+            <basic name="hashContrasenia" optional="false">
+                <column name="hash_contrasenia" nullable="false" length="255"/>
+            </basic>
+            <basic name="sal" optional="false">
+                <column name="sal" nullable="false" length="64"/>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="9"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="intentosFallidos" optional="false">
+                <column name="intentos_fallidos" nullable="false"/>
+            </basic>
+            <basic name="fechaUltimoAcceso">
+                <column name="fecha_ultimo_acceso"/>
+            </basic>
+            <basic name="idTitularContratante">
+                <column name="id_titular_contratante" unique="true"/>
+            </basic>
+            <basic name="idTitularEmpleado">
+                <column name="id_titular_empleado" unique="true"/>
+            </basic>
+            <many-to-many name="roles" fetch="EAGER">
+                <join-table name="cuenta_rol">
+                    <join-column name="id_cuenta"/>
+                    <inverse-join-column name="id_rol"/>
+                </join-table>
+            </many-to-many>
+            <one-to-many name="sesiones" orphan-removal="true">
+                <join-column name="id_cuenta" nullable="false"/>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
+        </attributes>
+    </entity>
+</entity-mappings>

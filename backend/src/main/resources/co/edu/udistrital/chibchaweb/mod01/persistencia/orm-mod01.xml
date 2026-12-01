@@ -72,7 +72,29 @@
             <basic name="apellidos" optional="false">
                 <column name="apellidos" nullable="false" length="80"/>
             </basic>
+            <one-to-many name="autorizaciones" orphan-removal="true">
+                <join-column name="id_titular" nullable="false"/>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
             <one-to-many name="sitiosWeb" mapped-by="titular"/>
+        </attributes>
+    </entity>
+
+    <entity class="AutorizacionTratamientoDatos" access="FIELD">
+        <table name="autorizacion_tratamiento_datos"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="versionPolitica" optional="false">
+                <column name="version_politica" nullable="false" length="20"/>
+            </basic>
+            <basic name="fechaAceptacion" optional="false">
+                <column name="fecha_aceptacion" nullable="false"/>
+            </basic>
         </attributes>
     </entity>
 

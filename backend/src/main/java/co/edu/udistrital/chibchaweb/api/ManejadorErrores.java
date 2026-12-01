@@ -3,6 +3,7 @@ package co.edu.udistrital.chibchaweb.api;
 import co.edu.udistrital.chibchaweb.mod05.repositorio.ExcepcionPasarelaRegistrador;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ExcepcionAutenticacion;
 import java.util.NoSuchElementException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -56,6 +57,11 @@ public class ManejadorErrores {
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<RespuestaError> estadoInvalido(IllegalStateException e) {
         return responder(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<RespuestaError> integridad(DataIntegrityViolationException e) {
+        return responder(HttpStatus.CONFLICT, "Ya existe un registro con esos datos.");
     }
 
     @ExceptionHandler(NoSuchElementException.class)

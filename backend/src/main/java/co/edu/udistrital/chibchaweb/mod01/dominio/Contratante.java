@@ -28,14 +28,17 @@ public abstract class Contratante {
     }
 
     protected Contratante(TipoDocumento tipoDocumento, String numeroDocumento, String correo, String telefono,
-                          Direccion direccion, Fecha fechaRegistro) {
+                          Direccion direccion, MedioPago medioPago) {
         this.tipoDocumento = tipoDocumento;
         this.numeroDocumento = numeroDocumento;
         this.correo = correo.toLowerCase();
         this.telefono = telefono;
         this.direccion = direccion;
-        this.fechaRegistro = fechaRegistro;
+        this.fechaRegistro = FechaHora.ahora().getFecha();
         this.estado = EstadoContratante.ACTIVO;
+        if (medioPago != null) {
+            incorporarMedioPago(medioPago);
+        }
     }
 
     public abstract String obtenerNombreCompleto();
@@ -56,6 +59,10 @@ public abstract class Contratante {
         if (medioPago == null || !medioPago.esValido()) {
             return;
         }
+        incorporarMedioPago(medioPago);
+    }
+
+    private void incorporarMedioPago(MedioPago medioPago) {
         medioPago.asignarTitular(this);
         mediosPago.add(medioPago);
     }

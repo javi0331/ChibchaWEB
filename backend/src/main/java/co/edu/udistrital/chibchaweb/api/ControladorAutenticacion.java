@@ -18,9 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ControladorAutenticacion {
 
     private final ServicioAutenticacion servicioAutenticacion;
+    private final ResolutorTitular resolutorTitular;
 
-    public ControladorAutenticacion(ServicioAutenticacion servicioAutenticacion) {
+    public ControladorAutenticacion(ServicioAutenticacion servicioAutenticacion, ResolutorTitular resolutorTitular) {
         this.servicioAutenticacion = servicioAutenticacion;
+        this.resolutorTitular = resolutorTitular;
     }
 
     @PostMapping("/login")
@@ -28,7 +30,8 @@ public class ControladorAutenticacion {
         Sesion sesion = servicioAutenticacion.autenticar(datos.correo(), datos.contrasenia());
         CuentaUsuario cuenta = servicioAutenticacion.consultarSesion(sesion.getIdentificador())
                 .orElseThrow(() -> new ExcepcionAutenticacion(ExcepcionAutenticacion.SESION_INVALIDA));
-        return RespuestaSesion.de(sesion.getIdentificador(), cuenta, sesion.getVencimiento());
+        return RespuestaSesion.de(sesion.getIdentificador(), cuenta, resolutorTitular.datos(cuenta),
+                sesion.getVencimiento());
     }
 
     @PostMapping("/logout")
@@ -40,6 +43,6 @@ public class ControladorAutenticacion {
     @GetMapping("/sesion")
     public RespuestaSesion consultarSesion(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String identificador,
                                            @RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta) {
-        return RespuestaSesion.de(identificador, cuenta, null);
+        return RespuestaSesion.de(identificador, cuenta, resolutorTitular.datos(cuenta), null);
     }
 }

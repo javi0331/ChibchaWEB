@@ -4,7 +4,7 @@ import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.EstadoCuenta;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Sesion;
 import co.edu.udistrital.chibchaweb.mod09.repositorio.FuncionHash;
-import co.edu.udistrital.chibchaweb.mod09.repositorio.RepositorioCuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioCuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;

@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @RestController
@@ -43,17 +44,20 @@ public class ControladorSolicitudDominio {
     private final ServicioSitioWeb servicioSitioWeb;
     private final ServicioCliente servicioCliente;
     private final ServicioAutenticacion servicioAutenticacion;
+    private final ResolutorTitular resolutorTitular;
 
     public ControladorSolicitudDominio(ServicioSolicitudDominio servicioSolicitud,
                                        ServicioRegistrador servicioRegistrador,
                                        ServicioSitioWeb servicioSitioWeb,
                                        ServicioCliente servicioCliente,
-                                       ServicioAutenticacion servicioAutenticacion) {
+                                       ServicioAutenticacion servicioAutenticacion,
+                                       ResolutorTitular resolutorTitular) {
         this.servicioSolicitud = servicioSolicitud;
         this.servicioRegistrador = servicioRegistrador;
         this.servicioSitioWeb = servicioSitioWeb;
         this.servicioCliente = servicioCliente;
         this.servicioAutenticacion = servicioAutenticacion;
+        this.resolutorTitular = resolutorTitular;
     }
 
     @PostMapping
@@ -137,17 +141,19 @@ public class ControladorSolicitudDominio {
             return criterio;
         }
         if (servicioAutenticacion.verificarPermiso(sesion, CLIENTE)
-                && cuenta.getTitularContratante() instanceof Cliente cliente) {
-            criterio.agregarCliente(cliente.getId());
+                && resolutorTitular.cliente(cuenta).isPresent()) {
+            criterio.agregarCliente(cuenta.getIdTitular());
             return criterio;
         }
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tu rol no puede consultar solicitudes de dominio.");
     }
 
     private Cliente resolverSolicitante(String sesion, CuentaUsuario cuenta, Integer idCliente) {
-        if (servicioAutenticacion.verificarPermiso(sesion, CLIENTE)
-                && cuenta.getTitularContratante() instanceof Cliente cliente) {
-            return cliente;
+        if (servicioAutenticacion.verificarPermiso(sesion, CLIENTE)) {
+            Optional<Cliente> propio = resolutorTitular.cliente(cuenta);
+            if (propio.isPresent()) {
+                return propio.get();
+            }
         }
         if (servicioAutenticacion.verificarPermiso(sesion, EMPLEADO)) {
             if (idCliente == null) {

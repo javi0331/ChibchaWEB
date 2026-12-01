@@ -25,6 +25,7 @@ public class FiltroSesion extends OncePerRequestFilter {
     private static final String PREFIJO_BEARER = "Bearer ";
     private static final String RUTA_API = "/api/";
     private static final String RUTA_INICIO_SESION = "/api/auth/login";
+    private static final String RUTA_REGISTRO_CLIENTE = "/api/clientes/registro";
 
     private final ServicioAutenticacion servicioAutenticacion;
     private final ObjectMapper objectMapper;
@@ -39,6 +40,7 @@ public class FiltroSesion extends OncePerRequestFilter {
         String ruta = request.getRequestURI().substring(request.getContextPath().length());
         return !ruta.startsWith(RUTA_API)
                 || ruta.equals(RUTA_INICIO_SESION)
+                || (ruta.equals(RUTA_REGISTRO_CLIENTE) && "POST".equalsIgnoreCase(request.getMethod()))
                 || "OPTIONS".equalsIgnoreCase(request.getMethod());
     }
 

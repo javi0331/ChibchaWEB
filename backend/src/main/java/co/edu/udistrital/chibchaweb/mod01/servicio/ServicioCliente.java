@@ -5,5 +5,7 @@ import java.util.Optional;
 
 public interface ServicioCliente {
 
+    Cliente crear(Cliente cliente);
+
     Optional<Cliente> buscarPorId(Integer idCliente);
 }

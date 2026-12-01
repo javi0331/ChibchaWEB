@@ -2,7 +2,9 @@ package co.edu.udistrital.chibchaweb.configuracion;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
 import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
+import co.edu.udistrital.chibchaweb.mod01.dominio.AutorizacionTratamientoDatos;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Plataforma;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
@@ -23,8 +25,9 @@ import co.edu.udistrital.chibchaweb.mod05.repositorio.RepositorioSolicitudDomini
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
 import co.edu.udistrital.chibchaweb.mod09.repositorio.FuncionHash;
-import co.edu.udistrital.chibchaweb.mod09.repositorio.RepositorioCuentaUsuario;
-import co.edu.udistrital.chibchaweb.mod09.repositorio.RepositorioRol;
+import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioCuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioRol;
+import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
@@ -98,7 +101,9 @@ public class CargadorDatosSemilla implements ApplicationRunner {
 
         Direccion direccionLaura = new Direccion("Calle 11 # 10-35", "Sogamoso", "Boyacá", "152210", "CO");
         Cliente laura = repositorioCliente.guardar(new Cliente(TipoDocumento.CC, "1052345678", "Laura Marcela",
-                "Gómez Ruiz", "laura.gomez@correo.co", "+573001234567", direccionLaura, new Fecha(2026, 9, 1)));
+                "Gómez Ruiz", "laura.gomez@correo.co", "+573001234567", direccionLaura,
+                new TarjetaVisa("4111111111111111", "LAURA MARCELA GOMEZ", 12, FechaHora.ahora().getFecha().getAnio() + 3),
+                new AutorizacionTratamientoDatos("2026.1", fechaHora(2026, 9, 1, 10, 0))));
         SitioWeb tiendaLaura = new SitioWeb("tiendalaura", Plataforma.UNIX, oro, anual, new Fecha(2026, 9, 1));
         laura.agregarSitioWeb(tiendaLaura);
         tiendaLaura = repositorioSitioWeb.guardar(tiendaLaura);
@@ -108,12 +113,8 @@ public class CargadorDatosSemilla implements ApplicationRunner {
         andres.cambiarCargo("Administrador de plataforma", "Tecnología");
         andres = repositorioEmpleado.guardar(andres);
 
-        CuentaUsuario cuentaLaura = crearCuenta(laura.getCorreo(), cliente);
-        cuentaLaura.vincularContratante(laura);
-        repositorioCuenta.guardar(cuentaLaura);
-        CuentaUsuario cuentaAndres = crearCuenta(andres.getCorreo(), administrador);
-        cuentaAndres.vincularEmpleado(andres);
-        repositorioCuenta.guardar(cuentaAndres);
+        repositorioCuenta.guardar(crearCuenta(laura.getCorreo(), laura.getId(), TipoTitular.CONTRATANTE, cliente));
+        repositorioCuenta.guardar(crearCuenta(andres.getCorreo(), andres.getId(), TipoTitular.EMPLEADO, administrador));
 
         Registrador registroAndino = new Registrador("Registro Andino S.A.S.",
                 "https://epp.registroandino.com.co/solicitudes", "boveda:registradores/registro-andino", ".co");
@@ -153,9 +154,9 @@ public class CargadorDatosSemilla implements ApplicationRunner {
         LOG.info("Datos semilla cargados: 7 roles, 2 cuentas, 2 registradores, 3 solicitudes.");
     }
 
-    private CuentaUsuario crearCuenta(String correo, Rol rol) {
+    private CuentaUsuario crearCuenta(String correo, Integer idTitular, TipoTitular tipoTitular, Rol rol) {
         String sal = funcionHash.generarSal();
-        return new CuentaUsuario(correo, funcionHash.calcular(CONTRASENIA_SEMILLA, sal), sal, rol);
+        return new CuentaUsuario(correo, funcionHash.calcular(CONTRASENIA_SEMILLA, sal), sal, idTitular, tipoTitular, rol);
     }
 
     private ContactoDominio titular(Cliente cliente) {

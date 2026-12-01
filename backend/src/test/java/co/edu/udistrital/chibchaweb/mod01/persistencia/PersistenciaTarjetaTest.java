@@ -7,7 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
-import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
+import co.edu.udistrital.chibchaweb.mod01.dominio.AutorizacionTratamientoDatos;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaCredito;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
@@ -46,8 +47,9 @@ class PersistenciaTarjetaTest {
     void elNumeroSeGuardaCifradoYSeRecuperaCompleto() {
         int anio = LocalDate.now(ZoneOffset.UTC).getYear() + 2;
         Cliente cliente = new Cliente(TipoDocumento.CC, "9988776655", "Laura", "Gomez", "laura@correo.co", "+573001234567",
-                new Direccion("Carrera 7 # 40-62", "Bogota", "Cundinamarca", "110111", "CO"), new Fecha(2026, 12, 1));
-        cliente.agregarMedioPago(new TarjetaVisa(NUMERO, "LAURA GOMEZ", 12, anio));
+                new Direccion("Carrera 7 # 40-62", "Bogota", "Cundinamarca", "110111", "CO"),
+                new TarjetaVisa(NUMERO, "LAURA GOMEZ", 12, anio),
+                new AutorizacionTratamientoDatos("2026.1", FechaHora.ahora()));
         Cliente guardado = repositorioCliente.guardar(cliente);
         entityManager.flush();
         entityManager.clear();

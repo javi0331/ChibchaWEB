@@ -1,23 +1,6 @@
 package co.edu.udistrital.chibchaweb.mod09.dominio;
 
-import co.edu.udistrital.chibchaweb.mod01.dominio.Contratante;
-import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.Table;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -26,74 +9,49 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-@Entity
-@Table(name = "cuenta_usuario")
 public class CuentaUsuario {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(nullable = false, unique = true, length = 254)
     private String nombreUsuario;
 
-    @Column(nullable = false, length = 255)
     private String hashContrasenia;
 
-    @Column(nullable = false, length = 64)
     private String sal;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 9)
     private EstadoCuenta estado;
 
-    @Column(nullable = false)
     private Integer intentosFallidos;
 
     private FechaHora fechaUltimoAcceso;
 
-    @OneToOne
-    @JoinColumn(name = "id_titular_contratante", unique = true)
-    private Contratante titularContratante;
+    private Integer idTitularContratante;
 
-    @OneToOne
-    @JoinColumn(name = "id_titular_empleado", unique = true)
-    private Empleado titularEmpleado;
+    private Integer idTitularEmpleado;
 
-    @ManyToMany(fetch = FetchType.EAGER)
-    @JoinTable(name = "cuenta_rol",
-            joinColumns = @JoinColumn(name = "id_cuenta"),
-            inverseJoinColumns = @JoinColumn(name = "id_rol"))
     private Set<Rol> roles = new LinkedHashSet<>();
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "id_cuenta", nullable = false)
     private List<Sesion> sesiones = new ArrayList<>();
 
     protected CuentaUsuario() {
     }
 
-    public CuentaUsuario(String nombreUsuario, String hashContrasenia, String sal, Rol rol) {
+    public CuentaUsuario(String nombreUsuario, String hashContrasenia, String sal, Integer idTitular,
+                         TipoTitular tipoTitular, Rol rol) {
+        if (idTitular == null || tipoTitular == null || rol == null) {
+            throw new IllegalArgumentException("La cuenta necesita titular, tipo de titular y rol.");
+        }
         this.nombreUsuario = nombreUsuario.toLowerCase();
         this.hashContrasenia = hashContrasenia;
         this.sal = sal;
+        if (tipoTitular == TipoTitular.CONTRATANTE) {
+            this.idTitularContratante = idTitular;
+        } else {
+            this.idTitularEmpleado = idTitular;
+        }
         this.estado = EstadoCuenta.ACTIVA;
         this.intentosFallidos = 0;
         agregarRol(rol);
-    }
-
-    public void vincularContratante(Contratante contratante) {
-        if (titularEmpleado != null) {
-            throw new IllegalStateException("La cuenta ya pertenece a un empleado.");
-        }
-        this.titularContratante = contratante;
-    }
-
-    public void vincularEmpleado(Empleado empleado) {
-        if (titularContratante != null) {
-            throw new IllegalStateException("La cuenta ya pertenece a un contratante.");
-        }
-        this.titularEmpleado = empleado;
     }
 
     public Boolean coincideContrasenia(String hashCalculado) {
@@ -166,12 +124,12 @@ public class CuentaUsuario {
         return fechaUltimoAcceso;
     }
 
-    public Contratante getTitularContratante() {
-        return titularContratante;
+    public Integer getIdTitular() {
+        return idTitularContratante != null ? idTitularContratante : idTitularEmpleado;
     }
 
-    public Empleado getTitularEmpleado() {
-        return titularEmpleado;
+    public TipoTitular getTipoTitular() {
+        return idTitularContratante != null ? TipoTitular.CONTRATANTE : TipoTitular.EMPLEADO;
     }
 
     public Set<Rol> getRoles() {

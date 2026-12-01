@@ -1,8 +1,8 @@
 package co.edu.udistrital.chibchaweb.api;
 
-import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,9 +21,9 @@ public class ControladorSitioWeb {
 
     @GetMapping("/mios")
     public List<VistaSitioWeb> listarMios(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta) {
-        if (!(cuenta.getTitularContratante() instanceof Cliente cliente)) {
+        if (cuenta.getTipoTitular() != TipoTitular.CONTRATANTE) {
             return List.of();
         }
-        return servicioSitioWeb.buscarPorCliente(cliente.getId()).stream().map(VistaSitioWeb::de).toList();
+        return servicioSitioWeb.buscarPorCliente(cuenta.getIdTitular()).stream().map(VistaSitioWeb::de).toList();
     }
 }
