@@ -1,8 +1,8 @@
 package co.edu.udistrital.chibchaweb.mod05.dominio;
 
-import co.edu.udistrital.chibchaweb.mod01.dominio.clientes.Cliente;
-import co.edu.udistrital.chibchaweb.mod01.dominio.sitios.SitioWeb;
-import co.edu.udistrital.chibchaweb.trv01.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

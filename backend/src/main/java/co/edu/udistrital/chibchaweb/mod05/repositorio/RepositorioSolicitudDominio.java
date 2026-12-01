@@ -2,8 +2,8 @@ package co.edu.udistrital.chibchaweb.mod05.repositorio;
 
 import co.edu.udistrital.chibchaweb.mod05.dominio.EstadoSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.dominio.SolicitudDominio;
-import co.edu.udistrital.chibchaweb.trv01.Fecha;
-import co.edu.udistrital.chibchaweb.trv01.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;

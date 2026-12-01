@@ -1,7 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod05.repositorio;
 
 import co.edu.udistrital.chibchaweb.mod05.dominio.EstadoSolicitud;
-import co.edu.udistrital.chibchaweb.trv01.Periodo;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;

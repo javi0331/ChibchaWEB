@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings xmlns="https://jakarta.ee/xml/ns/persistence/orm"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm https://jakarta.ee/xml/ns/persistence/orm/orm_3_1.xsd"
+                 version="3.1">
+    <package>co.edu.udistrital.chibchaweb.mod01.dominio</package>
+
+    <entity class="Contratante" access="FIELD">
+        <table name="contratante">
+            <unique-constraint>
+                <column-name>tipo_documento</column-name>
+                <column-name>numero_documento</column-name>
+            </unique-constraint>
+        </table>
+        <inheritance strategy="JOINED"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="tipoDocumento" optional="false">
+                <column name="tipo_documento" nullable="false" length="9"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="numeroDocumento" optional="false">
+                <column name="numero_documento" nullable="false" length="20"/>
+            </basic>
+            <basic name="correo" optional="false">
+                <column name="correo" nullable="false" length="254"/>
+            </basic>
+            <basic name="telefono" optional="false">
+                <column name="telefono" nullable="false" length="16"/>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="8"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="fechaRegistro" optional="false">
+                <column name="fecha_registro" nullable="false"/>
+            </basic>
+            <embedded name="direccion">
+                <attribute-override name="lineaDireccion">
+                    <column name="direccion_linea" nullable="false" length="150"/>
+                </attribute-override>
+                <attribute-override name="ciudad">
+                    <column name="direccion_ciudad" nullable="false" length="80"/>
+                </attribute-override>
+                <attribute-override name="region">
+                    <column name="direccion_region" nullable="false" length="80"/>
+                </attribute-override>
+                <attribute-override name="codigoPostal">
+                    <column name="direccion_codigo_postal" nullable="true" length="10"/>
+                </attribute-override>
+                <attribute-override name="codigoPais">
+                    <column name="direccion_codigo_pais" nullable="false" length="2" column-definition="CHAR(2)"/>
+                </attribute-override>
+            </embedded>
+        </attributes>
+    </entity>
+
+    <entity class="Cliente" access="FIELD">
+        <table name="cliente"/>
+        <attributes>
+            <basic name="nombres" optional="false">
+                <column name="nombres" nullable="false" length="80"/>
+            </basic>
+            <basic name="apellidos" optional="false">
+                <column name="apellidos" nullable="false" length="80"/>
+            </basic>
+            <one-to-many name="sitiosWeb" mapped-by="titular"/>
+        </attributes>
+    </entity>
+
+    <entity class="SitioWeb" access="FIELD">
+        <table name="sitio_web">
+            <unique-constraint>
+                <column-name>id_titular</column-name>
+                <column-name>nombre</column-name>
+            </unique-constraint>
+        </table>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="nombre" optional="false">
+                <column name="nombre" nullable="false" length="100"/>
+            </basic>
+            <basic name="fechaContratacion" optional="false">
+                <column name="fecha_contratacion" nullable="false"/>
+            </basic>
+            <basic name="plataforma" optional="false">
+                <column name="plataforma" nullable="false" length="7"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="12"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="fechaProximoCobro" optional="false">
+                <column name="fecha_proximo_cobro" nullable="false"/>
+            </basic>
+            <many-to-one name="titular" optional="false">
+                <join-column name="id_titular" nullable="false"/>
+            </many-to-one>
+            <many-to-one name="paquete" optional="false">
+                <join-column name="id_paquete" nullable="false"/>
+            </many-to-one>
+            <many-to-one name="plan" optional="false">
+                <join-column name="id_plan" nullable="false"/>
+            </many-to-one>
+        </attributes>
+    </entity>
+
+    <entity class="PaqueteHosting" access="FIELD">
+        <table name="paquete_hosting"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="nombre" optional="false">
+                <column name="nombre" nullable="false" unique="true" length="60"/>
+            </basic>
+            <basic name="activo" optional="false">
+                <column name="activo" nullable="false"/>
+            </basic>
+            <basic name="descripcion" optional="false">
+                <column name="descripcion" nullable="false" length="500"/>
+            </basic>
+        </attributes>
+    </entity>
+
+    <entity class="PlanPago" access="FIELD">
+        <table name="plan_pago"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="nombre" optional="false">
+                <column name="nombre" nullable="false" unique="true" length="30"/>
+            </basic>
+            <basic name="mesesPeriodo" optional="false">
+                <column name="meses_periodo" nullable="false"/>
+            </basic>
+            <basic name="activo" optional="false">
+                <column name="activo" nullable="false"/>
+            </basic>
+        </attributes>
+    </entity>
+
+    <embeddable class="Direccion" access="FIELD">
+        <attributes>
+            <basic name="lineaDireccion"><column length="150"/></basic>
+            <basic name="ciudad"><column length="80"/></basic>
+            <basic name="region"><column length="80"/></basic>
+            <basic name="codigoPostal"><column length="10"/></basic>
+            <basic name="codigoPais"><column length="2"/></basic>
+        </attributes>
+    </embeddable>
+</entity-mappings>

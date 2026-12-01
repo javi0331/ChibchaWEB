@@ -2,7 +2,7 @@ package co.edu.udistrital.chibchaweb.api;
 
 import co.edu.udistrital.chibchaweb.mod05.dominio.ContactoDominio;
 import co.edu.udistrital.chibchaweb.mod05.dominio.SolicitudDominio;
-import co.edu.udistrital.chibchaweb.trv01.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import java.util.List;
 
 public record VistaSolicitudDominio(

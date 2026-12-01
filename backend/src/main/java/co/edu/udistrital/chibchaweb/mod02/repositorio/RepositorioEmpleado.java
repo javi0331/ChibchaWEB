@@ -1,7 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod02.repositorio;
 
-import co.edu.udistrital.chibchaweb.mod01.dominio.clientes.TipoDocumento;
-import co.edu.udistrital.chibchaweb.mod02.dominio.empleados.Empleado;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
+import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;

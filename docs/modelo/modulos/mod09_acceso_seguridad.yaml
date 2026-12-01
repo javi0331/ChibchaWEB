@@ -2,110 +2,84 @@ clave: mod09_acceso_seguridad
 modulo: MOD-09
 nombre: Gestión de Acceso y Seguridad
 cu: CU-49 a CU-52 y CU-61 (fachada); además RNF-03 (cifrado), RNF-04 (auditoría) y RT4 / RNF-08 / RNF-09 (contingencia)
-vistas:
-- sufijo: 1_acceso_auditoria
-  titulo: "vista 1 de 2: acceso y auditoría"
-  clases: [ServicioAutenticacion, ServicioControlAcceso, ServicioAutenticacionImpl, ServicioControlAccesoImpl, ServicioAuditoria, ServicioAuditoriaImpl, ServicioCorreo, AdaptadorCorreoSmtp, FuncionHash, FuncionHashArgon2, RepositorioCuentaUsuario, RepositorioRol, RepositorioPermiso, RepositorioRegistroAuditoria, CuentaUsuario, Sesion, TokenRecuperacion, Rol, Permiso, EstadoCuenta, RegistroAuditoria, ResultadoOperacion]
-- sufijo: 2_contingencia_cifrado
-  titulo: "vista 2 de 2: contingencia y cifrado"
-  clases: [ServicioSincronizacion, ServicioSincronizacionImpl, RepositorioConContingencia, RepositorioClienteProxy, RepositorioSitioWebProxy, RepositorioOrdenCobroProxy, RepositorioSolicitudDominioProxy, GestorArchivoContingencia, RegistroContingencia, TipoOperacion, EstadoRegistroContingencia, AlgoritmoCifrado, CifradoAes256, CifradoChaCha20, CifradoTripleDes, CifradoTwofish, AlmacenClaves]
 clases:
 - n: ServicioAutenticacion
   tipo: interfaz
   capa: servicio
   desc: Ingreso, salida, verificación de permisos en cada petición y recuperación de contraseña.
   m: |
-    + autenticar(nombreUsuario : String, contrasenia : String) : Sesion | Verifica las credenciales y abre una sesión (caso de uso de arranque); al quinto intento fallido seguido bloquea la cuenta y envía al titular un correo con el enlace para desbloquearla | CU-49
+    + autenticar(nombreUsuario : String, contrasenia : String) : Sesion [0..1] | Verifica las credenciales y abre una sesión (caso de uso de arranque); vacío si no coinciden o la cuenta no está ACTIVA; al quinto intento fallido seguido bloquea la cuenta | CU-49
     + cerrarSesion(identificadorSesion : String) : void | Cierra la sesión | CU-50
-    + verificarPermiso(identificadorSesion : String, codigoPermiso : String) : Boolean | Indica si la sesión está activa y su cuenta tiene el permiso; se usa en cada petición (RNF-01) | CU-49, CU-51
-    + solicitarRecuperacion(nombreUsuario : String) : void | Genera un token de un solo uso y envía el enlace al correo de la cuenta | CU-52
-    + restablecerContrasenia(token : String, nuevaContrasenia : String) : void | Cambia la contraseña si el token está vigente y lo marca usado | CU-52
+    + verificarPermiso(identificadorSesion : String, codigoPermiso : String) : Boolean | Indica si la sesión está activa y su cuenta tiene el permiso; se usa en cada petición (RNF-01) | CU-49
+    + obtenerPermisos(identificadorSesion : String) : String [0..*] | Códigos de permiso de la sesión; con ellos cada fachada arma su menú | CU-53 a CU-61
+    + solicitarRecuperacion(nombreUsuario : String) : String [0..1] | Genera un token de un solo uso y devuelve el enlace de recuperación, que se muestra en pantalla (negociación, punto 3); vacío si la cuenta no existe | CU-52
+    + restablecerContrasenia(token : String, nuevaContrasenia : String) : void | Cambia la contraseña si el token está vigente, lo marca usado y desbloquea la cuenta | CU-52
 - n: ServicioControlAcceso
   tipo: interfaz
   capa: servicio
-  desc: Administración de cuentas, roles y permisos.
+  desc: Administración de cuentas, roles y permisos. La capa de entrada la invoca después de crear un perfil, así ningún módulo de negocio depende de MOD-09 (RNF-12).
   m: |
-    + crearCuentaContratante(contratante : Contratante, nombreUsuario : String, contrasenia : String) : CuentaUsuario | Crea la cuenta de un cliente o distribuidor con el rol que corresponde a su tipo | CU-01, CU-13
-    + crearCuentaEmpleado(empleado : Empleado, nombreUsuario : String, contrasenia : String, idRol : Integer) : CuentaUsuario | Crea la cuenta de un empleado con el rol indicado | CU-10
+    + crearCuenta(idTitular : Integer, tipoTitular : TipoTitular, nombreUsuario : String, contrasenia : String, nombreRol : String) : CuentaUsuario | Crea la cuenta ACTIVA del titular con el rol indicado | CU-01, CU-10, CU-13
+    + desactivarCuenta(idTitular : Integer, tipoTitular : TipoTitular) : void | Deja INACTIVA la cuenta del titular dado de baja
     + crearRol(rol : Rol) : Rol | Registra un rol | CU-51
     + actualizarRol(rol : Rol) : Rol | Guarda cambios de un rol | CU-51
     + asignarPermiso(idRol : Integer, idPermiso : Integer) : void | Agrega un permiso a un rol | CU-51
     + retirarPermiso(idRol : Integer, idPermiso : Integer) : void | Retira un permiso de un rol | CU-51
     + asignarRol(idCuenta : Integer, idRol : Integer) : void | Agrega un rol a una cuenta | CU-51
+- n: ServicioAuditoria
+  tipo: interfaz
+  capa: servicio
+  desc: Registro en la bitácora de auditoría de las operaciones que exige RNF-04 (cambios de perfiles y medios de pago, cobros, mensajes con servicios externos, liquidaciones y cheques, cierre de tickets, migración y activación de contingencia). Lo invoca la capa de entrada (la API y el disparador de los procesos automáticos) al terminar cada operación, con el usuario y el rol de la sesión; por eso ningún módulo de negocio depende de MOD-09 (RNF-12).
+  m: |
+    + registrar(nombreUsuario : String, rol : String, operacion : String, resultado : ResultadoOperacion, detalle : String) : void | Inserta un registro con la fecha y hora UTC actual; nunca recibe datos de tarjeta
 - n: ServicioAutenticacionImpl
   capa: servicio
-  ocultar: true
   realiza: ServicioAutenticacion
   desc: Clase realizadora de ServicioAutenticacion.
   a: |
-    - repositorioCuenta : RepositorioCuentaUsuario | Repositorio de cuentas | asoc
-    - servicioCorreo : ServicioCorreo | Envío del enlace de recuperación (adaptador) | asoc
+    - repositorioCuenta : RepositorioCuentaUsuario | Colección de cuentas del dominio | asoc
     - funcionHash : FuncionHash | Cálculo del hash con sal | asoc
-    - maximoIntentos : Integer = 5 | Intentos fallidos antes de bloquear la cuenta; configurable
+    - maximoIntentos : Integer = 5 | Intentos fallidos seguidos antes de bloquear la cuenta
     - minutosVigenciaToken : Integer = 30 | Vigencia del enlace de recuperación (RNF-01)
     - minutosVigenciaSesion : Integer = 30 | Inactividad máxima de una sesión
+    - urlRestablecimiento : String | Dirección de la pantalla de restablecimiento a la que se agrega el token
   m: |
-    + ServicioAutenticacionImpl(repositorioCuenta : RepositorioCuentaUsuario, servicioCorreo : ServicioCorreo, funcionHash : FuncionHash) | Recibe sus dependencias (inyección por constructor)
+    + ServicioAutenticacionImpl(repositorioCuenta : RepositorioCuentaUsuario, funcionHash : FuncionHash, urlRestablecimiento : String) | Recibe sus dependencias (inyección por constructor)
 - n: ServicioControlAccesoImpl
   capa: servicio
-  ocultar: true
   realiza: ServicioControlAcceso
   desc: Clase realizadora de ServicioControlAcceso.
   a: |
-    - repositorioCuenta : RepositorioCuentaUsuario | Repositorio de cuentas | asoc
-    - repositorioRol : RepositorioRol | Repositorio de roles | asoc
-    - repositorioPermiso : RepositorioPermiso | Repositorio de permisos | asoc
+    - repositorioCuenta : RepositorioCuentaUsuario | Colección de cuentas del dominio | asoc
+    - repositorioRol : RepositorioRol | Colección de roles del dominio | asoc
+    - repositorioPermiso : RepositorioPermiso | Colección de permisos del dominio | asoc
     - funcionHash : FuncionHash | Cálculo del hash con sal | asoc
   m: |
     + ServicioControlAccesoImpl(repositorioCuenta : RepositorioCuentaUsuario, repositorioRol : RepositorioRol, repositorioPermiso : RepositorioPermiso, funcionHash : FuncionHash) | Recibe sus dependencias (inyección por constructor)
-- n: ServicioCorreo
-  tipo: interfaz
-  capa: repositorio
-  desc: Gateway (Fowler) hacia el servicio de correo externo.
-  m: |
-    + enviar(destinatario : String, asunto : String, cuerpo : String) : Boolean | Envía un correo; devuelve false si el servicio no respondió (RNF-07) | CU-52
-- n: AdaptadorCorreoSmtp
-  capa: repositorio
-  realiza: ServicioCorreo
-  desc: Adaptador que envía correo por SMTP con TLS (RNF-02).
+- n: ServicioAuditoriaImpl
+  capa: servicio
+  realiza: ServicioAuditoria
+  desc: Clase realizadora de ServicioAuditoria.
   a: |
-    - servidor : String | Nombre del servidor SMTP
-    - puerto : Integer | Puerto; normalmente 587
-    - remitente : String | Dirección remitente, por ejemplo no-responder@chibchaweb.com
-    - clienteCorreo : ServidorCorreo | Cliente del servidor de correo (clase adaptada) | asoc
+    - repositorioAuditoria : RepositorioRegistroAuditoria | Colección de registros de la bitácora | asoc
   m: |
-    + AdaptadorCorreoSmtp(clienteCorreo : ServidorCorreo, servidor : String, puerto : Integer, remitente : String) | Configura el adaptador
-- n: FuncionHash
-  tipo: interfaz
-  capa: repositorio
-  desc: Cálculo irreversible de la contraseña con sal (las contraseñas no se cifran, §3.5.4).
-  m: |
-    + generarSal() : String | Genera una sal aleatoria | CU-01, CU-10, CU-52
-    + calcular(contrasenia : String, sal : String) : String | Devuelve el hash de la contraseña con la sal | CU-49, CU-52
-- n: FuncionHashArgon2
-  capa: repositorio
-  realiza: FuncionHash
-  desc: Implementación con Argon2id, delegada en una biblioteca criptográfica.
-  a: |
-    - iteraciones : Integer = 3 | Costo en tiempo del algoritmo
-    - memoriaKb : Integer = 65536 | Costo en memoria del algoritmo
-  m: |
-    + FuncionHashArgon2(iteraciones : Integer, memoriaKb : Integer) | Configura el costo
+    + ServicioAuditoriaImpl(repositorioAuditoria : RepositorioRegistroAuditoria) | Recibe su dependencia
 - n: RepositorioCuentaUsuario
   tipo: interfaz
-  capa: repositorio
-  desc: Repositorio de la raíz CuentaUsuario; persiste también sesiones y tokens.
+  capa: dominio
+  desc: Repositorio de la raíz CuentaUsuario (con sus sesiones y tokens), declarado en el dominio como interfaz separada. Lo realiza MapeadorCuentaUsuario.
   m: |
     + guardar(cuenta : CuentaUsuario) : CuentaUsuario | Inserta una cuenta nueva
     + actualizar(cuenta : CuentaUsuario) : CuentaUsuario | Guarda intentos, estado, roles, sesiones y tokens
     + buscarPorId(id : Integer) : CuentaUsuario [0..1] | Busca por identificador
     + buscarPorNombreUsuario(nombreUsuario : String) : CuentaUsuario [0..1] | Busca por nombre de usuario
+    + buscarPorTitular(idTitular : Integer, tipoTitular : TipoTitular) : CuentaUsuario [0..1] | Cuenta del titular
     + buscarPorSesion(identificador : String) : CuentaUsuario [0..1] | Cuenta dueña de la sesión
     + buscarPorToken(valorHash : String) : CuentaUsuario [0..1] | Cuenta dueña del token de recuperación
 - n: RepositorioRol
   tipo: interfaz
-  capa: repositorio
-  desc: Repositorio de la raíz Rol.
+  capa: dominio
+  desc: Repositorio de la raíz Rol, declarado en el dominio como interfaz separada. Lo realiza MapeadorRol.
   m: |
     + guardar(rol : Rol) : Rol | Inserta un rol
     + actualizar(rol : Rol) : Rol | Guarda cambios de un rol y sus permisos
@@ -113,41 +87,47 @@ clases:
     + buscarPorNombre(nombre : String) : Rol [0..1] | Busca por nombre; lo usa la creación de cuentas
 - n: RepositorioPermiso
   tipo: interfaz
-  capa: repositorio
-  desc: Repositorio de los permisos (se cargan con la instalación; no se crean desde la IGU).
+  capa: dominio
+  desc: Repositorio de los permisos, declarado en el dominio como interfaz separada (se cargan con la instalación; no se crean desde la IGU). Lo realiza MapeadorPermiso.
   m: |
     + buscarPorId(id : Integer) : Permiso [0..1] | Busca por identificador
     + listarTodos() : Permiso [0..*] | Todos los permisos, agrupados por módulo
+- n: RepositorioRegistroAuditoria
+  tipo: interfaz
+  capa: dominio
+  desc: Repositorio de la bitácora, declarado en el dominio como interfaz separada. Solo inserta y consulta - no actualiza ni elimina (RNF-04). Lo realiza MapeadorRegistroAuditoria.
+  m: |
+    + guardar(registro : RegistroAuditoria) : RegistroAuditoria | Inserta un registro
+    + buscarPorPeriodo(periodo : Periodo) : RegistroAuditoria [0..*] | Registros del periodo, para revisión
 - n: CuentaUsuario
   capa: dominio
-  desc: Credenciales de ingreso de una persona. Pertenece al mundo de acceso - conoce a su titular de negocio, pero el negocio no conoce la cuenta.
+  desc: Credenciales de ingreso de una persona. Guarda solo el identificador y el tipo de su titular y no navega hacia Contratante ni Empleado - desde una cuenta no se llega a los datos de negocio.
   a: |
     - id : Integer | Identificador; entero > 0
     - nombreUsuario : String | Correo con el que ingresa; único
     - hashContrasenia : String | Hash de la contraseña con sal; nunca la contraseña
     - sal : String | Sal aleatoria de la contraseña
     - estado : EstadoCuenta | {ACTIVA, BLOQUEADA, INACTIVA}
-    - intentosFallidos : Integer | Intentos fallidos seguidos; entero >= 0
+    - intentosFallidos : Integer | Intentos fallidos seguidos; entero entre 0 y 5
     - fechaUltimoAcceso : FechaHora [0..1] | Último ingreso exitoso
-    - titularContratante : Contratante [0..1] | Cliente o distribuidor dueño de la cuenta | asoc
-    - titularEmpleado : Empleado [0..1] | Empleado dueño de la cuenta | asoc
+    - idTitular : Integer | Identificador del cliente, distribuidor o empleado dueño de la cuenta
+    - tipoTitular : TipoTitular | {CONTRATANTE, EMPLEADO}; indica a quién pertenece idTitular
     - roles : Rol [1..*] | Roles de la cuenta | asoc
     - sesiones : Sesion [0..*] | Sesiones abiertas y cerradas (composición) | asoc
     - tokens : TokenRecuperacion [0..*] | Tokens de recuperación emitidos (composición) | asoc
   m: |
-    + CuentaUsuario(nombreUsuario : String, hashContrasenia : String, sal : String, rol : Rol) | Crea la cuenta ACTIVA con su primer rol | CU-01, CU-10, CU-13
-    + vincularContratante(contratante : Contratante) : void | Fija el titular; rechaza si ya tiene un empleado ({xor}) | CU-01, CU-13
-    + vincularEmpleado(empleado : Empleado) : void | Fija el titular; rechaza si ya tiene un contratante ({xor}) | CU-10
+    + CuentaUsuario(nombreUsuario : String, hashContrasenia : String, sal : String, idTitular : Integer, tipoTitular : TipoTitular, rol : Rol) | Crea la cuenta ACTIVA con su primer rol | CU-01, CU-10, CU-13
     + coincideContrasenia(hashCandidato : String) : Boolean | Compara el hash calculado con hashContrasenia | CU-49
     + registrarIntentoFallido(maximoIntentos : Integer) : void | Suma un intento; al llegar al máximo pasa a BLOQUEADA | CU-49
     + iniciarSesion(identificador : String, inicio : FechaHora, vencimiento : FechaHora) : Sesion | Reinicia los intentos, actualiza fechaUltimoAcceso y agrega la sesión | CU-49
     + cerrarSesion(identificador : String, fecha : FechaHora) : void | Cierra la sesión indicada | CU-50
-    + tienePermiso(codigoPermiso : String) : Boolean | Verdadero si alguno de sus roles tiene el permiso | CU-49, CU-51
+    + tienePermiso(codigoPermiso : String) : Boolean | Verdadero si alguno de sus roles tiene el permiso | CU-49
     + agregarRol(rol : Rol) : void | Agrega un rol | CU-51
     + retirarRol(idRol : Integer) : void | Retira un rol; no puede quedar sin roles | CU-51
     + agregarToken(token : TokenRecuperacion) : void | Agrega un token de recuperación | CU-52
     + obtenerTokenVigente(valorHash : String, fecha : FechaHora) : TokenRecuperacion [0..1] | Token con ese valor, no usado y no vencido | CU-52
     + cambiarContrasenia(hashContrasenia : String, sal : String) : void | Reemplaza la contraseña, reinicia intentos y desbloquea | CU-52
+    + desactivar() : void | estado = INACTIVA
 - n: Sesion
   capa: dominio
   desc: Periodo de uso del sistema desde que el usuario se autentica hasta que sale o vence.
@@ -166,7 +146,7 @@ clases:
   desc: Enlace de un solo uso para restablecer la contraseña (RF-47).
   a: |
     - id : Integer | Identificador; entero > 0
-    - valorHash : String | Hash del valor enviado en el enlace (el valor en claro no se guarda)
+    - valorHash : String | Hash del valor que va en el enlace (el valor en claro no se guarda)
     - fechaExpiracion : FechaHora | Emisión + 30 minutos (RNF-01)
     - usado : Boolean | true después de usarse
   m: |
@@ -175,7 +155,7 @@ clases:
     + marcarUsado() : void | usado = true | CU-52
 - n: Rol
   capa: dominio
-  desc: Conjunto de permisos que calca la jerarquía de actores - un rol hereda los permisos de su rol padre (CLIENTE y DISTRIBUIDOR heredan de CONTRATANTE; AGENTE_SOPORTE, RESPONSABLE_FINANCIERO y ADMINISTRADOR heredan de EMPLEADO). Separa funciones - quien opera cobros y comisiones no administra la seguridad, y viceversa.
+  desc: Conjunto de permisos que calca la jerarquía de actores - un rol hereda los permisos de su rol padre (CLIENTE y DISTRIBUIDOR heredan de CONTRATANTE; AGENTE_SOPORTE, RESPONSABLE_FINANCIERO y ADMINISTRADOR heredan de EMPLEADO).
   a: |
     - id : Integer | Identificador; entero > 0
     - nombre : String | Nombre único: CONTRATANTE, CLIENTE, DISTRIBUIDOR, EMPLEADO, AGENTE_SOPORTE, RESPONSABLE_FINANCIERO o ADMINISTRADOR
@@ -186,7 +166,7 @@ clases:
     + Rol(nombre : String, descripcion : String, rolPadre : Rol [0..1]) | Crea el rol | CU-51
     + agregarPermiso(permiso : Permiso) : void | Agrega un permiso | CU-51
     + retirarPermiso(idPermiso : Integer) : void | Retira un permiso | CU-51
-    + tienePermiso(codigoPermiso : String) : Boolean | Busca el permiso en permisos y, si no está, en rolPadre | CU-49, CU-51
+    + tienePermiso(codigoPermiso : String) : Boolean | Busca el permiso en permisos y, si no está, en rolPadre | CU-49
 - n: Permiso
   capa: dominio
   desc: Autorización para ejecutar una operación de un módulo.
@@ -197,39 +177,8 @@ clases:
     - modulo : String | Módulo al que pertenece, MOD-01 a MOD-09
   m: |
     + Permiso(codigo : String, descripcion : String, modulo : String) | Crea el permiso
-- n: EstadoCuenta
-  tipo: enumeracion
-  capa: dominio
-  desc: Estado de una cuenta de usuario.
-  lit: |
-    ACTIVA | Puede ingresar
-    BLOQUEADA | Superó 5 intentos fallidos seguidos; no vence sola - se desbloquea cuando el titular restablece la contraseña con el enlace que recibe por correo
-    INACTIVA | Titular dado de baja
-- n: ServicioAuditoria
-  tipo: interfaz
-  capa: servicio
-  desc: Registro en la bitácora de auditoría de las operaciones que exige RNF-04 (cambios de perfiles y medios de pago, cobros, mensajes con servicios externos, liquidaciones y cheques, cierre de tickets, migración y activación de contingencia). Lo invoca la capa de entrada (la API y el disparador de los procesos automáticos) al terminar cada operación, con el usuario y el rol de la sesión; por eso ningún módulo de negocio depende de MOD-09 (RNF-12).
-  m: |
-    + registrar(nombreUsuario : String, rol : String, operacion : String, resultado : ResultadoOperacion, detalle : String) : void | Inserta un registro con la fecha y hora UTC actual; nunca recibe datos de tarjeta
-- n: ServicioAuditoriaImpl
-  capa: servicio
-  ocultar: true
-  realiza: ServicioAuditoria
-  desc: Clase realizadora de ServicioAuditoria.
-  a: |
-    - repositorioAuditoria : RepositorioRegistroAuditoria | Repositorio de la bitácora | asoc
-  m: |
-    + ServicioAuditoriaImpl(repositorioAuditoria : RepositorioRegistroAuditoria) | Recibe su dependencia
-- n: RepositorioRegistroAuditoria
-  tipo: interfaz
-  capa: repositorio
-  desc: Repositorio de la bitácora. Solo inserta y consulta - no actualiza ni elimina (RNF-04).
-  m: |
-    + guardar(registro : RegistroAuditoria) : RegistroAuditoria | Inserta un registro
-    + buscarPorPeriodo(periodo : Periodo) : RegistroAuditoria [0..*] | Registros del periodo, para revisión
 - n: RegistroAuditoria
   capa: dominio
-  inmutable: true
   desc: Entrada de la bitácora de auditoría. Es inmutable - solo tiene constructor y accesores de lectura.
   a: |
     - id : Integer | Identificador; entero > 0
@@ -241,6 +190,21 @@ clases:
     - detalle : String | Descripción sin datos sensibles; hasta 1000 caracteres
   m: |
     + RegistroAuditoria(fechaHoraUtc : FechaHora, nombreUsuario : String, rol : String, operacion : String, resultado : ResultadoOperacion, detalle : String) | Crea la entrada
+- n: EstadoCuenta
+  tipo: enumeracion
+  capa: dominio
+  desc: Estado de una cuenta de usuario.
+  lit: |
+    ACTIVA | Puede ingresar
+    BLOQUEADA | Superó 5 intentos fallidos seguidos; se desbloquea al restablecer la contraseña (CU-52)
+    INACTIVA | Titular dado de baja
+- n: TipoTitular
+  tipo: enumeracion
+  capa: dominio
+  desc: Clase de titular al que pertenece una cuenta.
+  lit: |
+    CONTRATANTE | Cliente o distribuidor
+    EMPLEADO | Empleado de ChibchaWEB
 - n: ResultadoOperacion
   tipo: enumeracion
   capa: dominio
@@ -249,91 +213,105 @@ clases:
     EXITOSA | La operación terminó bien
     FALLIDA | La operación fue rechazada o falló
     PENDIENTE_SINCRONIZACION | Quedó en el archivo de contingencia
-- n: ServicioSincronizacion
-  tipo: interfaz
-  capa: servicio
-  desc: Reintegro a la base de datos de lo que quedó en el archivo de contingencia, cuando la base vuelve a estar disponible (RNF-09).
+- n: MapeadorCuentaUsuario
+  capa: persistencia
+  realiza: RepositorioCuentaUsuario
+  desc: Mapeador de datos que realiza RepositorioCuentaUsuario con las tablas cuenta_usuario, cuenta_rol, sesion y token_recuperacion.
   m: |
-    + sincronizar() : Integer | Reintegra en orden cronológico los registros PENDIENTE, sin duplicados (por idOperacion); separa los que entran en conflicto; devuelve cuántos sincronizó | CU-01, CU-24, CU-29
-    + hayPendientes() : Boolean | Indica si el archivo tiene registros PENDIENTE
-- n: ServicioSincronizacionImpl
-  capa: servicio
-  ocultar: true
-  realiza: ServicioSincronizacion
-  desc: Clase realizadora de ServicioSincronizacion. Busca el proxy de cada registro por el nombre de la entidad (asociación cualificada).
-  a: |
-    - gestor : GestorArchivoContingencia | Archivo de contingencia | asoc
-    - repositorios : RepositorioConContingencia [1..*] | Un proxy por entidad, accesible por la llave entidad (mapa) | asoc cualificada
+    + MapeadorCuentaUsuario() | Crea el mapeador
+- n: MapeadorRol
+  capa: persistencia
+  realiza: RepositorioRol
+  desc: Mapeador de datos que realiza RepositorioRol con las tablas rol y rol_permiso.
   m: |
-    + ServicioSincronizacionImpl(gestor : GestorArchivoContingencia, repositorios : RepositorioConContingencia [1..*]) | Recibe sus dependencias y registra cada proxy bajo su entidad
+    + MapeadorRol() | Crea el mapeador
+- n: MapeadorPermiso
+  capa: persistencia
+  realiza: RepositorioPermiso
+  desc: Mapeador de datos que realiza RepositorioPermiso con la tabla permiso.
+  m: |
+    + MapeadorPermiso() | Crea el mapeador
+- n: MapeadorRegistroAuditoria
+  capa: persistencia
+  realiza: RepositorioRegistroAuditoria
+  desc: Mapeador de datos que realiza RepositorioRegistroAuditoria con la tabla registro_auditoria; solo ejecuta inserciones y consultas (RNF-04).
+  m: |
+    + MapeadorRegistroAuditoria() | Crea el mapeador
 - n: RepositorioConContingencia
   tipo: abstracta
-  capa: repositorio
-  desc: Base de los proxies (patrón Proxy) de los repositorios que tienen contingencia. Cada proxy realiza la misma interfaz que el repositorio real; primero intenta la base de datos y, si no responde en el tiempo máximo, escribe la operación en el archivo de contingencia. Los servicios no se enteran - siguen usando la interfaz del repositorio.
+  capa: persistencia
+  desc: Base de los Proxy de los repositorios con contingencia (RT4, RNF-08). Cada Proxy realiza la misma interfaz que el repositorio real; primero intenta la base de datos y, si no responde en el tiempo máximo, escribe la operación en el archivo de contingencia. Los servicios no se enteran - siguen usando la interfaz del repositorio.
   a: |
     - tiempoMaximoEsperaSegundos : Integer = 5 | Tiempo para declarar caída la base de datos (RNF-08)
     - gestor : GestorArchivoContingencia | Archivo de contingencia | asoc
   m: |
-    # RepositorioConContingencia(gestor : GestorArchivoContingencia, tiempoMaximoEsperaSegundos : Integer) | Inicializa el proxy; protegido porque la clase es abstracta
+    # RepositorioConContingencia(gestor : GestorArchivoContingencia, tiempoMaximoEsperaSegundos : Integer) | Inicializa el Proxy; protegido porque la clase es abstracta
     # registrarPendiente(tipoOperacion : TipoOperacion, contenido : String) : String | Pide al gestor escribir la operación y devuelve el idOperacion del registro; si el archivo no se puede escribir, rechaza la operación de forma explícita (RNF-08) | CU-01, CU-24, CU-29
     {abstract} + obtenerEntidad() : String | Nombre de la entidad que protege, por ejemplo "Cliente"
-    {abstract} + reintegrar(registro : RegistroContingencia) : Boolean | Aplica el registro en el repositorio real; false si hay conflicto | CU-01, CU-24, CU-29
+    {abstract} + reintegrar(registro : RegistroContingencia) : Boolean | Aplica el registro en el repositorio real; false si hay conflicto (RNF-09)
 - n: RepositorioClienteProxy
-  capa: repositorio
-  ocultar: true
-  sin_accesores: true
+  capa: persistencia
   hereda: RepositorioConContingencia
   realiza: RepositorioCliente
-  desc: Proxy de RepositorioCliente (CU-01, CU-04).
+  desc: Proxy de RepositorioCliente (CU-01, CU-04). Envuelve a MapeadorCliente.
   a: |
-    - repositorioReal : RepositorioCliente | Repositorio real (el que provee el framework) | asoc
+    - repositorioReal : RepositorioCliente | Repositorio real (MapeadorCliente) | asoc
   m: |
     + RepositorioClienteProxy(repositorioReal : RepositorioCliente, gestor : GestorArchivoContingencia) | Envuelve al repositorio real
     + obtenerEntidad() : String | Devuelve "Cliente"
     + reintegrar(registro : RegistroContingencia) : Boolean | Reconstruye el cliente y lo guarda o actualiza en el repositorio real | CU-01, CU-04
 - n: RepositorioSitioWebProxy
-  capa: repositorio
-  ocultar: true
-  sin_accesores: true
+  capa: persistencia
   hereda: RepositorioConContingencia
   realiza: RepositorioSitioWeb
-  desc: Proxy de RepositorioSitioWeb (CU-06, CU-07, CU-08).
+  desc: Proxy de RepositorioSitioWeb (CU-06, CU-07, CU-08). Envuelve a MapeadorSitioWeb.
   a: |
-    - repositorioReal : RepositorioSitioWeb | Repositorio real | asoc
+    - repositorioReal : RepositorioSitioWeb | Repositorio real (MapeadorSitioWeb) | asoc
   m: |
     + RepositorioSitioWebProxy(repositorioReal : RepositorioSitioWeb, gestor : GestorArchivoContingencia) | Envuelve al repositorio real
     + obtenerEntidad() : String | Devuelve "SitioWeb"
     + reintegrar(registro : RegistroContingencia) : Boolean | Reconstruye el sitio y lo guarda o actualiza | CU-06, CU-07, CU-08
 - n: RepositorioOrdenCobroProxy
-  capa: repositorio
-  ocultar: true
-  sin_accesores: true
+  capa: persistencia
   hereda: RepositorioConContingencia
   realiza: RepositorioOrdenCobro
-  desc: Proxy de RepositorioOrdenCobro (CU-24).
+  desc: Proxy de RepositorioOrdenCobro (CU-24, CU-25). Envuelve a MapeadorOrdenCobro.
   a: |
-    - repositorioReal : RepositorioOrdenCobro | Repositorio real | asoc
+    - repositorioReal : RepositorioOrdenCobro | Repositorio real (MapeadorOrdenCobro) | asoc
   m: |
     + RepositorioOrdenCobroProxy(repositorioReal : RepositorioOrdenCobro, gestor : GestorArchivoContingencia) | Envuelve al repositorio real
     + obtenerEntidad() : String | Devuelve "OrdenCobro"
-    + reintegrar(registro : RegistroContingencia) : Boolean | Reconstruye la orden con su pago y la actualiza | CU-24
+    + reintegrar(registro : RegistroContingencia) : Boolean | Reconstruye la orden con su pago y la actualiza | CU-24, CU-25
 - n: RepositorioSolicitudDominioProxy
-  capa: repositorio
-  ocultar: true
-  sin_accesores: true
+  capa: persistencia
   hereda: RepositorioConContingencia
   realiza: RepositorioSolicitudDominio
-  desc: Proxy de RepositorioSolicitudDominio (CU-29).
+  desc: Proxy de RepositorioSolicitudDominio (CU-29). Envuelve a MapeadorSolicitudDominio.
   a: |
-    - repositorioReal : RepositorioSolicitudDominio | Repositorio real | asoc
+    - repositorioReal : RepositorioSolicitudDominio | Repositorio real (MapeadorSolicitudDominio) | asoc
   m: |
     + RepositorioSolicitudDominioProxy(repositorioReal : RepositorioSolicitudDominio, gestor : GestorArchivoContingencia) | Envuelve al repositorio real
     + obtenerEntidad() : String | Devuelve "SolicitudDominio"
     + reintegrar(registro : RegistroContingencia) : Boolean | Reconstruye la solicitud y la guarda | CU-29
+- n: ServicioSincronizacion
+  tipo: interfaz
+  capa: persistencia
+  desc: Reintegro a la base de datos de lo que quedó en el archivo de contingencia, cuando la base vuelve a estar disponible (RNF-09). Lo invoca el disparador de tiempo de la capa de entrada.
+  m: |
+    + sincronizar() : Integer | Reintegra en orden cronológico los registros PENDIENTE, sin duplicados (por idOperacion); separa los que entran en conflicto; devuelve cuántos sincronizó
+    + hayPendientes() : Boolean | Indica si el archivo tiene registros PENDIENTE
+- n: ServicioSincronizacionImpl
+  capa: persistencia
+  realiza: ServicioSincronizacion
+  desc: Clase realizadora de ServicioSincronizacion. Busca el Proxy de cada registro por el nombre de la entidad (asociación cualificada).
+  a: |
+    - gestor : GestorArchivoContingencia | Archivo de contingencia | asoc
+    - repositorios : RepositorioConContingencia [1..*] | Un Proxy por entidad, accesible por la llave entidad | asoc cualificada
+  m: |
+    + ServicioSincronizacionImpl(gestor : GestorArchivoContingencia, repositorios : RepositorioConContingencia [1..*]) | Recibe sus dependencias y registra cada Proxy bajo su entidad
 - n: GestorArchivoContingencia
-  capa: repositorio
-  sin_accesores: true
-  desc: Único escritor del archivo plano de contingencia - garantiza un solo archivo, escrituras sin intercalarse y orden cronológico (RNF-09). Hay una sola instancia porque el contenedor de Spring la crea una vez y la inyecta en todos los proxies (alcance singleton del contenedor, no el patrón Singleton). Es el contexto del patrón Strategy de cifrado - el algoritmo se elige en tiempo de ejecución por configuración.
+  capa: persistencia
+  desc: Único escritor del archivo plano de contingencia - un solo archivo, escrituras sin intercalarse y orden cronológico (RNF-09); se crea una sola instancia y se entrega a todos los Proxy. Es el contexto del patrón Estrategia de cifrado - el algoritmo se elige en tiempo de ejecución por configuración (RNF-03).
   a: |
     - rutaArchivo : String | Ubicación del archivo plano
     - idClave : String | Nombre de la clave vigente en el almacén de claves; la clave no está en el código (RNF-03)
@@ -341,39 +319,39 @@ clases:
     - almacenClaves : AlmacenClaves | Origen de las claves de cifrado | asoc
     - registros : RegistroContingencia [0..*] | Registros del archivo en orden cronológico ({ordered}) | asoc
   m: |
-    + GestorArchivoContingencia(rutaArchivo : String, algoritmo : AlgoritmoCifrado, idClave : String, almacenClaves : AlmacenClaves) | Recibe la ubicación del archivo, el algoritmo y la clave iniciales y el almacén de claves (inyección por constructor)
-    + establecerAlgoritmo(algoritmo : AlgoritmoCifrado, idClave : String) : void | Cambia el algoritmo y la clave para las escrituras siguientes; los registros ya escritos guardan los suyos | CU-01
-    + escribir(entidad : String, tipoOperacion : TipoOperacion, contenido : String) : RegistroContingencia [0..1] | Cifra el contenido, agrega el registro al final del archivo y lo devuelve; vacío si no pudo escribir | CU-01, CU-24, CU-29
+    + GestorArchivoContingencia(rutaArchivo : String, algoritmo : AlgoritmoCifrado, idClave : String, almacenClaves : AlmacenClaves) | Recibe la ubicación del archivo, el algoritmo y la clave iniciales y el almacén de claves
+    + establecerAlgoritmo(algoritmo : AlgoritmoCifrado, idClave : String) : void | Cambia el algoritmo y la clave para las escrituras siguientes; los registros ya escritos guardan los suyos
+    + escribir(entidad : String, tipoOperacion : TipoOperacion, contenido : String) : RegistroContingencia [0..1] | Cifra los datos de tarjeta del contenido, agrega el registro al final del archivo y lo devuelve; vacío si no pudo escribir | CU-01, CU-24, CU-29
     + leerPendientes() : RegistroContingencia [0..*] | Registros PENDIENTE en orden cronológico, descifrados con el algoritmo y la clave que guarda cada uno
     + marcarSincronizado(idOperacion : String) : void | Marca el registro como SINCRONIZADO
     + marcarEnConflicto(idOperacion : String) : void | Marca el registro como EN_CONFLICTO para revisión manual
 - n: RegistroContingencia
-  capa: repositorio
+  capa: persistencia
   desc: Una operación escrita en el archivo de contingencia. Su identidad es idOperacion (vive en el archivo, no en la base de datos).
   a: |
     - idOperacion : String | Identificador único universal de la operación; evita duplicados al sincronizar
     - fechaHora : FechaHora | Momento de la operación, en UTC; define el orden
-    - entidad : String | Entidad afectada, por ejemplo "Cliente"; calificador para encontrar el proxy
+    - entidad : String | Entidad afectada, por ejemplo "Cliente"; llave para encontrar el Proxy
     - tipoOperacion : TipoOperacion | {CREAR, ACTUALIZAR}
-    - contenidoCifrado : String | Datos de la entidad serializados y cifrados
-    - nombreAlgoritmo : String | Algoritmo con que se cifró, por ejemplo "AES-256" (RNF-03)
-    - idClave : String | Clave con que se cifró (RNF-03)
+    - contenido : String | Datos de la entidad serializados; los de tarjeta van cifrados (RNF-03)
+    - nombreAlgoritmo : String | Algoritmo con que se cifró, por ejemplo "AES-256"
+    - idClave : String | Clave con que se cifró
     - estado : EstadoRegistroContingencia | {PENDIENTE, SINCRONIZADO, EN_CONFLICTO}
   m: |
-    + RegistroContingencia(idOperacion : String, fechaHora : FechaHora, entidad : String, tipoOperacion : TipoOperacion, contenidoCifrado : String, nombreAlgoritmo : String, idClave : String) | Crea el registro PENDIENTE
+    + RegistroContingencia(idOperacion : String, fechaHora : FechaHora, entidad : String, tipoOperacion : TipoOperacion, contenido : String, nombreAlgoritmo : String, idClave : String) | Crea el registro PENDIENTE
     + marcarSincronizado() : void | estado = SINCRONIZADO
     + marcarEnConflicto() : void | estado = EN_CONFLICTO
     + estaPendiente() : Boolean | Indica si estado = PENDIENTE
 - n: TipoOperacion
   tipo: enumeracion
-  capa: repositorio
+  capa: persistencia
   desc: Operación de escritura registrada en contingencia.
   lit: |
     CREAR | Inserción de una entidad nueva
     ACTUALIZAR | Cambio de una entidad existente
 - n: EstadoRegistroContingencia
   tipo: enumeracion
-  capa: repositorio
+  capa: persistencia
   desc: Estado de un registro del archivo de contingencia.
   lit: |
     PENDIENTE | Aún no está en la base de datos
@@ -381,107 +359,151 @@ clases:
     EN_CONFLICTO | No se pudo reintegrar; requiere revisión manual
 - n: AlgoritmoCifrado
   tipo: interfaz
-  capa: repositorio
-  desc: Estrategia de cifrado reversible (patrón Strategy). Las cuatro candidatas de §3.5.4 la realizan; para agregar otra basta con una clase nueva (RNF-13).
+  capa: persistencia
+  desc: Estrategia (patrón Estrategia) de cifrado reversible de los datos de tarjeta. Las cuatro candidatas de RNF-03 la realizan y se implementan las cuatro; para agregar otra basta con una clase nueva (RNF-13).
   m: |
     + obtenerNombre() : String | Nombre del algoritmo, por ejemplo "AES-256"
     + cifrar(textoPlano : String, clave : String) : String | Cifra y devuelve el texto en Base64 | CU-01, CU-24
     + descifrar(textoCifrado : String, clave : String) : String | Operación inversa de cifrar
 - n: CifradoAes256
-  capa: repositorio
-  ocultar: true
+  capa: persistencia
   realiza: AlgoritmoCifrado
-  desc: AES con clave de 256 bits (estándar actual).
+  desc: Estrategia concreta - AES con clave de 256 bits en modo GCM (estándar actual). Es la configurada por defecto.
+  a: |
+    - longitudClaveBits : Integer = 256 {readOnly} | Tamaño de la clave
+    - modo : String = "GCM" {readOnly} | Modo de operación, con autenticación del texto cifrado
   m: |
     + CifradoAes256() | Crea la estrategia
 - n: CifradoChaCha20
-  capa: repositorio
-  ocultar: true
+  capa: persistencia
   realiza: AlgoritmoCifrado
-  desc: ChaCha20, cifrado de flujo de alto desempeño en software.
+  desc: Estrategia concreta - ChaCha20, cifrado de flujo de alto desempeño en software.
+  a: |
+    - longitudClaveBits : Integer = 256 {readOnly} | Tamaño de la clave
+    - longitudNonceBytes : Integer = 12 {readOnly} | Tamaño del número de un solo uso que acompaña cada cifrado
   m: |
     + CifradoChaCha20() | Crea la estrategia
 - n: CifradoTripleDes
-  capa: repositorio
-  ocultar: true
+  capa: persistencia
   realiza: AlgoritmoCifrado
-  desc: 3DES, de menor huella computacional.
+  desc: Estrategia concreta - 3DES, de menor huella computacional.
+  a: |
+    - longitudClaveBits : Integer = 168 {readOnly} | Tamaño efectivo de la clave
+    - modo : String = "CBC" {readOnly} | Modo de operación
   m: |
     + CifradoTripleDes() | Crea la estrategia
 - n: CifradoTwofish
-  capa: repositorio
-  ocultar: true
+  capa: persistencia
   realiza: AlgoritmoCifrado
-  desc: Twofish, alternativa de dominio público para diversificar frente a AES.
+  desc: Estrategia concreta - Twofish, alternativa de dominio público frente a AES.
+  a: |
+    - longitudClaveBits : Integer = 256 {readOnly} | Tamaño de la clave
+    - modo : String = "CBC" {readOnly} | Modo de operación
   m: |
     + CifradoTwofish() | Crea la estrategia
 - n: AlmacenClaves
   tipo: interfaz
-  capa: repositorio
-  desc: Fuente de las claves de cifrado, fuera del código fuente (variables de entorno o bóveda de secretos, RNF-03).
+  capa: persistencia
+  desc: Fuente de las claves de cifrado, fuera del código fuente (RNF-03).
   m: |
     + obtenerClave(idClave : String) : String | Devuelve la clave registrada con ese nombre
-- n: Contratante
+- n: AlmacenClavesEntorno
+  capa: persistencia
+  realiza: AlmacenClaves
+  desc: Clase realizadora de AlmacenClaves que lee las claves de variables de entorno del servidor.
+  a: |
+    - prefijo : String = "CHIBCHAWEB_CLAVE_" | Prefijo de las variables de entorno; la variable es prefijo + idClave
+  m: |
+    + AlmacenClavesEntorno(prefijo : String) | Crea el almacén
+- n: FuncionHash
+  tipo: interfaz
+  capa: integracion
+  desc: Cálculo irreversible de la contraseña con sal (las contraseñas no se cifran).
+  m: |
+    + generarSal() : String | Genera una sal aleatoria | CU-01, CU-10, CU-52
+    + calcular(contrasenia : String, sal : String) : String | Devuelve el hash de la contraseña con la sal | CU-49, CU-52
+- n: FuncionHashArgon2
+  capa: integracion
+  realiza: FuncionHash
+  desc: Clase realizadora de FuncionHash con Argon2id, delegada en una biblioteca criptográfica.
+  a: |
+    - iteraciones : Integer = 3 | Costo en tiempo del algoritmo
+    - memoriaKb : Integer = 65536 | Costo en memoria del algoritmo
+  m: |
+    + FuncionHashArgon2(iteraciones : Integer, memoriaKb : Integer) | Configura el costo
+- n: Periodo
   tipo: referencia
-  st: abstract
-  ref: MOD-01 Gestionar Clientes
-- n: Empleado
-  tipo: referencia
-  ref: MOD-02 Gestionar Empleados y Distribuidores
-- n: ServidorCorreo
-  tipo: referencia
-  st: external
-  ref: 'Sistema externo: servicio de correo'
+  ref: MOD-01
 - n: RepositorioCliente
   tipo: referencia
-  st: interface
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: RepositorioSitioWeb
   tipo: referencia
-  st: interface
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: RepositorioOrdenCobro
   tipo: referencia
-  st: interface
-  ref: MOD-04 Procesar Cobros
+  ref: MOD-04
 - n: RepositorioSolicitudDominio
   tipo: referencia
-  st: interface
-  ref: MOD-05 Gestión de Solicitudes de Dominio
+  ref: MOD-05
+- n: ServicioClienteImpl
+  tipo: referencia
+  ref: MOD-01
+- n: ServicioSitioWebImpl
+  tipo: referencia
+  ref: MOD-01
+- n: ServicioCobroImpl
+  tipo: referencia
+  ref: MOD-04
+- n: ServicioSolicitudDominioImpl
+  tipo: referencia
+  ref: MOD-05
+- n: MapeadorCliente
+  tipo: referencia
+  ref: MOD-01
+- n: MapeadorSitioWeb
+  tipo: referencia
+  ref: MOD-01
+- n: MapeadorOrdenCobro
+  tipo: referencia
+  ref: MOD-04
+- n: MapeadorSolicitudDominio
+  tipo: referencia
+  ref: MOD-05
 rel: |
   ServicioAutenticacionImpl .up.|> ServicioAutenticacion
   ServicioControlAccesoImpl .up.|> ServicioControlAcceso
-  AdaptadorCorreoSmtp .up.|> ServicioCorreo
+  ServicioAuditoriaImpl .up.|> ServicioAuditoria
   FuncionHashArgon2 .up.|> FuncionHash
-  ServicioAutenticacionImpl --> [servicioCorreo 1] ServicioCorreo
-  ServicioAutenticacionImpl --> [funcionHash 1] FuncionHash
-  ServicioControlAccesoImpl --> [funcionHash 1] FuncionHash
+  MapeadorCuentaUsuario .up.|> RepositorioCuentaUsuario
+  MapeadorRol .up.|> RepositorioRol
+  MapeadorPermiso .up.|> RepositorioPermiso
+  MapeadorRegistroAuditoria .up.|> RepositorioRegistroAuditoria
   ServicioAutenticacionImpl --> [repositorioCuenta 1] RepositorioCuentaUsuario
+  ServicioAutenticacionImpl --> [funcionHash 1] FuncionHash
   ServicioControlAccesoImpl --> [repositorioCuenta 1] RepositorioCuentaUsuario
   ServicioControlAccesoImpl --> [repositorioRol 1] RepositorioRol
   ServicioControlAccesoImpl --> [repositorioPermiso 1] RepositorioPermiso
-  AdaptadorCorreoSmtp -right-> [clienteCorreo 1] ServidorCorreo
-  RepositorioCuentaUsuario --> CuentaUsuario : gestiona persistencia de
-  RepositorioRol --> Rol : gestiona persistencia de
-  RepositorioPermiso --> Permiso : gestiona persistencia de
-  CuentaUsuario [cuenta 0..1] --> [titularContratante 0..1] Contratante
-  CuentaUsuario [cuenta 0..1] --> [titularEmpleado 0..1] Empleado
+  ServicioControlAccesoImpl --> [funcionHash 1] FuncionHash
+  ServicioAuditoriaImpl --> [repositorioAuditoria 1] RepositorioRegistroAuditoria
+  RepositorioCuentaUsuario ..> CuentaUsuario : <<use>>
+  RepositorioRol ..> Rol : <<use>>
+  RepositorioPermiso ..> Permiso : <<use>>
+  RepositorioRegistroAuditoria ..> RegistroAuditoria : <<use>>
+  MapeadorCuentaUsuario ..> CuentaUsuario : <<use>>
+  MapeadorRol ..> Rol : <<use>>
+  MapeadorPermiso ..> Permiso : <<use>>
+  MapeadorRegistroAuditoria ..> RegistroAuditoria : <<use>>
   CuentaUsuario [cuentas 0..*] --> [roles 1..*] Rol
   CuentaUsuario [cuenta 1] *--> [sesiones 0..*] Sesion
   CuentaUsuario [cuenta 1] *--> [tokens 0..*] TokenRecuperacion
   Rol [rolesHijos 0..*] --> [rolPadre 0..1] Rol
   Rol [roles 0..*] --> [permisos 0..*] Permiso
-  ServicioAuditoriaImpl .up.|> ServicioAuditoria
-  ServicioAuditoriaImpl --> [repositorioAuditoria 1] RepositorioRegistroAuditoria
-  RepositorioRegistroAuditoria --> RegistroAuditoria : gestiona persistencia de
-  ServicioSincronizacionImpl .up.|> ServicioSincronizacion
-  ServicioSincronizacionImpl --> [repositorios 0..1] RepositorioConContingencia : {calificador: entidad : String}
-  ServicioSincronizacionImpl --> [gestor 1] GestorArchivoContingencia
   RepositorioConContingencia --> [gestor 1] GestorArchivoContingencia
-  RepositorioConContingencia <|-- RepositorioClienteProxy
+  RepositorioConContingencia <|-- RepositorioClienteProxy : {incomplete, disjoint}
   RepositorioConContingencia <|-- RepositorioSitioWebProxy : {incomplete, disjoint}
-  RepositorioConContingencia <|-- RepositorioOrdenCobroProxy
-  RepositorioConContingencia <|-- RepositorioSolicitudDominioProxy
+  RepositorioConContingencia <|-- RepositorioOrdenCobroProxy : {incomplete, disjoint}
+  RepositorioConContingencia <|-- RepositorioSolicitudDominioProxy : {incomplete, disjoint}
   RepositorioClienteProxy .up.|> RepositorioCliente
   RepositorioSitioWebProxy .up.|> RepositorioSitioWeb
   RepositorioOrdenCobroProxy .up.|> RepositorioOrdenCobro
@@ -490,6 +512,18 @@ rel: |
   RepositorioSitioWebProxy --> [repositorioReal 1] RepositorioSitioWeb
   RepositorioOrdenCobroProxy --> [repositorioReal 1] RepositorioOrdenCobro
   RepositorioSolicitudDominioProxy --> [repositorioReal 1] RepositorioSolicitudDominio
+  ServicioClienteImpl --> [repositorioCliente 1] RepositorioCliente
+  ServicioSitioWebImpl --> [repositorioSitioWeb 1] RepositorioSitioWeb
+  ServicioCobroImpl --> [repositorioOrdenCobro 1] RepositorioOrdenCobro
+  ServicioSolicitudDominioImpl --> [repositorioSolicitud 1] RepositorioSolicitudDominio
+  MapeadorCliente .up.|> RepositorioCliente
+  MapeadorSitioWeb .up.|> RepositorioSitioWeb
+  MapeadorOrdenCobro .up.|> RepositorioOrdenCobro
+  MapeadorSolicitudDominio .up.|> RepositorioSolicitudDominio
+  RepositorioConContingencia ..> RegistroContingencia : <<use>>
+  ServicioSincronizacionImpl .up.|> ServicioSincronizacion
+  ServicioSincronizacionImpl --> [gestor 1] GestorArchivoContingencia
+  ServicioSincronizacionImpl --> [repositorios 0..1] RepositorioConContingencia : {calificador: entidad : String}
   GestorArchivoContingencia [gestor 1] *--> [registros 0..*] RegistroContingencia : {ordered}
   GestorArchivoContingencia --> [algoritmo 1] AlgoritmoCifrado
   GestorArchivoContingencia --> [almacenClaves 1] AlmacenClaves
@@ -497,9 +531,21 @@ rel: |
   CifradoChaCha20 .up.|> AlgoritmoCifrado
   CifradoTripleDes .up.|> AlgoritmoCifrado
   CifradoTwofish .up.|> AlgoritmoCifrado
-notas:
-- clase: CuentaUsuario
-  lado: right
-  texto: |
-    {xor: titularContratante,
-     titularEmpleado}
+  AlmacenClavesEntorno .up.|> AlmacenClaves
+vistas:
+- sufijo: 1
+  titulo: Servicios de acceso y auditoría
+  clases: [ServicioAutenticacion, ServicioControlAcceso, ServicioAuditoria, ServicioAutenticacionImpl, ServicioControlAccesoImpl, ServicioAuditoriaImpl, RepositorioCuentaUsuario, RepositorioRol, RepositorioPermiso, RepositorioRegistroAuditoria, FuncionHash, FuncionHashArgon2]
+- sufijo: 2
+  titulo: Cuentas, roles y bitácora
+  clases: [CuentaUsuario, Sesion, TokenRecuperacion, Rol, Permiso, RegistroAuditoria, EstadoCuenta, TipoTitular, ResultadoOperacion]
+- sufijo: 3
+  titulo: Patrón Proxy (contingencia de la base de datos)
+  clases: [RepositorioConContingencia, RepositorioClienteProxy, RepositorioSitioWebProxy, RepositorioOrdenCobroProxy, RepositorioSolicitudDominioProxy]
+  refs: [ServicioClienteImpl, ServicioSitioWebImpl, ServicioCobroImpl, ServicioSolicitudDominioImpl, MapeadorCliente, MapeadorSitioWeb, MapeadorOrdenCobro, MapeadorSolicitudDominio]
+- sufijo: 4
+  titulo: Archivo de contingencia y patrón Estrategia (cifrado)
+  clases: [ServicioSincronizacion, ServicioSincronizacionImpl, GestorArchivoContingencia, RegistroContingencia, TipoOperacion, EstadoRegistroContingencia, AlgoritmoCifrado, CifradoAes256, CifradoChaCha20, CifradoTripleDes, CifradoTwofish, AlmacenClaves, AlmacenClavesEntorno]
+- sufijo: 5
+  titulo: Mapeo objeto-relacional
+  clases: [MapeadorCuentaUsuario, MapeadorRol, MapeadorPermiso, MapeadorRegistroAuditoria]

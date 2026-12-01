@@ -1,6 +1,6 @@
 package co.edu.udistrital.chibchaweb.mod05.dominio;
 
-import co.edu.udistrital.chibchaweb.trv01.Direccion;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;

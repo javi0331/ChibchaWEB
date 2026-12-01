@@ -1,16 +1,16 @@
 package co.edu.udistrital.chibchaweb.configuracion;
 
-import co.edu.udistrital.chibchaweb.mod01.dominio.catalogo.PaqueteHosting;
-import co.edu.udistrital.chibchaweb.mod01.dominio.catalogo.PlanPago;
-import co.edu.udistrital.chibchaweb.mod01.dominio.clientes.Cliente;
-import co.edu.udistrital.chibchaweb.mod01.dominio.clientes.TipoDocumento;
-import co.edu.udistrital.chibchaweb.mod01.dominio.sitios.Plataforma;
-import co.edu.udistrital.chibchaweb.mod01.dominio.sitios.SitioWeb;
-import co.edu.udistrital.chibchaweb.mod01.repositorio.RepositorioCliente;
-import co.edu.udistrital.chibchaweb.mod01.repositorio.RepositorioPaqueteHosting;
-import co.edu.udistrital.chibchaweb.mod01.repositorio.RepositorioPlanPago;
-import co.edu.udistrital.chibchaweb.mod01.repositorio.RepositorioSitioWeb;
-import co.edu.udistrital.chibchaweb.mod02.dominio.empleados.Empleado;
+import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
+import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Plataforma;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioPaqueteHosting;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioPlanPago;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
+import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
 import co.edu.udistrital.chibchaweb.mod02.repositorio.RepositorioEmpleado;
 import co.edu.udistrital.chibchaweb.mod05.dominio.ContactoDominio;
 import co.edu.udistrital.chibchaweb.mod05.dominio.EstadoSolicitud;
@@ -25,17 +25,19 @@ import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
 import co.edu.udistrital.chibchaweb.mod09.repositorio.FuncionHash;
 import co.edu.udistrital.chibchaweb.mod09.repositorio.RepositorioCuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.repositorio.RepositorioRol;
-import co.edu.udistrital.chibchaweb.trv01.Direccion;
-import co.edu.udistrital.chibchaweb.trv01.Fecha;
-import co.edu.udistrital.chibchaweb.trv01.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
+@Profile("h2")
 public class CargadorDatosSemilla implements ApplicationRunner {
 
     private static final Logger LOG = LoggerFactory.getLogger(CargadorDatosSemilla.class);

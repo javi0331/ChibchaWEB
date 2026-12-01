@@ -1,7 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod01.servicio;
 
-import co.edu.udistrital.chibchaweb.mod01.dominio.sitios.SitioWeb;
-import co.edu.udistrital.chibchaweb.mod01.repositorio.RepositorioSitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;

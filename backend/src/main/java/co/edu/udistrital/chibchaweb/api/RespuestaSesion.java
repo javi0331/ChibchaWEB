@@ -1,10 +1,10 @@
 package co.edu.udistrital.chibchaweb.api;
 
-import co.edu.udistrital.chibchaweb.mod01.dominio.clientes.Cliente;
-import co.edu.udistrital.chibchaweb.mod02.dominio.empleados.Empleado;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
-import co.edu.udistrital.chibchaweb.trv01.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 

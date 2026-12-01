@@ -1,6 +1,6 @@
 package co.edu.udistrital.chibchaweb.mod09.dominio;
 
-import co.edu.udistrital.chibchaweb.trv01.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;

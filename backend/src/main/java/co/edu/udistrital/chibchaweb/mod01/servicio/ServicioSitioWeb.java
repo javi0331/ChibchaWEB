@@ -1,6 +1,6 @@
 package co.edu.udistrital.chibchaweb.mod01.servicio;
 
-import co.edu.udistrital.chibchaweb.mod01.dominio.sitios.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import java.util.List;
 
 public interface ServicioSitioWeb {

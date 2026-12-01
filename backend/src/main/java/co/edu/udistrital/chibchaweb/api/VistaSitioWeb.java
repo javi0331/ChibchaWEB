@@ -1,6 +1,6 @@
 package co.edu.udistrital.chibchaweb.api;
 
-import co.edu.udistrital.chibchaweb.mod01.dominio.sitios.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 
 public record VistaSitioWeb(Integer id, String nombre, String plataforma, String paquete, String plan, String estado) {
 
