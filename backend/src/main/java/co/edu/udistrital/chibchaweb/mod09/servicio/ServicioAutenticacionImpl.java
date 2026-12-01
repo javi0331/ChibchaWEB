@@ -5,14 +5,11 @@ import co.edu.udistrital.chibchaweb.mod09.dominio.EstadoCuenta;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Sesion;
 import co.edu.udistrital.chibchaweb.mod09.repositorio.FuncionHash;
 import co.edu.udistrital.chibchaweb.mod09.repositorio.RepositorioCuentaUsuario;
-import co.edu.udistrital.chibchaweb.mod01.persistencia.ConvertidorFechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Optional;
 
@@ -25,7 +22,6 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
     private final FuncionHash funcionHash;
     private final Integer duracionSesionMinutos;
     private final Integer intentosMaximos;
-    private final ConvertidorFechaHora convertidorFechaHora = new ConvertidorFechaHora();
     private final SecureRandom aleatorio = new SecureRandom();
     private final String salSenuelo;
 
@@ -93,7 +89,7 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
     }
 
     private FechaHora ahora() {
-        return convertidorFechaHora.convertirAAtributo(OffsetDateTime.now(ZoneOffset.UTC));
+        return FechaHora.ahora();
     }
 
     private String generarIdentificador() {

@@ -22,6 +22,11 @@ public final class FechaHora {
         this.segundo = segundo;
     }
 
+    public static FechaHora ahora() {
+        LocalDateTime t = LocalDateTime.now(ZoneOffset.UTC);
+        return new FechaHora(new Fecha(t.getYear(), t.getMonthValue(), t.getDayOfMonth()), t.getHour(), t.getMinute(), t.getSecond());
+    }
+
     public FechaHora sumarMinutos(Integer minutos) {
         LocalDateTime resultado = aLocal().plusMinutes(minutos);
         return new FechaHora(new Fecha(resultado.getYear(), resultado.getMonthValue(), resultado.getDayOfMonth()),

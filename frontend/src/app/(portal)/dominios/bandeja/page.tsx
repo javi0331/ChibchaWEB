@@ -71,7 +71,7 @@ export default function PaginaBandejaSolicitudes() {
       setSolicitudes((actuales) => actuales?.map((s) => (s.id === enviada.id ? enviada : s)) ?? null);
       setResultado({
         tipo: "exito",
-        texto: `${enviada.numero} (${enviada.nombreDominio}) pasó por el bus de servicios. Acuse de recibo: ${enviada.acuseRecibo}. Nuevo estado: ${ETIQUETA_ESTADO[enviada.estado]}.`,
+        texto: `${enviada.numero} (${enviada.nombreDominio}) fue enviada al registrador. Acuse de recibo: ${enviada.acuseRecibo}. Nuevo estado: ${ETIQUETA_ESTADO[enviada.estado]}.`,
       });
     } catch (e) {
       const mensaje = e instanceof ErrorApi ? e.message : "No pudimos enviar la solicitud.";
@@ -93,7 +93,7 @@ export default function PaginaBandejaSolicitudes() {
       <section className={styles.tarjeta}>
         <header className={styles.encabezado}>
           <h1>Solicitudes de dominio</h1>
-          <p>Revisa las solicitudes de los clientes y envía las registradas al registrador a través del bus de servicios.</p>
+          <p>Revisa las solicitudes de los clientes y envía las registradas al registrador.</p>
         </header>
 
         <div className={styles.chips} role="tablist" aria-label="Filtrar por estado">

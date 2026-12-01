@@ -8,12 +8,9 @@ import co.edu.udistrital.chibchaweb.mod05.dominio.TipoSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.repositorio.CriterioBusquedaSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.repositorio.PasarelaRegistrador;
 import co.edu.udistrital.chibchaweb.mod05.repositorio.RepositorioSolicitudDominio;
-import co.edu.udistrital.chibchaweb.mod01.persistencia.ConvertidorFechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -25,7 +22,6 @@ public class ServicioSolicitudDominioImpl implements ServicioSolicitudDominio {
     private final RepositorioSolicitudDominio repositorioSolicitud;
     private final ServicioSitioWeb servicioSitioWeb;
     private final PasarelaRegistrador pasarelaRegistrador;
-    private final ConvertidorFechaHora convertidorFechaHora = new ConvertidorFechaHora();
 
     public ServicioSolicitudDominioImpl(RepositorioSolicitudDominio repositorioSolicitud,
                                         ServicioSitioWeb servicioSitioWeb,
@@ -91,6 +87,6 @@ public class ServicioSolicitudDominioImpl implements ServicioSolicitudDominio {
     }
 
     private FechaHora ahora() {
-        return convertidorFechaHora.convertirAAtributo(OffsetDateTime.now(ZoneOffset.UTC));
+        return FechaHora.ahora();
     }
 }
