@@ -2,18 +2,22 @@ package co.edu.udistrital.chibchaweb.api;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -30,6 +34,12 @@ class ControladorSitioWebTest {
 
     @Autowired
     private ObjectMapper json;
+
+    @Autowired
+    private RepositorioSitioWeb repositorioSitio;
+
+    @Autowired
+    private TransactionTemplate transaccion;
 
     private String entrar(String correo, String contrasenia) throws Exception {
         String cuerpo = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -135,5 +145,60 @@ class ControladorSitioWebTest {
         String empleado = entrar("andres.mora@chibchaweb.com", "Chibcha2026*");
         con(get(RUTA + "/catalogo"), empleado, null).andExpect(status().isForbidden());
         con(post(RUTA), empleado, sitio("nuevo")).andExpect(status().isForbidden());
+    }
+
+    private int crearSitio(String token, String nombre) throws Exception {
+        String cuerpo = con(post(RUTA), token, sitio(nombre)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(cuerpo).get("id").asInt();
+    }
+
+    @Test
+    void modificaPaquetePlanYPlataformaDeSuSitio() throws Exception {
+        String token = crearClienteYEntrar("7000000007", "sitio.siete@correo.co");
+        int id = crearSitio(token, "cambiante");
+        con(put(RUTA + "/" + id), token, Map.of("plataforma", "windows", "idPaquete", 1, "idPlan", 1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.plataforma").value("WINDOWS"))
+                .andExpect(jsonPath("$.paquete").value("Chibcha-Plata"))
+                .andExpect(jsonPath("$.plan").value("Mensual"));
+        con(get(RUTA + "/mios"), token, null).andExpect(jsonPath("$[0].plataforma").value("WINDOWS"))
+                .andExpect(jsonPath("$[0].plan").value("Mensual"));
+    }
+
+    @Test
+    void unSitioAjenoDa404YNoSeModifica() throws Exception {
+        String dueno = crearClienteYEntrar("7000000008", "sitio.ocho@correo.co");
+        String intruso = crearClienteYEntrar("7000000009", "sitio.nueve@correo.co");
+        int id = crearSitio(dueno, "privado");
+        con(put(RUTA + "/" + id), intruso, Map.of("plataforma", "WINDOWS")).andExpect(status().isNotFound());
+        con(put(RUTA + "/99999"), intruso, Map.of("plataforma", "WINDOWS")).andExpect(status().isNotFound());
+        con(get(RUTA + "/mios"), dueno, null).andExpect(jsonPath("$[0].plataforma").value("UNIX"));
+    }
+
+    @Test
+    void unSitioDadoDeBajaDa409() throws Exception {
+        String token = crearClienteYEntrar("7000000010", "sitio.diez@correo.co");
+        int id = crearSitio(token, "caido");
+        transaccion.executeWithoutResult(e -> {
+            SitioWeb sitio = repositorioSitio.buscarPorId(id).orElseThrow();
+            sitio.darDeBaja();
+            repositorioSitio.actualizar(sitio);
+        });
+        con(put(RUTA + "/" + id), token, Map.of("plataforma", "WINDOWS")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void rechazaCambiosInvalidosYPermisos() throws Exception {
+        String token = crearClienteYEntrar("7000000011", "sitio.once@correo.co");
+        int id = crearSitio(token, "validando");
+        con(put(RUTA + "/" + id), token, Map.of()).andExpect(status().isBadRequest());
+        con(put(RUTA + "/" + id), token, Map.of("plataforma", "MAC")).andExpect(status().isBadRequest());
+        con(put(RUTA + "/" + id), token, Map.of("idPaquete", 99)).andExpect(status().isBadRequest());
+        con(put(RUTA + "/" + id), token, Map.of("idPlan", 99)).andExpect(status().isBadRequest());
+        mvc.perform(put(RUTA + "/" + id).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        String empleado = entrar("andres.mora@chibchaweb.com", "Chibcha2026*");
+        con(put(RUTA + "/" + id), empleado, Map.of("plataforma", "WINDOWS")).andExpect(status().isForbidden());
     }
 }

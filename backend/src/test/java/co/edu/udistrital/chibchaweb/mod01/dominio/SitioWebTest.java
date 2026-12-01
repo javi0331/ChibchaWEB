@@ -61,4 +61,29 @@ class SitioWebTest {
         assertThrows(IllegalArgumentException.class, () -> new Dinero(new BigDecimal("-1"), "COP"));
         assertThrows(IllegalArgumentException.class, () -> new Dinero(BigDecimal.ONE, "cop"));
     }
+
+    @Test
+    void cambiaPaquetePlanYPlataformaSoloSiEstanActivos() {
+        SitioWeb sitio = new SitioWeb("tienda", Plataforma.UNIX, oro, trimestral, new Fecha(2026, 12, 1));
+        PaqueteHosting plata = new PaqueteHosting("Chibcha-Plata", "Basico");
+        PlanPago mensual = new PlanPago("Mensual", 1);
+        sitio.cambiarPaquete(plata);
+        sitio.cambiarPlan(mensual);
+        sitio.cambiarPlataforma(Plataforma.WINDOWS);
+        assertEquals(plata, sitio.getPaquete());
+        assertEquals(mensual, sitio.getPlan());
+        assertEquals(Plataforma.WINDOWS, sitio.getPlataforma());
+        plata.desactivar();
+        mensual.desactivar();
+        assertThrows(IllegalArgumentException.class, () -> sitio.cambiarPaquete(plata));
+        assertThrows(IllegalArgumentException.class, () -> sitio.cambiarPlan(mensual));
+    }
+
+    @Test
+    void unSitioDadoDeBajaNoSeModifica() {
+        SitioWeb sitio = new SitioWeb("tienda", Plataforma.UNIX, oro, trimestral, new Fecha(2026, 12, 1));
+        sitio.darDeBaja();
+        assertThrows(IllegalStateException.class, () -> sitio.cambiarPlataforma(Plataforma.WINDOWS));
+        assertThrows(IllegalStateException.class, () -> sitio.cambiarPaquete(oro));
+    }
 }

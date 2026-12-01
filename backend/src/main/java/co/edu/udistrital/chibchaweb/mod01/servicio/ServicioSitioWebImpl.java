@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod01.servicio;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
@@ -43,6 +44,21 @@ public class ServicioSitioWebImpl implements ServicioSitioWeb {
         }
         cliente.agregarSitioWeb(sitioWeb);
         return repositorioSitioWeb.guardar(sitioWeb);
+    }
+
+    @Override
+    @Transactional
+    public SitioWeb actualizar(SitioWeb sitioWeb) {
+        if (sitioWeb == null || sitioWeb.getId() == null) {
+            throw new IllegalArgumentException("El sitio web es obligatorio.");
+        }
+        SitioWeb guardado = repositorioSitioWeb.buscarPorId(sitioWeb.getId())
+                .orElseThrow(() -> new NoSuchElementException("El sitio web no existe."));
+        if (guardado.getEstado() == EstadoSitioWeb.DADO_DE_BAJA) {
+            throw new IllegalStateException("Un sitio dado de baja no se puede modificar.");
+        }
+        sitioWeb.calcularValorPeriodo();
+        return repositorioSitioWeb.actualizar(sitioWeb);
     }
 
     @Override

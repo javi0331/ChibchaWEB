@@ -34,15 +34,33 @@ public class SitioWeb {
     }
 
     public void cambiarPaquete(PaqueteHosting paquete) {
+        exigirModificable();
+        if (paquete == null || !paquete.getActivo()) {
+            throw new IllegalArgumentException("El paquete elegido no está activo.");
+        }
         this.paquete = paquete;
     }
 
     public void cambiarPlan(PlanPago plan) {
+        exigirModificable();
+        if (plan == null || !plan.getActivo()) {
+            throw new IllegalArgumentException("El plan elegido no está activo.");
+        }
         this.plan = plan;
     }
 
     public void cambiarPlataforma(Plataforma plataforma) {
+        exigirModificable();
+        if (plataforma == null) {
+            throw new IllegalArgumentException("La plataforma es obligatoria.");
+        }
         this.plataforma = plataforma;
+    }
+
+    private void exigirModificable() {
+        if (estado == EstadoSitioWeb.DADO_DE_BAJA) {
+            throw new IllegalStateException("Un sitio dado de baja no se puede modificar.");
+        }
     }
 
     public void avanzarFechaProximoCobro() {

@@ -87,4 +87,27 @@ class ServicioSitioWebImplTest {
         SitioWeb sinTarifa = new SitioWeb("tienda", Plataforma.UNIX, paquete, otro, new Fecha(2026, 12, 1));
         assertThrows(IllegalStateException.class, () -> servicio.registrar(1, sinTarifa));
     }
+
+    @Test
+    void actualizaUnSitioExistente() {
+        SitioWeb sitio = sitio("tienda");
+        when(repositorioSitio.buscarPorId(any())).thenReturn(Optional.of(sitio));
+        when(repositorioSitio.actualizar(any())).thenAnswer(i -> i.getArgument(0));
+        org.springframework.test.util.ReflectionTestUtils.setField(sitio, "id", 5);
+        sitio.cambiarPlataforma(Plataforma.WINDOWS);
+        assertEquals(Plataforma.WINDOWS, servicio.actualizar(sitio).getPlataforma());
+        verify(repositorioSitio).actualizar(sitio);
+    }
+
+    @Test
+    void noActualizaUnSitioDadoDeBajaNiInexistente() {
+        SitioWeb sitio = sitio("tienda");
+        org.springframework.test.util.ReflectionTestUtils.setField(sitio, "id", 5);
+        when(repositorioSitio.buscarPorId(5)).thenReturn(Optional.empty());
+        assertThrows(NoSuchElementException.class, () -> servicio.actualizar(sitio));
+        sitio.darDeBaja();
+        when(repositorioSitio.buscarPorId(5)).thenReturn(Optional.of(sitio));
+        assertThrows(IllegalStateException.class, () -> servicio.actualizar(sitio));
+        verify(repositorioSitio, never()).actualizar(any());
+    }
 }

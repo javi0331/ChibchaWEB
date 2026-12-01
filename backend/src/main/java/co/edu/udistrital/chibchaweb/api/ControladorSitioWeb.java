@@ -14,7 +14,9 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/api/sitios-web")
@@ -71,6 +74,35 @@ public class ControladorSitioWeb {
             Fecha hoy = FechaHora.ahora().getFecha();
             SitioWeb sitio = new SitioWeb(datos.nombre().trim(), plataforma, paquete, plan, hoy);
             return VistaSitioWeb.de(servicioSitioWeb.registrar(idCliente, sitio));
+        });
+    }
+
+    @PutMapping("/{id}")
+    public VistaSitioWeb modificar(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                                   @PathVariable Integer id, @RequestBody DatosModificacionSitioWeb datos) {
+        Integer idCliente = idCliente(cuenta);
+        if (datos.idPaquete() == null && datos.idPlan() == null && datos.plataforma() == null) {
+            throw new IllegalArgumentException("Indica al menos un cambio: paquete, plan o plataforma.");
+        }
+        Plataforma plataforma = datos.plataforma() == null ? null : plataforma(datos.plataforma());
+        return transaccion.execute(estado -> {
+            SitioWeb sitio = servicioSitioWeb.buscarPorCliente(idCliente).stream()
+                    .filter(s -> s.getId().equals(id)).findFirst()
+                    .orElseThrow(() -> new NoSuchElementException("El sitio web no existe."));
+            if (datos.idPaquete() != null) {
+                sitio.cambiarPaquete(servicioCatalogo.listarPaquetesActivos().stream()
+                        .filter(p -> p.getId().equals(datos.idPaquete())).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("El paquete elegido no está disponible.")));
+            }
+            if (datos.idPlan() != null) {
+                sitio.cambiarPlan(servicioCatalogo.listarPlanesActivos().stream()
+                        .filter(p -> p.getId().equals(datos.idPlan())).findFirst()
+                        .orElseThrow(() -> new IllegalArgumentException("El plan elegido no está disponible.")));
+            }
+            if (plataforma != null) {
+                sitio.cambiarPlataforma(plataforma);
+            }
+            return VistaSitioWeb.de(servicioSitioWeb.actualizar(sitio));
         });
     }
 

@@ -7,5 +7,7 @@ public interface ServicioSitioWeb {
 
     SitioWeb registrar(Integer idCliente, SitioWeb sitioWeb);
 
+    SitioWeb actualizar(SitioWeb sitioWeb);
+
     List<SitioWeb> buscarPorCliente(Integer idCliente);
 }
