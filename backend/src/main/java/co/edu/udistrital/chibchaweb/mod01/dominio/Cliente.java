@@ -44,6 +44,15 @@ public class Cliente extends Contratante {
         this.apellidos = apellidos;
     }
 
+    public void registrarAutorizacion(AutorizacionTratamientoDatos autorizacion) {
+        exigir(autorizacion, "La autorización es obligatoria.");
+        boolean yaAceptada = autorizaciones.stream()
+                .anyMatch(a -> a.getVersionPolitica().equals(autorizacion.getVersionPolitica()));
+        if (!yaAceptada) {
+            autorizaciones.add(autorizacion);
+        }
+    }
+
     public void agregarSitioWeb(SitioWeb sitioWeb) {
         sitioWeb.setTitular(this);
         sitiosWeb.add(sitioWeb);

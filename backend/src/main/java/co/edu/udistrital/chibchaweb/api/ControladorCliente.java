@@ -54,7 +54,7 @@ public class ControladorCliente {
                 datos.codigoPais());
     }
 
-    private static TarjetaCredito tarjeta(String franquicia, DatosRegistroCliente.DatosTarjeta datos) {
+    static TarjetaCredito tarjeta(String franquicia, DatosRegistroCliente.DatosTarjeta datos) {
         String numero = datos.numero() == null ? null : datos.numero().replaceAll("[\\s-]", "");
         return switch (franquicia) {
             case "VISA" -> new TarjetaVisa(numero, datos.nombreTitular(), datos.mesVencimiento(), datos.anioVencimiento());

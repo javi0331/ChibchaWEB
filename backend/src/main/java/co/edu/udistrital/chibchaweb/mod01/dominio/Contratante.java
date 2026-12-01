@@ -3,6 +3,7 @@ package co.edu.udistrital.chibchaweb.mod01.dominio;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 public abstract class Contratante {
 
@@ -60,6 +61,17 @@ public abstract class Contratante {
             return;
         }
         incorporarMedioPago(medioPago);
+    }
+
+    public void retirarMedioPago(Integer idMedioPago) {
+        MedioPago medio = mediosPago.stream()
+                .filter(m -> m.getId() != null && m.getId().equals(idMedioPago))
+                .findFirst()
+                .orElseThrow(() -> new NoSuchElementException("El medio de pago no existe."));
+        if (estaActivo() && mediosPago.size() == 1) {
+            throw new IllegalStateException("No puedes retirar el único medio de pago de un perfil activo.");
+        }
+        mediosPago.remove(medio);
     }
 
     private void incorporarMedioPago(MedioPago medioPago) {

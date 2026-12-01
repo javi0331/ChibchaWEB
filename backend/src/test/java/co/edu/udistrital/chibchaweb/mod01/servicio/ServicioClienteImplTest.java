@@ -87,4 +87,63 @@ class ServicioClienteImplTest {
         assertThrows(IllegalArgumentException.class, () -> new Cliente(TipoDocumento.CC, "1020304050", "L", "G",
                 "a@b.co", "+573001234567", direccionValida(), tarjeta("4111111111111111"), null));
     }
+
+    private static void asignarIdMedio(co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago medio, int id) throws Exception {
+        java.lang.reflect.Field campo = co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago.class.getDeclaredField("id");
+        campo.setAccessible(true);
+        campo.set(medio, id);
+    }
+
+    private Cliente existente(int idTarjetas) throws Exception {
+        Cliente c = cliente(direccionValida(), tarjeta("4111111111111111"));
+        java.lang.reflect.Field id = co.edu.udistrital.chibchaweb.mod01.dominio.Contratante.class.getDeclaredField("id");
+        id.setAccessible(true);
+        id.set(c, 7);
+        when(repositorio.buscarPorId(7)).thenReturn(Optional.of(c));
+        when(repositorio.actualizar(any())).thenAnswer(i -> i.getArgument(0));
+        return c;
+    }
+
+    @Test
+    void actualizaUnClienteValido() throws Exception {
+        Cliente c = existente(0);
+        c.actualizarNombres("Laura Maria", "Gomez");
+        assertSame(c, servicio.actualizar(c));
+        verify(repositorio).actualizar(c);
+    }
+
+    @Test
+    void noActualizaConNombresVaciosNiClienteSinId() throws Exception {
+        Cliente c = existente(0);
+        c.actualizarNombres(" ", "Gomez");
+        assertThrows(IllegalArgumentException.class, () -> servicio.actualizar(c));
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.actualizar(cliente(direccionValida(), tarjeta("4111111111111111"))));
+        verify(repositorio, never()).actualizar(any());
+    }
+
+    @Test
+    void agregaUnaTarjetaValidaYRechazaUnaInvalida() throws Exception {
+        Cliente c = existente(0);
+        servicio.agregarMedioPago(7, tarjeta("4012888888881881"));
+        assertEquals(2, c.getMediosPago().size());
+        verify(repositorio).actualizar(c);
+        assertThrows(IllegalArgumentException.class, () -> servicio.agregarMedioPago(7, tarjeta("4111111111111112")));
+        assertEquals(2, c.getMediosPago().size());
+    }
+
+    @Test
+    void noAgregaTarjetaAUnClienteInexistente() {
+        when(repositorio.buscarPorId(99)).thenReturn(Optional.empty());
+        assertThrows(java.util.NoSuchElementException.class, () -> servicio.agregarMedioPago(99, tarjeta("4111111111111111")));
+        assertThrows(java.util.NoSuchElementException.class, () -> servicio.retirarMedioPago(99, 1));
+    }
+
+    @Test
+    void noRetiraLaUnicaTarjetaDelClienteActivo() throws Exception {
+        Cliente c = existente(0);
+        asignarIdMedio(c.getMediosPago().get(0), 5);
+        assertThrows(IllegalStateException.class, () -> servicio.retirarMedioPago(7, 5));
+        verify(repositorio, never()).actualizar(any());
+    }
 }
