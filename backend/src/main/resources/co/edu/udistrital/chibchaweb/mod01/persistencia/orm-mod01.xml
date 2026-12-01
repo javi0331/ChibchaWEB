@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<entity-mappings xmlns="https://jakarta.ee/xml/ns/persistence/orm"
+<entity-mappings xmlns="http://www.hibernate.org/xsd/orm/mapping"
                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                 xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence/orm https://jakarta.ee/xml/ns/persistence/orm/orm_3_1.xsd"
+                 xsi:schemaLocation="http://www.hibernate.org/xsd/orm/mapping https://hibernate.org/xsd/orm/mapping/mapping-3.1.0.xsd"
                  version="3.1">
     <package>co.edu.udistrital.chibchaweb.mod01.dominio</package>
 
@@ -52,7 +52,7 @@
                     <column name="direccion_codigo_postal" nullable="true" length="10"/>
                 </attribute-override>
                 <attribute-override name="codigoPais">
-                    <column name="direccion_codigo_pais" nullable="false" length="2" column-definition="CHAR(2)"/>
+                    <column name="direccion_codigo_pais" nullable="false" length="2"/>
                 </attribute-override>
             </embedded>
         </attributes>
@@ -156,7 +156,7 @@
             <basic name="ciudad"><column length="80"/></basic>
             <basic name="region"><column length="80"/></basic>
             <basic name="codigoPostal"><column length="10"/></basic>
-            <basic name="codigoPais"><column length="2"/></basic>
+            <basic name="codigoPais" jdbc-type-code="1"><column length="2"/></basic>
         </attributes>
     </embeddable>
 </entity-mappings>

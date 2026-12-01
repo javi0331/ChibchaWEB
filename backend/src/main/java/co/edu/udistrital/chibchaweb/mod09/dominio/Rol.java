@@ -24,7 +24,7 @@ public class Rol {
     @Column(nullable = false, unique = true, length = 40)
     private String nombre;
 
-    @Column(nullable = false, length = 255)
+    @Column(nullable = false, length = 200)
     private String descripcion;
 
     @ManyToOne

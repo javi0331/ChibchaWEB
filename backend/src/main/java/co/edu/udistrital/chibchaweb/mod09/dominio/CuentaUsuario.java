@@ -44,7 +44,7 @@ public class CuentaUsuario {
     private String sal;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 9)
     private EstadoCuenta estado;
 
     @Column(nullable = false)

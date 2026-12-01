@@ -1,6 +1,8 @@
 package co.edu.udistrital.chibchaweb.mod05.dominio;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -25,13 +27,13 @@ public class ContactoDominio {
     private Integer id;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 14)
     private TipoContacto tipo;
 
-    @Column(nullable = false, length = 150)
+    @Column(nullable = false, length = 80)
     private String nombre;
 
-    @Column(length = 150)
+    @Column(length = 120)
     private String organizacion;
 
     @Column(nullable = false, length = 254)
@@ -41,6 +43,13 @@ public class ContactoDominio {
     private String telefono;
 
     @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "lineaDireccion", column = @Column(name = "direccion_linea", nullable = false, length = 150)),
+            @AttributeOverride(name = "ciudad", column = @Column(name = "direccion_ciudad", nullable = false, length = 80)),
+            @AttributeOverride(name = "region", column = @Column(name = "direccion_region", nullable = false, length = 80)),
+            @AttributeOverride(name = "codigoPostal", column = @Column(name = "direccion_codigo_postal", length = 10)),
+            @AttributeOverride(name = "codigoPais", column = @Column(name = "direccion_codigo_pais", nullable = false, length = 2))
+    })
     private Direccion direccion;
 
     @ManyToOne(optional = false)

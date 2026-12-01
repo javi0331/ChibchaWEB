@@ -22,13 +22,13 @@ public class Registrador {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(nullable = false, unique = true, length = 120)
+    @Column(nullable = false, unique = true, length = 80)
     private String nombre;
 
     @Column(nullable = false, length = 255)
     private String urlRecepcion;
 
-    @Column(nullable = false, length = 120)
+    @Column(nullable = false, length = 100)
     private String referenciaCredencial;
 
     @ElementCollection(fetch = FetchType.EAGER)

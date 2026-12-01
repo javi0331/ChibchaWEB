@@ -38,7 +38,7 @@ public class SolicitudDominio {
     private String numero;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 13)
     private TipoSolicitud tipo;
 
     @Column(nullable = false, length = 253)
@@ -47,11 +47,11 @@ public class SolicitudDominio {
     @Column(nullable = false)
     private Integer periodoAnios;
 
-    @Column(length = 64)
+    @Column(length = 50)
     private String codigoAutorizacionTransferencia;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 10)
     private EstadoSolicitud estado;
 
     @Column(nullable = false)
@@ -59,7 +59,7 @@ public class SolicitudDominio {
 
     private FechaHora fechaEnvio;
 
-    @Column(length = 64)
+    @Column(length = 100)
     private String acuseRecibo;
 
     private FechaHora fechaRespuesta;
@@ -67,7 +67,7 @@ public class SolicitudDominio {
     @Column(length = 20)
     private String codigoRespuesta;
 
-    @Column(length = 500)
+    @Column(length = 1000)
     private String mensajeRespuesta;
 
     @ManyToOne(optional = false)

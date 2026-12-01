@@ -16,7 +16,7 @@ public class Sesion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(nullable = false, unique = true, length = 64)
+    @Column(nullable = false, unique = true, length = 128)
     private String identificador;
 
     @Column(nullable = false)

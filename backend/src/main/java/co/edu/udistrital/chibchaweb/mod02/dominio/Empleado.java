@@ -24,16 +24,16 @@ public class Empleado {
     private Integer id;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 9)
     private TipoDocumento tipoDocumento;
 
     @Column(nullable = false, length = 20)
     private String numeroDocumento;
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = 80)
     private String nombres;
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = 80)
     private String apellidos;
 
     @Column(nullable = false, unique = true, length = 254)
@@ -42,14 +42,14 @@ public class Empleado {
     @Column(nullable = false, length = 16)
     private String telefono;
 
-    @Column(nullable = false, length = 80)
+    @Column(nullable = false, length = 60)
     private String cargo;
 
-    @Column(length = 80)
+    @Column(length = 60)
     private String area;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 8)
     private EstadoEmpleado estado;
 
     @Column(nullable = false)
