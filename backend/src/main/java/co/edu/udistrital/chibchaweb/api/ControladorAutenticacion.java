@@ -4,6 +4,7 @@ import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Sesion;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ExcepcionAutenticacion;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioAutenticacion;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,16 +20,20 @@ public class ControladorAutenticacion {
 
     private final ServicioAutenticacion servicioAutenticacion;
     private final ResolutorTitular resolutorTitular;
+    private final LimitadorPeticiones limitador;
 
-    public ControladorAutenticacion(ServicioAutenticacion servicioAutenticacion, ResolutorTitular resolutorTitular) {
+    public ControladorAutenticacion(ServicioAutenticacion servicioAutenticacion, ResolutorTitular resolutorTitular,
+                                    LimitadorPeticiones limitador) {
         this.servicioAutenticacion = servicioAutenticacion;
         this.resolutorTitular = resolutorTitular;
+        this.limitador = limitador;
     }
 
     @Publico
     @PostMapping("/login")
-    public RespuestaSesion iniciarSesion(@Valid @RequestBody DatosInicioSesion datos) {
-        Sesion sesion = servicioAutenticacion.autenticar(datos.correo(), datos.contrasenia())
+    public RespuestaSesion iniciarSesion(@Valid @RequestBody DatosInicioSesion datos, HttpServletRequest peticion) {
+        limitador.exigirLogin(peticion, datos.correo());
+        Sesion sesion = limitador.conPermisoHash(() -> servicioAutenticacion.autenticar(datos.correo(), datos.contrasenia()))
                 .orElseThrow(() -> new ExcepcionAutenticacion(ExcepcionAutenticacion.CREDENCIALES_INCORRECTAS));
         CuentaUsuario cuenta = servicioAutenticacion.consultarSesion(sesion.getIdentificador())
                 .orElseThrow(() -> new ExcepcionAutenticacion(ExcepcionAutenticacion.SESION_INVALIDA));
@@ -38,15 +43,22 @@ public class ControladorAutenticacion {
 
     @Publico
     @PostMapping("/recuperacion")
-    public RespuestaRecuperacion solicitarRecuperacion(@Valid @RequestBody DatosSolicitudRecuperacion datos) {
+    public RespuestaRecuperacion solicitarRecuperacion(@Valid @RequestBody DatosSolicitudRecuperacion datos,
+                                                     HttpServletRequest peticion) {
+        limitador.exigirRecuperacion(peticion, datos.nombreUsuario());
         String enlace = servicioAutenticacion.solicitarRecuperacion(datos.nombreUsuario()).orElse(null);
         return new RespuestaRecuperacion(RespuestaRecuperacion.MENSAJE_GENERICO, enlace);
     }
 
     @Publico
     @PostMapping("/restablecer")
-    public ResponseEntity<Void> restablecerContrasenia(@Valid @RequestBody DatosRestablecimiento datos) {
-        servicioAutenticacion.restablecerContrasenia(datos.token(), datos.nuevaContrasenia());
+    public ResponseEntity<Void> restablecerContrasenia(@Valid @RequestBody DatosRestablecimiento datos,
+                                                      HttpServletRequest peticion) {
+        limitador.exigirRestablecer(peticion);
+        limitador.conPermisoHash(() -> {
+            servicioAutenticacion.restablecerContrasenia(datos.token(), datos.nuevaContrasenia());
+            return Boolean.TRUE;
+        });
         return ResponseEntity.noContent().build();
     }
 

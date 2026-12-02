@@ -11,6 +11,7 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCliente;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,17 +29,21 @@ public class ControladorCliente {
 
     private final ServicioCliente servicioCliente;
     private final ServicioControlAcceso servicioControlAcceso;
+    private final LimitadorPeticiones limitador;
 
-    public ControladorCliente(ServicioCliente servicioCliente, ServicioControlAcceso servicioControlAcceso) {
+    public ControladorCliente(ServicioCliente servicioCliente, ServicioControlAcceso servicioControlAcceso,
+                              LimitadorPeticiones limitador) {
         this.servicioCliente = servicioCliente;
         this.servicioControlAcceso = servicioControlAcceso;
+        this.limitador = limitador;
     }
 
     @Publico
     @PostMapping("/registro")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
-    public RespuestaRegistroCliente registrar(@Valid @RequestBody DatosRegistroCliente datos) {
+    public RespuestaRegistroCliente registrar(@Valid @RequestBody DatosRegistroCliente datos, HttpServletRequest peticion) {
+        limitador.exigirRegistro(peticion);
         String franquicia = datos.tarjeta().franquicia().trim().toUpperCase();
         String correo = datos.correo().trim();
         Cliente cliente = servicioCliente.crear(new Cliente(datos.tipoDocumento(), datos.numeroDocumento().trim(),

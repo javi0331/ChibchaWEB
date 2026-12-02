@@ -70,10 +70,13 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
     public Optional<Sesion> autenticar(String nombreUsuario, String contrasenia) {
         String usuario = nombreUsuario == null ? "" : nombreUsuario.trim();
         String clave = contrasenia == null ? "" : contrasenia;
-        Optional<String> salCuenta = transaccionLectura.execute(
-                estado -> repositorioCuenta.buscarPorNombreUsuario(usuario).map(CuentaUsuario::getSal));
-        String hashCalculado = funcionHash.calcular(clave, salCuenta.orElse(salSenuelo));
-        if (salCuenta.isEmpty()) {
+        Optional<CuentaUsuario> encontrada = transaccionLectura.execute(
+                estado -> repositorioCuenta.buscarPorNombreUsuario(usuario));
+        if (encontrada.isPresent() && encontrada.get().getEstado() != EstadoCuenta.ACTIVA) {
+            return Optional.empty();
+        }
+        String hashCalculado = funcionHash.calcular(clave, encontrada.map(CuentaUsuario::getSal).orElse(salSenuelo));
+        if (encontrada.isEmpty()) {
             return Optional.empty();
         }
         return transaccionEscritura.execute(estado -> abrirSesion(usuario, hashCalculado));
