@@ -1,8 +1,11 @@
 package co.edu.udistrital.chibchaweb.api;
 
+import co.edu.udistrital.chibchaweb.mod01.persistencia.ExcepcionConfiguracionCifrado;
 import co.edu.udistrital.chibchaweb.mod05.repositorio.ExcepcionPasarelaRegistrador;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ExcepcionAutenticacion;
 import java.util.NoSuchElementException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +18,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ManejadorErrores {
+
+    private static final Logger REGISTRO = LoggerFactory.getLogger(ManejadorErrores.class);
 
     @ExceptionHandler(ExcepcionAutenticacion.class)
     public ResponseEntity<RespuestaError> autenticacion(ExcepcionAutenticacion e) {
@@ -52,6 +57,12 @@ public class ManejadorErrores {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<RespuestaError> argumentoInvalido(IllegalArgumentException e) {
         return responder(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(ExcepcionConfiguracionCifrado.class)
+    public ResponseEntity<RespuestaError> configuracion(ExcepcionConfiguracionCifrado e) {
+        REGISTRO.error("Error de configuracion del cifrado: {}", e.getMessage());
+        return responder(HttpStatus.CONFLICT, "No se pudo completar la operacion");
     }
 
     @ExceptionHandler(IllegalStateException.class)

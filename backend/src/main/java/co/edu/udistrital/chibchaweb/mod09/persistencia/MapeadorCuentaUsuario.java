@@ -47,6 +47,11 @@ public class MapeadorCuentaUsuario implements RepositorioCuentaUsuario {
     }
 
     @Override
+    public Integer eliminarTokensInactivos(FechaHora fecha) {
+        return cuentaUsuarioJpa.eliminarTokensInactivos(fecha);
+    }
+
+    @Override
     public Optional<CuentaUsuario> buscarPorTitular(Integer idTitular, TipoTitular tipoTitular) {
         return tipoTitular == TipoTitular.CONTRATANTE
                 ? cuentaUsuarioJpa.buscarPorContratante(idTitular)

@@ -61,11 +61,11 @@ public class ConvertidorNumeroTarjeta implements AttributeConverter<String, Stri
 
     private SecretKeySpec obtenerClave() {
         if (claveBase64 == null || claveBase64.isBlank()) {
-            throw new IllegalStateException("Falta configurar chibchaweb.cifrado.clave (CHIBCHAWEB_CLAVE_CIFRADO).");
+            throw new ExcepcionConfiguracionCifrado("Falta configurar chibchaweb.cifrado.clave (CHIBCHAWEB_CLAVE_CIFRADO).");
         }
         byte[] clave = Base64.getDecoder().decode(claveBase64);
         if (clave.length != BYTES_CLAVE) {
-            throw new IllegalStateException("La clave de cifrado debe tener 32 bytes en Base64.");
+            throw new ExcepcionConfiguracionCifrado("La clave de cifrado debe tener 32 bytes en Base64.");
         }
         return new SecretKeySpec(clave, "AES");
     }

@@ -47,6 +47,9 @@ class ServicioRecuperacionContraseniaTest {
     private ServicioControlAcceso controlAcceso;
 
     @Autowired
+    private ServicioAutenticacionImpl servicioImpl;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
@@ -160,6 +163,23 @@ class ServicioRecuperacionContraseniaTest {
                 + "where valor_hash = ?", huella(token));
         assertEnlaceInvalido(() -> servicio.restablecerContrasenia(token, NUEVA));
         assertTrue(servicio.autenticar(correo, CONTRASENIA).isPresent());
+    }
+
+    @Test
+    void laPurgaBorraLosTokensUsadosOVencidosYConservaElVigente() throws Exception {
+        String correo = crear();
+        String usado = solicitar(correo);
+        String vencido = solicitar(correo);
+        String vigente = solicitar(correo);
+        jdbc.update("update token_recuperacion set fecha_expiracion = dateadd('MINUTE', -1, current_timestamp) "
+                + "where valor_hash = ?", huella(vencido));
+        servicioImpl.purgarSesiones();
+        assertEquals(1, jdbc.queryForObject("select count(*) from token_recuperacion t join cuenta_usuario c "
+                + "on c.id = t.id_cuenta where c.nombre_usuario = ?", Integer.class, correo));
+        assertEquals(0, jdbc.queryForObject("select count(*) from token_recuperacion where valor_hash = ?",
+                Integer.class, huella(usado)));
+        servicio.restablecerContrasenia(vigente, NUEVA);
+        assertTrue(servicio.autenticar(correo, NUEVA).isPresent());
     }
 
     @Test

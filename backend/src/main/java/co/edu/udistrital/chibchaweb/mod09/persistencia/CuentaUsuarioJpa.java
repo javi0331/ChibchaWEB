@@ -43,4 +43,8 @@ public interface CuentaUsuarioJpa extends Repository<CuentaUsuario, Integer> {
     @Modifying
     @Query("delete from Sesion s where s.cierre is not null or s.vencimiento < :fecha")
     int eliminarSesionesInactivas(@Param("fecha") FechaHora fecha);
+
+    @Modifying
+    @Query("delete from TokenRecuperacion t where t.usado = true or t.fechaExpiracion < :fecha")
+    int eliminarTokensInactivos(@Param("fecha") FechaHora fecha);
 }

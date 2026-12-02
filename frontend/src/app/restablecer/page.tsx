@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, useState, type FormEvent } from "react";
+import { useEffect, useSyncExternalStore, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icono } from "@/components/Icono";
@@ -13,13 +13,25 @@ function suscribirSinCambios(): () => void {
   return () => {};
 }
 
+let tokenGuardado = "";
+
 function leerToken(): string {
-  return new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token") ?? "";
+  if (!tokenGuardado) {
+    tokenGuardado = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token") ?? "";
+  }
+  return tokenGuardado;
 }
 
 export default function PaginaRestablecer() {
   const router = useRouter();
   const token = useSyncExternalStore(suscribirSinCambios, leerToken, () => "");
+
+  useEffect(() => {
+    if (token && window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }, [token]);
+
   const [contrasenia, setContrasenia] = useState("");
   const [confirmacion, setConfirmacion] = useState("");
   const [mostrar, setMostrar] = useState(false);

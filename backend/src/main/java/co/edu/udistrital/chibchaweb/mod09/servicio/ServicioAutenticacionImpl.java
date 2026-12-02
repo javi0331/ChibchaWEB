@@ -154,12 +154,21 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
     public void restablecerContrasenia(String token, String nuevaContrasenia) {
         ServicioControlAccesoImpl.validarContrasenia(nuevaContrasenia);
         String valor = token == null ? "" : token.trim();
-        String sal = funcionHash.generarSal();
-        String hash = funcionHash.calcular(nuevaContrasenia, sal);
         if (valor.isEmpty()) {
             throw new IllegalArgumentException(ExcepcionAutenticacion.ENLACE_INVALIDO);
         }
-        transaccionEscritura.executeWithoutResult(estado -> aplicarRestablecimiento(huella(valor), hash, sal));
+        String huellaToken = huella(valor);
+        transaccionLectura.executeWithoutResult(estado -> verificarTokenVigente(huellaToken));
+        String sal = funcionHash.generarSal();
+        String hash = funcionHash.calcular(nuevaContrasenia, sal);
+        transaccionEscritura.executeWithoutResult(estado -> aplicarRestablecimiento(huellaToken, hash, sal));
+    }
+
+    private void verificarTokenVigente(String valorHash) {
+        repositorioCuenta.buscarPorToken(valorHash)
+                .filter(c -> c.getEstado() != EstadoCuenta.INACTIVA)
+                .flatMap(c -> c.obtenerTokenVigente(valorHash, ahora()))
+                .orElseThrow(() -> new IllegalArgumentException(ExcepcionAutenticacion.ENLACE_INVALIDO));
     }
 
     private void aplicarRestablecimiento(String valorHash, String hash, String sal) {
@@ -180,7 +189,9 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
             initialDelayString = "${chibchaweb.sesion.purga-intervalo-minutos}", timeUnit = TimeUnit.MINUTES)
     @Transactional
     public Integer purgarSesiones() {
-        return repositorioCuenta.eliminarSesionesInactivas(ahora());
+        FechaHora momento = ahora();
+        repositorioCuenta.eliminarTokensInactivos(momento);
+        return repositorioCuenta.eliminarSesionesInactivas(momento);
     }
 
     private Integer duracionMinutos(CuentaUsuario cuenta) {
