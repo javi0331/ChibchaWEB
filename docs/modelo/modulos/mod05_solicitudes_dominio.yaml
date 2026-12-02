@@ -6,85 +6,44 @@ clases:
 - n: ServicioRegistrador
   tipo: interfaz
   capa: servicio
-  desc: Administración del catálogo de registradores de dominio externos con los que ChibchaWEB tiene acuerdo.
+  desc: Administración del catálogo de registradores de dominio externos con los que ChibchaWEB tiene acuerdo (precargado, S11).
   m: |
     + crear(registrador : Registrador) : Registrador | Registra un registrador con al menos una extensión | CU-28
     + actualizar(registrador : Registrador) : Registrador | Guarda cambios de datos, extensiones o la desactivación | CU-28
-    + listarActivos() : Registrador [0..*] | Registradores activos | CU-28
-    + buscarPorExtension(extension : String) : Registrador [0..*] | Registradores activos que soportan la extensión | CU-29
+    + listarActivos() : Registrador [0..*] | Registradores activos con sus extensiones | CU-29
 - n: ServicioSolicitudDominio
   tipo: interfaz
   capa: servicio
   desc: Ciclo de una solicitud de dominio - registro, envío en XML al registrador, procesamiento de la respuesta y consulta.
   m: |
-    + registrar(solicitud : SolicitudDominio) : SolicitudDominio | Valida que el registrador soporte la extensión y persiste la solicitud REGISTRADA | CU-29
-    + enviar(idSolicitud : Integer) : void | Genera el XML, lo transmite al registrador y guarda el acuse de recibo | CU-30
+    + registrar(solicitud : SolicitudDominio) : SolicitudDominio | Verifica que el registrador maneje la extensión y que el dominio no esté registrado ni tenga una solicitud en curso, y persiste la solicitud REGISTRADA con sus contactos | CU-29
+    + listarRegistradas() : SolicitudDominio [0..*] | Solicitudes REGISTRADAS, pendientes de envío | CU-30
+    + enviar(idSolicitud : Integer) : String | Genera el XML, lo valida contra el esquema, lo transmite al registrador y, si llega el acuse, deja la solicitud ENVIADA; devuelve el acuse | CU-30
     + registrarRespuesta(mensaje : String) : void | Interpreta el XML de respuesta, actualiza la solicitud y, si fue aprobada, crea el Dominio y lo asocia al sitio web por ServicioSitioWeb | CU-31
-    + consultar(criterio : CriterioBusquedaSolicitud, idDistribuidor : Integer [0..1]) : SolicitudDominio [0..*] | Solicitudes que cumplen el criterio; si se da idDistribuidor, las de los clientes de su cartera | CU-32
+    + consultar(criterio : CriterioBusquedaSolicitud) : SolicitudDominio [0..*] | Solicitudes que cumplen el criterio | CU-32
 - n: ServicioRegistradorImpl
   capa: servicio
-  ocultar: true
   realiza: ServicioRegistrador
   desc: Clase realizadora de ServicioRegistrador.
   a: |
-    - repositorioRegistrador : RepositorioRegistrador | Repositorio de registradores | asoc
+    - repositorioRegistrador : RepositorioRegistrador | Colección de registradores del dominio | asoc
   m: |
     + ServicioRegistradorImpl(repositorioRegistrador : RepositorioRegistrador) | Recibe su dependencia
 - n: ServicioSolicitudDominioImpl
   capa: servicio
-  ocultar: true
   realiza: ServicioSolicitudDominio
-  desc: Clase realizadora de ServicioSolicitudDominio.
+  desc: Clase realizadora de ServicioSolicitudDominio. Es el cliente del adaptador PasarelaRegistrador.
   a: |
-    - repositorioSolicitud : RepositorioSolicitudDominio | Repositorio de solicitudes | asoc
-    - pasarelaRegistrador : PasarelaRegistrador | Puerta hacia los registradores (adaptador) | asoc
+    - repositorioSolicitud : RepositorioSolicitudDominio | Colección de solicitudes del dominio | asoc
+    - pasarelaRegistrador : PasarelaRegistrador | Puerta hacia los registradores (la realiza el adaptador) | asoc
     - servicioSitioWeb : ServicioSitioWeb | Servicio de MOD-01 para asociar el dominio aprobado | asoc
-    - servicioDistribuidor : ServicioDistribuidor | Servicio de MOD-02 para obtener la cartera en las consultas por distribuidor | asoc
+    - servicioDistribuidor : ServicioDistribuidor | Servicio de MOD-02 para obtener la cartera en las consultas de un distribuidor | asoc
   m: |
     + ServicioSolicitudDominioImpl(repositorioSolicitud : RepositorioSolicitudDominio, pasarelaRegistrador : PasarelaRegistrador, servicioSitioWeb : ServicioSitioWeb, servicioDistribuidor : ServicioDistribuidor) | Recibe sus dependencias (inyección por constructor)
-- n: PasarelaRegistrador
-  tipo: interfaz
-  capa: repositorio
-  desc: Gateway (Fowler) hacia los registradores de dominio. Para un registrador con otro protocolo basta con agregar un adaptador (RNF-13).
-  m: |
-    + enviar(solicitud : SolicitudDominio) : String | Transmite la solicitud al endpoint de su registrador y devuelve el acuse de recibo | CU-30
-    + interpretarRespuesta(mensaje : String) : RespuestaRegistrador | Convierte el mensaje recibido del registrador en una RespuestaRegistrador | CU-31
-- n: AdaptadorRegistradorXml
-  capa: repositorio
-  realiza: PasarelaRegistrador
-  desc: Adaptador para registradores que reciben XML por HTTPS (RNF-02). Usa el traductor para el formato y el cliente web del registrador para el transporte.
-  a: |
-    - tiempoEsperaSegundos : Integer = 30 | Tiempo máximo de espera de la respuesta; entero entre 5 y 120
-    - traductor : TraductorXmlSolicitud | Arma e interpreta los documentos XML | asoc
-    - servicioWeb : ServicioWebRegistrador | Cliente del servicio web del registrador (clase adaptada) | asoc
-  m: |
-    + AdaptadorRegistradorXml(traductor : TraductorXmlSolicitud, servicioWeb : ServicioWebRegistrador, tiempoEsperaSegundos : Integer) | Configura el adaptador
-- n: TraductorXmlSolicitud
-  capa: repositorio
-  desc: Conoce el esquema XML de solicitudes y respuestas definido por el equipo (S7). Aísla el formato del resto del sistema.
-  a: |
-    - versionEsquema : String = "1.0" | Versión del esquema XSD con que se arman y validan los documentos
-  m: |
-    + TraductorXmlSolicitud(versionEsquema : String) | Crea el traductor para una versión del esquema
-    + generar(solicitud : SolicitudDominio) : String | Arma el documento XML de la solicitud con sus contactos y lo valida contra el esquema | CU-30
-    + interpretarRespuesta(xml : String) : RespuestaRegistrador | Valida el XML de respuesta contra el esquema y extrae sus datos | CU-31
-- n: RespuestaRegistrador
-  tipo: datatype
-  capa: repositorio
-  desc: Respuesta del registrador ya interpretada.
-  a: |
-    - numeroSolicitud : String | Número de la solicitud a la que responde
-    - estado : EstadoSolicitud | {EN_TRAMITE, APROBADA, RECHAZADA}
-    - codigoRespuesta : String | Código del registrador
-    - mensaje : String | Explicación del registrador
-    - fechaVencimiento : Fecha [0..1] | Vencimiento del dominio; solo si fue aprobada
-  m: |
-    + RespuestaRegistrador(numeroSolicitud : String, estado : EstadoSolicitud, codigoRespuesta : String, mensaje : String, fechaVencimiento : Fecha [0..1]) | Crea la respuesta
-    + esAprobada() : Boolean | Indica si estado = APROBADA | CU-31
 - n: RepositorioRegistrador
   tipo: interfaz
-  capa: repositorio
-  desc: Repositorio de la raíz Registrador.
+  capa: dominio
+  desc: Repositorio de la raíz Registrador, declarado en el dominio como interfaz separada. Lo realiza MapeadorRegistrador.
   m: |
     + guardar(registrador : Registrador) : Registrador | Inserta un registrador nuevo
     + actualizar(registrador : Registrador) : Registrador | Guarda los cambios de un registrador
@@ -92,17 +51,18 @@ clases:
     + listarActivos() : Registrador [0..*] | Registradores con activo = true
 - n: RepositorioSolicitudDominio
   tipo: interfaz
-  capa: repositorio
-  desc: Repositorio de la raíz SolicitudDominio; persiste también sus contactos. En contingencia se envuelve con RepositorioSolicitudDominioProxy.
+  capa: dominio
+  desc: Repositorio de la raíz SolicitudDominio (con sus contactos), declarado en el dominio como interfaz separada. Lo realiza MapeadorSolicitudDominio.
   m: |
     + guardar(solicitud : SolicitudDominio) : SolicitudDominio | Inserta una solicitud nueva con sus contactos
     + actualizar(solicitud : SolicitudDominio) : SolicitudDominio | Guarda envío, respuesta y estado
     + buscarPorId(id : Integer) : SolicitudDominio [0..1] | Busca por identificador
     + buscarPorNumero(numero : String) : SolicitudDominio [0..1] | Busca por consecutivo; lo usa la respuesta del registrador
+    + existeEnCurso(nombreDominio : String) : Boolean | Indica si el dominio ya está registrado o tiene una solicitud REGISTRADA, ENVIADA o EN_TRAMITE
     + buscarPorCriterio(criterio : CriterioBusquedaSolicitud) : SolicitudDominio [0..*] | Ejecuta el objeto de consulta
     + siguienteNumero() : String | Siguiente consecutivo, por ejemplo "SD-2026-000045"
 - n: CriterioBusquedaSolicitud
-  capa: repositorio
+  capa: dominio
   desc: Objeto de consulta con los filtros de la consulta de solicitudes (RF-28). No persistente.
   a: |
     - idsCliente : Integer [0..*] | Clientes solicitantes; vacío = todos
@@ -115,6 +75,64 @@ clases:
     + CriterioBusquedaSolicitud(pagina : Integer) | Crea un criterio sin filtros
     + agregarCliente(idCliente : Integer) : void | Agrega un cliente al filtro | CU-32
     + estaVacio() : Boolean | Indica si no se fijó ningún filtro | CU-32
+- n: MapeadorRegistrador
+  capa: persistencia
+  realiza: RepositorioRegistrador
+  desc: Mapeador de datos que realiza RepositorioRegistrador con las tablas registrador y registrador_extension.
+  m: |
+    + MapeadorRegistrador() | Crea el mapeador
+- n: MapeadorSolicitudDominio
+  capa: persistencia
+  realiza: RepositorioSolicitudDominio
+  desc: Mapeador de datos que realiza RepositorioSolicitudDominio. Traslada una SolicitudDominio con sus contactos entre los objetos y las tablas solicitud_dominio y contacto_dominio.
+  m: |
+    + MapeadorSolicitudDominio() | Crea el mapeador
+- n: PasarelaRegistrador
+  tipo: interfaz
+  capa: integracion
+  desc: Puerta de enlace (Gateway) hacia los registradores de dominio. Para un registrador con otro protocolo basta con agregar un adaptador (RNF-13).
+  m: |
+    + enviar(solicitud : SolicitudDominio) : String [0..1] | Transmite la solicitud al registrador y devuelve el acuse de recibo, o nada si no llegó | CU-30
+    + interpretarRespuesta(mensaje : String) : RespuestaRegistrador | Convierte el mensaje recibido del registrador en una RespuestaRegistrador | CU-31
+- n: AdaptadorRegistradorXml
+  capa: integracion
+  realiza: PasarelaRegistrador
+  desc: Adaptador (patrón Adaptador) para registradores que reciben XML por HTTPS (RNF-02). Usa el traductor para el formato y ServicioWebRegistrador, la clase adaptada, para el transporte. Negociación, punto 2 - en el prototipo el XML se deposita en un directorio de salida.
+  a: |
+    - tiempoEsperaSegundos : Integer = 30 | Tiempo máximo de espera del acuse; entero entre 5 y 120
+    - traductor : TraductorXmlSolicitud | Arma e interpreta los documentos XML | asoc
+    - servicioWeb : ServicioWebRegistrador | Servicio web del registrador, la clase adaptada | asoc
+  m: |
+    + AdaptadorRegistradorXml(traductor : TraductorXmlSolicitud, servicioWeb : ServicioWebRegistrador, tiempoEsperaSegundos : Integer) | Configura el adaptador
+- n: TraductorXmlSolicitud
+  capa: integracion
+  desc: Conoce el esquema XML de solicitudes y respuestas definido por el equipo (S7). Aísla el formato del resto del sistema.
+  a: |
+    - versionEsquema : String = "1.0" | Versión del esquema XSD con que se arman y validan los documentos
+  m: |
+    + TraductorXmlSolicitud(versionEsquema : String) | Crea el traductor para una versión del esquema
+    + generar(solicitud : SolicitudDominio) : String | Arma el documento XML de la solicitud con sus contactos, en UTF-8 (RNF-16) | CU-30
+    + validar(xml : String) : String [0..*] | Valida el documento contra el esquema XSD y devuelve los errores; vacío si es válido | CU-30
+    + interpretarRespuesta(xml : String) : RespuestaRegistrador | Valida el XML de respuesta contra el esquema y extrae sus datos | CU-31
+- n: RespuestaRegistrador
+  capa: integracion
+  desc: Respuesta del registrador ya interpretada. Es una clase (no un tipo de dato) porque la crea el traductor y la interpreta el servicio con su propio comportamiento.
+  a: |
+    - numeroSolicitud : String | Número de la solicitud a la que responde
+    - estado : EstadoSolicitud | {EN_TRAMITE, APROBADA, RECHAZADA}
+    - codigoRespuesta : String | Código del registrador
+    - mensaje : String | Explicación del registrador
+    - fechaVencimiento : Fecha [0..1] | Vencimiento del dominio; solo si fue aprobada
+  m: |
+    + RespuestaRegistrador(numeroSolicitud : String, estado : EstadoSolicitud, codigoRespuesta : String, mensaje : String, fechaVencimiento : Fecha [0..1]) | Crea la respuesta
+    + esAprobada() : Boolean | Indica si estado = APROBADA | CU-31
+- n: ServicioWebRegistrador
+  capa: externo
+  st: external
+  desc: Servicio web del registrador de dominios (sistema externo) que recibe las solicitudes en XML.
+  m: |
+    + recibirSolicitud(xml : String, credencial : String) : String | Recibe el documento XML y devuelve el acuse de recibo | CU-30
+    + consultarEstado(numeroSolicitud : String, credencial : String) : String | Devuelve el XML con el estado actual de la solicitud | CU-31
 - n: Registrador
   capa: dominio
   desc: Registrador de dominios externo con el que ChibchaWEB tiene acuerdo. Agregar un registrador que use XML por HTTPS es crear una instancia; no requiere clases nuevas.
@@ -149,10 +167,10 @@ clases:
     - fechaRespuesta : FechaHora [0..1] | Momento de la última respuesta
     - codigoRespuesta : String [0..1] | Código de la última respuesta del registrador
     - mensajeRespuesta : String [0..1] | Texto de la última respuesta del registrador
-    - solicitante : Cliente | Cliente a cuyo nombre se registra | asoc
+    - solicitante : Cliente | Cliente dueño del sitio, aunque la registre su distribuidor | asoc
     - sitioWeb : SitioWeb | Sitio al que se asociará el dominio | asoc
     - registrador : Registrador | Registrador de destino | asoc
-    - contactos : ContactoDominio [1..*] | Contactos exigidos por el registrador; asociación cualificada por tipo - a lo sumo uno por TipoContacto (mapa con llave tipo) y el TITULAR es obligatorio | asoc cualificada
+    - contactos : ContactoDominio [1..*] | Contactos exigidos por el registrador; asociación cualificada por tipo - a lo sumo uno por TipoContacto y el TITULAR es obligatorio | asoc cualificada
     - dominioResultante : Dominio [0..1] | Dominio creado al aprobarse | asoc
   m: |
     + SolicitudDominio(numero : String, tipo : TipoSolicitud, nombreDominio : String, periodoAnios : Integer, solicitante : Cliente, sitioWeb : SitioWeb, registrador : Registrador, contactoTitular : ContactoDominio) | Crea la solicitud REGISTRADA con el contacto titular | CU-29
@@ -162,7 +180,7 @@ clases:
     + registrarEnvio(acuseRecibo : String, fechaEnvio : FechaHora) : void | Guarda el acuse y pasa a ENVIADA | CU-30
     + registrarRespuesta(estado : EstadoSolicitud, codigoRespuesta : String, mensaje : String, fecha : FechaHora) : void | Guarda la respuesta y el nuevo estado | CU-31
     + asignarDominioResultante(dominio : Dominio) : void | Enlaza el dominio creado; solo si está APROBADA | CU-31
-    + estaPendiente() : Boolean | Verdadero si está REGISTRADA, ENVIADA o EN_TRAMITE | CU-32
+    + estaEnCurso() : Boolean | Verdadero si está REGISTRADA, ENVIADA o EN_TRAMITE | CU-29
 - n: ContactoDominio
   capa: dominio
   desc: Persona de contacto que el registrador exige para el dominio (titular, administrativo, técnico o de facturación).
@@ -188,7 +206,7 @@ clases:
   capa: dominio
   desc: Estado de una solicitud de dominio (RF-27).
   lit: |
-    REGISTRADA | Capturada, aún no enviada
+    REGISTRADA | Capturada, aún no enviada o sin acuse de recibo
     ENVIADA | Transmitida, con acuse de recibo
     EN_TRAMITE | El registrador la está procesando
     APROBADA | Dominio registrado o transferido
@@ -204,42 +222,66 @@ clases:
     FACTURACION | Responsable de pagos
 - n: ServicioSitioWeb
   tipo: referencia
-  st: interface
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: Cliente
   tipo: referencia
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: SitioWeb
   tipo: referencia
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: Dominio
   tipo: referencia
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: ServicioDistribuidor
   tipo: referencia
-  st: interface
-  ref: MOD-02 Gestionar Empleados y Distribuidores
-- n: ServicioWebRegistrador
-  tipo: referencia
-  st: external
-  ref: 'Sistema externo: registrador de dominios'
+  ref: MOD-02
 rel: |
   ServicioRegistradorImpl .up.|> ServicioRegistrador
   ServicioSolicitudDominioImpl .up.|> ServicioSolicitudDominio
   AdaptadorRegistradorXml .up.|> PasarelaRegistrador
+  MapeadorRegistrador .up.|> RepositorioRegistrador
+  MapeadorSolicitudDominio .up.|> RepositorioSolicitudDominio
   ServicioRegistradorImpl --> [repositorioRegistrador 1] RepositorioRegistrador
   ServicioSolicitudDominioImpl --> [repositorioSolicitud 1] RepositorioSolicitudDominio
   ServicioSolicitudDominioImpl --> [pasarelaRegistrador 1] PasarelaRegistrador
   ServicioSolicitudDominioImpl --> [servicioSitioWeb 1] ServicioSitioWeb
   ServicioSolicitudDominioImpl --> [servicioDistribuidor 1] ServicioDistribuidor
   AdaptadorRegistradorXml --> [traductor 1] TraductorXmlSolicitud
-  AdaptadorRegistradorXml -right-> [servicioWeb 1] ServicioWebRegistrador
+  AdaptadorRegistradorXml --> [servicioWeb 1] ServicioWebRegistrador
   TraductorXmlSolicitud ..> RespuestaRegistrador : <<use>>
+  PasarelaRegistrador ..> RespuestaRegistrador : <<use>>
   RepositorioSolicitudDominio ..> CriterioBusquedaSolicitud : <<use>>
-  RepositorioRegistrador --> Registrador : gestiona persistencia de
-  RepositorioSolicitudDominio --> SolicitudDominio : gestiona persistencia de
+  RepositorioRegistrador ..> Registrador : <<use>>
+  RepositorioSolicitudDominio ..> SolicitudDominio : <<use>>
+  MapeadorRegistrador ..> Registrador : <<use>>
+  MapeadorSolicitudDominio ..> SolicitudDominio : <<use>>
   SolicitudDominio [solicitudes 0..*] --> [registrador 1] Registrador
   SolicitudDominio [solicitud 1] *--> [contactos 0..1] ContactoDominio : {calificador: tipo : TipoContacto}
   SolicitudDominio [solicitudes 0..*] --> [solicitante 1] Cliente
   SolicitudDominio [solicitudes 0..*] --> [sitioWeb 1] SitioWeb
   SolicitudDominio [solicitud 0..1] --> [dominioResultante 0..1] Dominio
+vistas:
+- sufijo: 1
+  titulo: Servicios, repositorios e integración (Adaptador)
+  clases: [ServicioRegistrador, ServicioSolicitudDominio, ServicioRegistradorImpl, ServicioSolicitudDominioImpl, RepositorioRegistrador, RepositorioSolicitudDominio, CriterioBusquedaSolicitud, PasarelaRegistrador, AdaptadorRegistradorXml, TraductorXmlSolicitud, RespuestaRegistrador, ServicioWebRegistrador]
+- sufijo: 2
+  titulo: Solicitudes de dominio
+  clases: [Registrador, SolicitudDominio, ContactoDominio, TipoSolicitud, EstadoSolicitud, TipoContacto]
+- sufijo: 3
+  titulo: Mapeo objeto-relacional
+  clases: [MapeadorRegistrador, MapeadorSolicitudDominio]
+notas:
+- clase: MapeadorRegistrador
+  vistas: [3]
+  texto: |
+    Tabla registrador. extensionesSoportadas (atributo
+    multivaluado): tabla dependiente registrador_extension
+    (Dependent Mapping, llave primaria id_registrador + extension).
+- clase: MapeadorSolicitudDominio
+  vistas: [3]
+  texto: |
+    Tabla solicitud_dominio: Foreign Key Mapping (id_solicitante,
+    id_sitio_web, id_registrador, id_dominio_resultante).
+    Tabla contacto_dominio: Dependent Mapping (id_solicitud); el
+    calificador tipo es columna con UNIQUE (id_solicitud, tipo).
+    Direccion: Embedded Value.

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<solicitud xmlns="urn:chibchaweb:registrador:solicitud-dominio:1.0" version="1.0">
+  <numero>SD-2026-000001</numero>
+  <tipo>REGISTRO</tipo>
+  <dominio>tienda.com.co</dominio>
+  <periodoAnios>2</periodoAnios>
+  <contactos>
+    <contacto tipo="TITULAR">
+      <nombre>Maria Gomez</nombre>
+      <organizacion>Tienda Gomez SAS</organizacion>
+      <correo>maria@tienda.com.co</correo>
+      <telefono>+573001234567</telefono>
+      <direccion>
+        <lineaDireccion>Calle 10 # 5-20</lineaDireccion>
+        <ciudad>Bogota</ciudad>
+        <region>Cundinamarca</region>
+        <codigoPostal>110111</codigoPostal>
+        <codigoPais>CO</codigoPais>
+      </direccion>
+    </contacto>
+    <contacto tipo="TECNICO">
+      <nombre>Luis Perez</nombre>
+      <correo>luis@tienda.com.co</correo>
+      <telefono>+573009876543</telefono>
+      <direccion>
+        <lineaDireccion>Carrera 7 # 40-10</lineaDireccion>
+        <ciudad>Bogota</ciudad>
+        <region>Cundinamarca</region>
+        <codigoPais>CO</codigoPais>
+      </direccion>
+    </contacto>
+  </contactos>
+</solicitud>

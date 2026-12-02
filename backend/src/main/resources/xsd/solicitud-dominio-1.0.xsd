@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:t="urn:chibchaweb:registrador:solicitud-dominio:1.0"
+           xmlns="urn:chibchaweb:registrador:solicitud-dominio:1.0"
+           targetNamespace="urn:chibchaweb:registrador:solicitud-dominio:1.0"
+           elementFormDefault="qualified"
+           version="1.0">
+
+  <xs:simpleType name="VersionEsquema">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="1.0"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="NumeroSolicitud">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="SD-\d{4}-\d{6}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="TipoSolicitud">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="REGISTRO"/>
+      <xs:enumeration value="TRANSFERENCIA"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="NombreDominio">
+    <xs:restriction base="xs:string">
+      <xs:maxLength value="253"/>
+      <xs:pattern value="[a-z0-9]([a-z0-9\-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]{0,61}[a-z0-9])?)+"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="PeriodoAnios">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="1"/>
+      <xs:maxInclusive value="10"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="TipoContacto">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="TITULAR"/>
+      <xs:enumeration value="ADMINISTRATIVO"/>
+      <xs:enumeration value="TECNICO"/>
+      <xs:enumeration value="FACTURACION"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="EstadoRespuesta">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="EN_TRAMITE"/>
+      <xs:enumeration value="APROBADA"/>
+      <xs:enumeration value="RECHAZADA"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="NombreContacto">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+      <xs:maxLength value="80"/>
+      <xs:pattern value=".*\S.*"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Correo">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[^@\s]+@[^@\s]+"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="TelefonoE164">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="\+[1-9]\d{6,14}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="LineaDireccion">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="5"/>
+      <xs:maxLength value="150"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Ciudad">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="2"/>
+      <xs:maxLength value="80"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="CodigoPostal">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Za-z0-9]{1,10}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="CodigoPais">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Z]{2}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="Direccion">
+    <xs:sequence>
+      <xs:element name="lineaDireccion" type="LineaDireccion"/>
+      <xs:element name="ciudad" type="Ciudad"/>
+      <xs:element name="region" type="Ciudad"/>
+      <xs:element name="codigoPostal" type="CodigoPostal" minOccurs="0"/>
+      <xs:element name="codigoPais" type="CodigoPais"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="Contacto">
+    <xs:sequence>
+      <xs:element name="nombre" type="NombreContacto"/>
+      <xs:element name="organizacion" type="xs:string" minOccurs="0"/>
+      <xs:element name="correo" type="Correo"/>
+      <xs:element name="telefono" type="TelefonoE164"/>
+      <xs:element name="direccion" type="Direccion"/>
+    </xs:sequence>
+    <xs:attribute name="tipo" type="TipoContacto" use="required"/>
+  </xs:complexType>
+
+  <xs:element name="solicitud">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="numero" type="NumeroSolicitud"/>
+        <xs:element name="tipo" type="TipoSolicitud"/>
+        <xs:element name="dominio" type="NombreDominio"/>
+        <xs:element name="periodoAnios" type="PeriodoAnios"/>
+        <xs:element name="codigoAutorizacionTransferencia" type="xs:string" minOccurs="0"/>
+        <xs:element name="contactos">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="contacto" type="Contacto" minOccurs="1" maxOccurs="4"/>
+            </xs:sequence>
+          </xs:complexType>
+          <xs:unique name="contactoUnicoPorTipo">
+            <xs:selector xpath="t:contacto"/>
+            <xs:field xpath="@tipo"/>
+          </xs:unique>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="version" type="VersionEsquema" use="required"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="respuesta">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="numeroSolicitud" type="NumeroSolicitud"/>
+        <xs:element name="estado" type="EstadoRespuesta"/>
+        <xs:element name="codigoRespuesta" type="xs:string"/>
+        <xs:element name="mensaje" type="xs:string"/>
+        <xs:element name="fechaVencimiento" type="xs:date" minOccurs="0"/>
+      </xs:sequence>
+      <xs:attribute name="version" type="VersionEsquema" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
