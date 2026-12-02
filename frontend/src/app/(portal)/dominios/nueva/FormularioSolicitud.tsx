@@ -31,6 +31,7 @@ type TipoAdicional = Exclude<TipoContacto, "TITULAR">;
 const TIPOS_ADICIONALES: TipoAdicional[] = ["ADMINISTRATIVO", "TECNICO", "FACTURACION"];
 const PERIODOS = Array.from({ length: 10 }, (_, i) => i + 1);
 const EXTENSION_PREFERIDA = ".com.co";
+const MAXIMO_NOMBRE_CONTACTO = 80;
 const PERSONA_VACIA: DatosPersona = { nombre: "", organizacion: "", correo: "", telefono: "" };
 
 function contactosIniciales(): Record<TipoAdicional, ContactoAdicional> {
@@ -112,12 +113,37 @@ export function FormularioSolicitud({ alRegistrar }: PropiedadesFormulario) {
     setError(null);
   }
 
+  function validar(): string | null {
+    if (!nombre.trim()) return "Escribe el nombre de dominio.";
+    if (esTransferencia && !codigo.trim()) return "La transferencia requiere el código de autorización.";
+    const personas: [string, DatosPersona][] = [
+      ["titular", titular],
+      ...TIPOS_ADICIONALES.filter((t) => !contactos[t].igualAlTitular).map(
+        (t): [string, DatosPersona] => [ETIQUETA_CONTACTO[t].toLowerCase(), contactos[t]],
+      ),
+    ];
+    for (const [etiqueta, persona] of personas) {
+      if (!persona.nombre.trim() || !persona.correo.trim() || !persona.telefono.trim()) {
+        return `Completa nombre, correo y teléfono del contacto ${etiqueta}.`;
+      }
+      if (persona.nombre.trim().length > MAXIMO_NOMBRE_CONTACTO) {
+        return `El nombre del contacto ${etiqueta} admite hasta ${MAXIMO_NOMBRE_CONTACTO} caracteres.`;
+      }
+    }
+    return null;
+  }
+
   async function registrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     setError(null);
     setExito(null);
     if (idSitio === null || idRegistrador === null) {
       setError("Elige el sitio web y un registrador que maneje la extensión.");
+      return;
+    }
+    const problema = validar();
+    if (problema) {
+      setError(problema);
       return;
     }
     setEnviando(true);
@@ -276,6 +302,7 @@ export function FormularioSolicitud({ alRegistrar }: PropiedadesFormulario) {
               type="text"
               value={esTransferencia ? codigo : ""}
               onChange={(e) => setCodigo(e.target.value)}
+              maxLength={50}
               placeholder="Solo para transferencias"
               disabled={!esTransferencia}
               autoComplete="off"
@@ -296,6 +323,7 @@ export function FormularioSolicitud({ alRegistrar }: PropiedadesFormulario) {
               type="text"
               value={titular.nombre}
               onChange={(e) => setTitular({ ...titular, nombre: e.target.value })}
+              maxLength={MAXIMO_NOMBRE_CONTACTO}
               required
             />
           </label>
@@ -352,6 +380,7 @@ export function FormularioSolicitud({ alRegistrar }: PropiedadesFormulario) {
                       placeholder="Nombre"
                       value={contacto.nombre}
                       onChange={(e) => cambiarContacto(tipoContacto, { nombre: e.target.value })}
+                      maxLength={MAXIMO_NOMBRE_CONTACTO}
                     />
                     <input
                       type="text"

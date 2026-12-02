@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSesion } from "@/components/ContextoSesion";
 import { EnConstruccion } from "@/components/EnConstruccion";
 import { Icono } from "@/components/Icono";
 import { InsigniaEstado } from "@/components/InsigniaEstado";
 import { ErrorApi, llamarApi } from "@/lib/api";
+import { TAMANIO_PAGINA, consulta } from "@/lib/gestion";
+import { tieneAlgunRol } from "@/lib/sesion";
 import {
   ESTADOS,
   ETIQUETA_CONTACTO,
@@ -14,12 +16,20 @@ import {
   formatearFecha,
   formatearFechaHora,
   formatearTelefono,
-  type EstadoSolicitud,
+  type VistaRegistrador,
   type VistaSolicitud,
 } from "@/lib/dominios";
 import styles from "./bandeja.module.css";
 
-type Filtro = EstadoSolicitud | "TODAS";
+interface Filtros {
+  estado: string;
+  idRegistrador: string;
+  idCliente: string;
+  desde: string;
+  hasta: string;
+}
+
+const SIN_FILTROS: Filtros = { estado: "", idRegistrador: "", idCliente: "", desde: "", hasta: "" };
 
 interface ResultadoEnvio {
   tipo: "exito" | "error";
@@ -28,37 +38,51 @@ interface ResultadoEnvio {
 
 export default function PaginaBandejaSolicitudes() {
   const sesion = useSesion();
-  const esAdministrador = sesion.roles.includes("ADMINISTRADOR");
+  const esPersonal = tieneAlgunRol(sesion, "EMPLEADO", "ADMINISTRADOR", "RESPONSABLE_FINANCIERO");
   const [solicitudes, setSolicitudes] = useState<VistaSolicitud[] | null>(null);
+  const [registradores, setRegistradores] = useState<VistaRegistrador[]>([]);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<Filtro>("TODAS");
+  const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
+  const [aplicados, setAplicados] = useState<Filtros>(SIN_FILTROS);
+  const [pagina, setPagina] = useState(1);
   const [idSeleccionada, setIdSeleccionada] = useState<number | null>(null);
   const [idEnviando, setIdEnviando] = useState<number | null>(null);
   const [resultado, setResultado] = useState<ResultadoEnvio | null>(null);
 
   const cargar = useCallback(() => {
-    llamarApi<VistaSolicitud[]>("/solicitudes-dominio")
+    llamarApi<VistaSolicitud[]>(`/solicitudes-dominio${consulta({ ...aplicados, pagina, tamanio: TAMANIO_PAGINA })}`)
       .then((lista) => {
         setSolicitudes(lista);
         setErrorCarga(null);
       })
-      .catch((e) => setErrorCarga(e instanceof ErrorApi ? e.message : "No pudimos cargar las solicitudes."));
-  }, []);
+      .catch((e) => {
+        setSolicitudes([]);
+        setErrorCarga(e instanceof ErrorApi ? e.message : "No pudimos cargar las solicitudes.");
+      });
+  }, [aplicados, pagina]);
 
   useEffect(() => {
-    if (esAdministrador) cargar();
-  }, [esAdministrador, cargar]);
+    if (esPersonal) cargar();
+  }, [esPersonal, cargar]);
 
-  const conteos = useMemo(() => {
-    const porEstado = Object.fromEntries(ESTADOS.map((e) => [e, 0])) as Record<EstadoSolicitud, number>;
-    solicitudes?.forEach((s) => porEstado[s.estado]++);
-    return porEstado;
-  }, [solicitudes]);
+  useEffect(() => {
+    if (!esPersonal) return;
+    llamarApi<VistaRegistrador[]>("/registradores").then(setRegistradores).catch(() => setRegistradores([]));
+  }, [esPersonal]);
 
-  const visibles = useMemo(
-    () => (solicitudes ?? []).filter((s) => filtro === "TODAS" || s.estado === filtro),
-    [solicitudes, filtro],
-  );
+  function buscar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    setPagina(1);
+    setAplicados(filtros);
+  }
+
+  function limpiarFiltros() {
+    setFiltros(SIN_FILTROS);
+    setAplicados(SIN_FILTROS);
+    setPagina(1);
+  }
+
+  const visibles = solicitudes ?? [];
   const seleccionada =
     visibles.find((s) => s.id === idSeleccionada) ?? visibles.find((s) => s.estado === "REGISTRADA") ?? visibles[0] ?? null;
 
@@ -82,11 +106,9 @@ export default function PaginaBandejaSolicitudes() {
     }
   }
 
-  if (!esAdministrador) {
-    return <EnConstruccion titulo="Bandeja de solicitudes de dominio" detalle="" rolRequerido="ADMINISTRADOR" />;
+  if (!esPersonal) {
+    return <EnConstruccion titulo="Bandeja de solicitudes de dominio" detalle="" rolRequerido="EMPLEADO" />;
   }
-
-  const filtros: Filtro[] = ["TODAS", ...ESTADOS];
 
   return (
     <div className={styles.distribucion}>
@@ -96,24 +118,58 @@ export default function PaginaBandejaSolicitudes() {
           <p>Revisa las solicitudes de los clientes y envía las registradas al registrador.</p>
         </header>
 
-        <div className={styles.chips} role="tablist" aria-label="Filtrar por estado">
-          {filtros.map((opcion) => {
-            const cantidad = opcion === "TODAS" ? solicitudes?.length ?? 0 : conteos[opcion];
-            const etiqueta = opcion === "TODAS" ? "Todas" : ETIQUETA_ESTADO[opcion];
-            return (
-              <button
-                key={opcion}
-                type="button"
-                role="tab"
-                aria-selected={filtro === opcion}
-                className={`${styles.chip} ${filtro === opcion ? styles.chipActivo : ""}`}
-                onClick={() => setFiltro(opcion)}
-              >
-                {etiqueta} ({cantidad})
-              </button>
-            );
-          })}
-        </div>
+        <form className={styles.filtros} onSubmit={buscar}>
+          <label className={styles.campoFiltro}>
+            <span>Estado</span>
+            <select value={filtros.estado} onChange={(e) => setFiltros({ ...filtros, estado: e.target.value })}>
+              <option value="">Todos</option>
+              {ESTADOS.map((estado) => (
+                <option key={estado} value={estado}>
+                  {ETIQUETA_ESTADO[estado]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.campoFiltro}>
+            <span>Registrador</span>
+            <select
+              value={filtros.idRegistrador}
+              onChange={(e) => setFiltros({ ...filtros, idRegistrador: e.target.value })}
+            >
+              <option value="">Todos</option>
+              {registradores.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.campoFiltro}>
+            <span>Cliente (número)</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={filtros.idCliente}
+              maxLength={9}
+              onChange={(e) => setFiltros({ ...filtros, idCliente: e.target.value.replace(/\D/g, "") })}
+            />
+          </label>
+          <label className={styles.campoFiltro}>
+            <span>Desde</span>
+            <input type="date" value={filtros.desde} onChange={(e) => setFiltros({ ...filtros, desde: e.target.value })} />
+          </label>
+          <label className={styles.campoFiltro}>
+            <span>Hasta</span>
+            <input type="date" value={filtros.hasta} onChange={(e) => setFiltros({ ...filtros, hasta: e.target.value })} />
+          </label>
+          <button type="submit" className={styles.botonEnviar}>
+            <Icono nombre="buscar" tamanio={16} />
+            Buscar
+          </button>
+          <button type="button" className={styles.botonLimpiar} onClick={limpiarFiltros}>
+            Limpiar
+          </button>
+        </form>
 
         {resultado && (
           <div className={resultado.tipo === "exito" ? styles.alertaExito : styles.alertaError} role="status">
@@ -130,7 +186,7 @@ export default function PaginaBandejaSolicitudes() {
         )}
 
         {!errorCarga && solicitudes === null && <p className={styles.vacio}>Cargando solicitudes…</p>}
-        {solicitudes && visibles.length === 0 && <p className={styles.vacio}>No hay solicitudes en este estado.</p>}
+        {solicitudes && visibles.length === 0 && <p className={styles.vacio}>No hay solicitudes con esos criterios.</p>}
 
         {visibles.length > 0 && (
           <div className={styles.contenedorTabla}>
@@ -191,6 +247,21 @@ export default function PaginaBandejaSolicitudes() {
             </table>
           </div>
         )}
+
+        <div className={styles.paginacion}>
+          <button type="button" className={styles.botonLimpiar} disabled={pagina === 1} onClick={() => setPagina((p) => p - 1)}>
+            Anterior
+          </button>
+          <span>Página {pagina}</span>
+          <button
+            type="button"
+            className={styles.botonLimpiar}
+            disabled={!solicitudes || solicitudes.length < TAMANIO_PAGINA}
+            onClick={() => setPagina((p) => p + 1)}
+          >
+            Siguiente
+          </button>
+        </div>
       </section>
 
       <aside className={styles.tarjeta}>

@@ -10,6 +10,8 @@ import styles from "./inicio.module.css";
 const DESCRIPCIONES: Record<string, string> = {
   "/dominios/nueva": "Solicita el registro o la transferencia de un dominio y sigue su estado.",
   "/dominios/bandeja": "Revisa todas las solicitudes de dominio y envíalas al registrador.",
+  "/distribuidores": "Crea distribuidores, asocia clientes y revisa su categoría.",
+  "/empleados": "Registra al personal y crea sus cuentas de acceso.",
 };
 
 export default function PaginaInicio() {

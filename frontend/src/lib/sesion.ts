@@ -94,3 +94,7 @@ export function iniciales(nombre: string): string {
     .map((palabra) => palabra[0]!.toUpperCase())
     .join("");
 }
+
+export function tieneAlgunRol(sesion: Pick<DatosSesion, "rol" | "roles">, ...requeridos: Rol[]): boolean {
+  return requeridos.some((rol) => sesion.rol === rol || sesion.roles.includes(rol));
+}

@@ -24,13 +24,19 @@ const PAGOS: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta" 
 const SOPORTE: OpcionMenu = { clave: "soporte", etiqueta: "Soporte", icono: "soporte" };
 const COMISIONES: OpcionMenu = { clave: "comisiones", etiqueta: "Comisiones", icono: "cheque" };
 const CLIENTES: OpcionMenu = { clave: "clientes", etiqueta: "Clientes", icono: "usuarios" };
-const DISTRIBUIDORES: OpcionMenu = { clave: "distribuidores", etiqueta: "Distribuidores", icono: "maletin" };
+const DISTRIBUIDORES: OpcionMenu = {
+  clave: "distribuidores",
+  etiqueta: "Distribuidores",
+  icono: "maletin",
+  ruta: "/distribuidores",
+};
+const EMPLEADOS: OpcionMenu = { clave: "empleados", etiqueta: "Empleados", icono: "gafete", ruta: "/empleados" };
 const CONSULTAS: OpcionMenu = { clave: "consultas", etiqueta: "Consultas", icono: "buscar" };
 
-const OPCIONES_EMPLEADO = [INICIO, CLIENTES, DISTRIBUIDORES, CONSULTAS, DOMINIOS_SOLICITUD];
+const OPCIONES_EMPLEADO = [INICIO, CLIENTES, DISTRIBUIDORES, CONSULTAS, DOMINIOS_BANDEJA];
 
 const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
-  CONTRATANTE: [INICIO, MI_PERFIL, DOMINIOS_SOLICITUD, PAGOS, SOPORTE],
+  CONTRATANTE: [INICIO, MI_PERFIL, PAGOS, SOPORTE],
   CLIENTE: [
     INICIO,
     PERFIL_CLIENTE,
@@ -42,7 +48,6 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
   DISTRIBUIDOR: [
     INICIO,
     { clave: "cartera", etiqueta: "Mi cartera", icono: "usuarios" },
-    DOMINIOS_SOLICITUD,
     PAGOS,
     COMISIONES,
     SOPORTE,
@@ -59,7 +64,7 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
     DISTRIBUIDORES,
     CONSULTAS,
     DOMINIOS_BANDEJA,
-    { clave: "empleados", etiqueta: "Empleados", icono: "gafete" },
+    EMPLEADOS,
     { clave: "catalogo", etiqueta: "Catálogo", icono: "caja" },
     { clave: "migracion", etiqueta: "Migración", icono: "baseDatos" },
     { clave: "seguridad", etiqueta: "Seguridad", icono: "escudo" },
@@ -82,6 +87,8 @@ const MIGAS: Record<string, string[]> = {
   "/sitios": ["Mis sitios web"],
   "/dominios/nueva": ["Dominios", "Nueva solicitud"],
   "/dominios/bandeja": ["Dominios", "Bandeja de solicitudes"],
+  "/distribuidores": ["Distribuidores"],
+  "/empleados": ["Empleados"],
 };
 
 export function migasDeRuta(ruta: string): string[] {
