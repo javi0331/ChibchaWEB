@@ -1,4 +1,6 @@
-package co.edu.udistrital.chibchaweb.mod09.repositorio;
+package co.edu.udistrital.chibchaweb.mod09.integracion;
+
+import co.edu.udistrital.chibchaweb.mod09.dominio.FuncionHash;
 
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator;
 import org.bouncycastle.crypto.params.Argon2Parameters;

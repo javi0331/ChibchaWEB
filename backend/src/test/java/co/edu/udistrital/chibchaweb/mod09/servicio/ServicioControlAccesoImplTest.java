@@ -16,7 +16,7 @@ import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioCuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioRol;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
-import co.edu.udistrital.chibchaweb.mod09.repositorio.FuncionHash;
+import co.edu.udistrital.chibchaweb.mod09.dominio.FuncionHash;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

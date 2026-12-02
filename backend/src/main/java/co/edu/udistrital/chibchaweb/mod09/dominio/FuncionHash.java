@@ -1,4 +1,4 @@
-package co.edu.udistrital.chibchaweb.mod09.repositorio;
+package co.edu.udistrital.chibchaweb.mod09.dominio;
 
 public interface FuncionHash {
 
