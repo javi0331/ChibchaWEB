@@ -86,7 +86,7 @@ class ControladorRecuperacionTest {
     }
 
     @Test
-    void laSolicitudRespondeSiempre200ConMensajeGenericoYElEnlaceSoloSiLaCuentaExiste() throws Exception {
+    void laSolicitudRespondeSiempre200ConLaMismaFormaYUnEnlaceSenueloSiLaCuentaNoExiste() throws Exception {
         String correo = crear();
         JsonNode existente = json.readTree(enviar("/api/auth/recuperacion", Map.of("nombreUsuario", correo))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -94,7 +94,17 @@ class ControladorRecuperacionTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertEquals(existente.get("mensaje").asText(), inexistente.get("mensaje").asText());
         assertTrue(existente.hasNonNull("enlace"));
-        assertFalse(inexistente.has("enlace"));
+        assertTrue(inexistente.hasNonNull("enlace"));
+        assertEquals(existente.size(), inexistente.size());
+        assertEquals(existente.get("enlace").asText().length(), inexistente.get("enlace").asText().length());
+        String falso = inexistente.get("enlace").asText();
+        String tokenFalso = falso.substring(falso.indexOf("#token=") + "#token=".length());
+        enviar("/api/auth/restablecer", Map.of("token", tokenFalso, "nuevaContrasenia", NUEVA))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").value(GENERICO));
+        JsonNode enEnfriamiento = json.readTree(enviar("/api/auth/recuperacion", Map.of("nombreUsuario", correo))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertTrue(enEnfriamiento.hasNonNull("enlace"));
+        assertFalse(enEnfriamiento.get("enlace").asText().equals(existente.get("enlace").asText()));
     }
 
     @Test

@@ -225,13 +225,15 @@ class ServicioRecuperacionContraseniaTest {
 
     @Test
     void sinCuentaOConCuentaInactivaNoHayEnlaceNiRestablecimiento() {
-        assertTrue(servicio.solicitarRecuperacion("fantasma@correo.co").isEmpty());
-        assertTrue(servicio.solicitarRecuperacion("   ").isEmpty());
-        assertTrue(servicio.solicitarRecuperacion(null).isEmpty());
+        String senuelo = valor(servicio.solicitarRecuperacion("fantasma@correo.co").orElseThrow());
+        assertEnlaceInvalido(() -> servicio.restablecerContrasenia(senuelo, NUEVA));
+        assertEquals(43, valor(servicio.solicitarRecuperacion("   ").orElseThrow()).length());
+        assertEquals(43, valor(servicio.solicitarRecuperacion(null).orElseThrow()).length());
         String correo = crear();
         String token = solicitar(correo);
         jdbc.update("update cuenta_usuario set estado = 'INACTIVA' where nombre_usuario = ?", correo);
-        assertTrue(servicio.solicitarRecuperacion(correo).isEmpty());
+        String inactivo = valor(servicio.solicitarRecuperacion(correo).orElseThrow());
+        assertEnlaceInvalido(() -> servicio.restablecerContrasenia(inactivo, NUEVA));
         assertEnlaceInvalido(() -> servicio.restablecerContrasenia(token, NUEVA));
         assertEquals("INACTIVA", estado(correo));
     }
@@ -240,7 +242,8 @@ class ServicioRecuperacionContraseniaTest {
     void dentroDeLos60SegundosNoSeEmiteNiSeInvalidaUnTokenNuevo() {
         String correo = crear();
         String primero = valor(servicio.solicitarRecuperacion(correo).orElseThrow());
-        assertTrue(servicio.solicitarRecuperacion(correo).isEmpty());
+        String senuelo = valor(servicio.solicitarRecuperacion(correo).orElseThrow());
+        assertEnlaceInvalido(() -> servicio.restablecerContrasenia(senuelo, NUEVA));
         assertEquals(1, jdbc.queryForObject("select count(*) from token_recuperacion t join cuenta_usuario c "
                 + "on c.id = t.id_cuenta where c.nombre_usuario = ?", Integer.class, correo));
         servicio.restablecerContrasenia(primero, NUEVA);
@@ -260,7 +263,8 @@ class ServicioRecuperacionContraseniaTest {
         int n = CONSECUTIVO.incrementAndGet();
         String correo = "panel" + n + "@correo.co";
         controlAcceso.crearCuenta(n, TipoTitular.EMPLEADO, correo, CONTRASENIA, "ADMINISTRADOR");
-        assertTrue(servicio.solicitarRecuperacion(correo).isEmpty());
+        String senuelo = valor(servicio.solicitarRecuperacion(correo).orElseThrow());
+        assertEnlaceInvalido(() -> servicio.restablecerContrasenia(senuelo, NUEVA));
         assertEquals(0, jdbc.queryForObject("select count(*) from token_recuperacion t join cuenta_usuario c "
                 + "on c.id = t.id_cuenta where c.nombre_usuario = ?", Integer.class, correo));
     }

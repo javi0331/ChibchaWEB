@@ -134,10 +134,12 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
     @Override
     public Optional<String> solicitarRecuperacion(String nombreUsuario) {
         String usuario = nombreUsuario == null ? "" : nombreUsuario.trim();
-        if (usuario.isEmpty() || !mostrarEnlace) {
+        if (!mostrarEnlace) {
             return Optional.empty();
         }
-        return transaccionEscritura.execute(estado -> emitirTokenRecuperacion(usuario));
+        Optional<String> real = usuario.isEmpty() ? Optional.empty()
+                : transaccionEscritura.execute(estado -> emitirTokenRecuperacion(usuario));
+        return Optional.of(real.orElseGet(this::enlaceSenuelo));
     }
 
     private Optional<String> emitirTokenRecuperacion(String usuario) {
@@ -152,6 +154,12 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
         cuenta.agregarToken(new TokenRecuperacion(huella(valor), ahora().sumarMinutos(vigenciaRecuperacionMinutos)));
         repositorioCuenta.actualizar(cuenta);
         return Optional.of(enlaceRecuperacionBase + "#token=" + valor);
+    }
+
+    private String enlaceSenuelo() {
+        String valor = generarToken();
+        huella(valor);
+        return enlaceRecuperacionBase + "#token=" + valor;
     }
 
     private boolean enEnfriamiento(CuentaUsuario cuenta) {
