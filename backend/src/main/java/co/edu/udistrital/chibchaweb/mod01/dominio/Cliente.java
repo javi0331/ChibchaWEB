@@ -58,6 +58,12 @@ public class Cliente extends Contratante {
         sitiosWeb.add(sitioWeb);
     }
 
+    public Boolean tieneDominiosActivos() {
+        return sitiosWeb.stream()
+                .flatMap(sitio -> sitio.getDominios().stream())
+                .anyMatch(Dominio::estaActivo);
+    }
+
     public String getNombres() {
         return nombres;
     }

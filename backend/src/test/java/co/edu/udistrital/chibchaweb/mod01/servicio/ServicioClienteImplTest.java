@@ -2,6 +2,7 @@ package co.edu.udistrital.chibchaweb.mod01.servicio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -12,8 +13,16 @@ import static org.mockito.Mockito.when;
 import co.edu.udistrital.chibchaweb.mod01.dominio.AutorizacionTratamientoDatos;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Dominio;
+import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoContratante;
+import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoDominio;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
+import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Plataforma;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
 import java.util.Optional;
@@ -28,7 +37,7 @@ class ServicioClienteImplTest {
     @BeforeEach
     void preparar() {
         repositorio = mock(RepositorioCliente.class);
-        servicio = new ServicioClienteImpl(repositorio);
+        servicio = new ServicioClienteImpl(repositorio, java.util.List.of());
         when(repositorio.buscarPorDocumento(any(), any())).thenReturn(Optional.empty());
         when(repositorio.guardar(any())).thenAnswer(i -> i.getArgument(0));
     }
@@ -145,5 +154,93 @@ class ServicioClienteImplTest {
         asignarIdMedio(c.getMediosPago().get(0), 5);
         assertThrows(IllegalStateException.class, () -> servicio.retirarMedioPago(7, 5));
         verify(repositorio, never()).actualizar(any());
+    }
+
+    private SitioWeb sitioDe(Cliente c, String nombre) {
+        PaqueteHosting paquete = new PaqueteHosting("Chibcha-Oro", "Pymes");
+        PlanPago plan = new PlanPago("Mensual", 1);
+        SitioWeb sitio = new SitioWeb(nombre, Plataforma.UNIX, paquete, plan, new Fecha(2026, 12, 1));
+        c.agregarSitioWeb(sitio);
+        return sitio;
+    }
+
+    private static Dominio dominioActivo() {
+        return new Dominio("tienda.com.co", new Fecha(2026, 1, 1), new Fecha(2027, 1, 1));
+    }
+
+    private ServicioClienteImpl servicioCon(RestriccionBajaCliente... restricciones) {
+        return new ServicioClienteImpl(repositorio, java.util.List.of(restricciones));
+    }
+
+    @Test
+    void daDeBajaAlClienteSinImpedimentosYDestruyeSusMediosDePago() throws Exception {
+        Cliente c = existente(0);
+        RestriccionBajaCliente libre = mock(RestriccionBajaCliente.class);
+        when(libre.obtenerImpedimento(7)).thenReturn(Optional.empty());
+        servicioCon(libre).darDeBaja(7);
+        assertEquals(EstadoContratante.INACTIVO, c.getEstado());
+        assertTrue(c.getMediosPago().isEmpty());
+        verify(libre).obtenerImpedimento(7);
+        verify(repositorio).actualizar(c);
+    }
+
+    @Test
+    void daDeBajaConLaListaDeRestriccionesVacia() throws Exception {
+        Cliente c = existente(0);
+        servicio.darDeBaja(7);
+        assertEquals(EstadoContratante.INACTIVO, c.getEstado());
+    }
+
+    @Test
+    void unImpedimentoDeUnaRestriccionDetieneLaBaja() throws Exception {
+        Cliente c = existente(0);
+        RestriccionBajaCliente cobros = mock(RestriccionBajaCliente.class);
+        when(cobros.obtenerImpedimento(7)).thenReturn(Optional.of("Tienes cobros pendientes."));
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> servicioCon(cobros).darDeBaja(7));
+        assertEquals("Tienes cobros pendientes.", e.getMessage());
+        assertEquals(EstadoContratante.ACTIVO, c.getEstado());
+        assertEquals(1, c.getMediosPago().size());
+        verify(repositorio, never()).actualizar(any());
+    }
+
+    @Test
+    void losDominiosActivosDetienenLaBaja() throws Exception {
+        Cliente c = existente(0);
+        SitioWeb sitio = sitioDe(c, "tienda");
+        sitio.agregarDominio(dominioActivo());
+        assertThrows(IllegalStateException.class, () -> servicio.darDeBaja(7));
+        sitio.darDeBaja();
+        assertThrows(IllegalStateException.class, () -> servicio.darDeBaja(7));
+        assertEquals(EstadoContratante.ACTIVO, c.getEstado());
+        verify(repositorio, never()).actualizar(any());
+    }
+
+    @Test
+    void unDominioNoActivoNoImpideLaBaja() throws Exception {
+        Cliente c = existente(0);
+        SitioWeb sitio = sitioDe(c, "tienda");
+        Dominio dominio = dominioActivo();
+        dominio.cambiarEstado(EstadoDominio.CANCELADO);
+        sitio.agregarDominio(dominio);
+        sitio.darDeBaja();
+        servicio.darDeBaja(7);
+        assertEquals(EstadoContratante.INACTIVO, c.getEstado());
+    }
+
+    @Test
+    void losSitiosVigentesDetienenLaBaja() throws Exception {
+        Cliente c = existente(0);
+        sitioDe(c, "tienda");
+        assertThrows(IllegalStateException.class, () -> servicio.darDeBaja(7));
+        assertEquals(EstadoContratante.ACTIVO, c.getEstado());
+    }
+
+    @Test
+    void noDaDeBajaAUnClienteInexistenteNiYaInactivo() throws Exception {
+        when(repositorio.buscarPorId(99)).thenReturn(Optional.empty());
+        assertThrows(java.util.NoSuchElementException.class, () -> servicio.darDeBaja(99));
+        Cliente c = existente(0);
+        servicio.darDeBaja(7);
+        assertThrows(IllegalStateException.class, () -> servicio.darDeBaja(7));
     }
 }

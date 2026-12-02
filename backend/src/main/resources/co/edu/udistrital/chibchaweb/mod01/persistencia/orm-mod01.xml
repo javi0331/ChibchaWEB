@@ -136,6 +136,35 @@
             <many-to-one name="plan" optional="false">
                 <join-column name="id_plan" nullable="false"/>
             </many-to-one>
+            <one-to-many name="dominios" orphan-removal="true">
+                <join-column name="id_sitio_web" nullable="false"/>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
+        </attributes>
+    </entity>
+
+    <entity class="Dominio" access="FIELD">
+        <table name="dominio"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="nombre" optional="false">
+                <column name="nombre" nullable="false" unique="true" length="253"/>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="9"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="fechaRegistro" optional="false">
+                <column name="fecha_registro" nullable="false"/>
+            </basic>
+            <basic name="fechaVencimiento" optional="false">
+                <column name="fecha_vencimiento" nullable="false"/>
+            </basic>
         </attributes>
     </entity>
 

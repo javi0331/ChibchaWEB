@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 import co.edu.udistrital.chibchaweb.mod01.dominio.AutorizacionTratamientoDatos;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Dinero;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Dominio;
+import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
@@ -108,6 +110,31 @@ class ServicioSitioWebImplTest {
         sitio.darDeBaja();
         when(repositorioSitio.buscarPorId(5)).thenReturn(Optional.of(sitio));
         assertThrows(IllegalStateException.class, () -> servicio.actualizar(sitio));
+        verify(repositorioSitio, never()).actualizar(any());
+    }
+
+    @Test
+    void daDeBajaUnSitioYConservaSuHistorico() {
+        SitioWeb sitio = sitio("tienda");
+        Dominio dominio = new Dominio("tienda.com.co", new Fecha(2026, 1, 1), new Fecha(2027, 1, 1));
+        sitio.agregarDominio(dominio);
+        when(repositorioSitio.buscarPorId(5)).thenReturn(Optional.of(sitio));
+        when(repositorioSitio.actualizar(any())).thenAnswer(i -> i.getArgument(0));
+        servicio.darDeBaja(5);
+        assertEquals(EstadoSitioWeb.DADO_DE_BAJA, sitio.getEstado());
+        assertEquals(1, sitio.getDominios().size());
+        assertEquals("tienda", sitio.getNombre());
+        verify(repositorioSitio).actualizar(sitio);
+    }
+
+    @Test
+    void noDaDeBajaUnSitioInexistenteNiYaDadoDeBaja() {
+        when(repositorioSitio.buscarPorId(9)).thenReturn(Optional.empty());
+        assertThrows(NoSuchElementException.class, () -> servicio.darDeBaja(9));
+        SitioWeb sitio = sitio("tienda");
+        sitio.darDeBaja();
+        when(repositorioSitio.buscarPorId(5)).thenReturn(Optional.of(sitio));
+        assertThrows(IllegalStateException.class, () -> servicio.darDeBaja(5));
         verify(repositorioSitio, never()).actualizar(any());
     }
 }

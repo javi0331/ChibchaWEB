@@ -62,6 +62,15 @@ public class ServicioSitioWebImpl implements ServicioSitioWeb {
     }
 
     @Override
+    @Transactional
+    public void darDeBaja(Integer idSitioWeb) {
+        SitioWeb sitioWeb = repositorioSitioWeb.buscarPorId(idSitioWeb)
+                .orElseThrow(() -> new NoSuchElementException("El sitio web no existe."));
+        sitioWeb.darDeBaja();
+        repositorioSitioWeb.actualizar(sitioWeb);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<SitioWeb> buscarPorCliente(Integer idCliente) {
         return repositorioSitioWeb.buscarPorCliente(idCliente);

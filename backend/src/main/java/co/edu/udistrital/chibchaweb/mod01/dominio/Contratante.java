@@ -80,7 +80,11 @@ public abstract class Contratante {
     }
 
     public void darDeBaja() {
+        if (!estaActivo()) {
+            throw new IllegalStateException("El perfil ya está dado de baja.");
+        }
         this.estado = EstadoContratante.INACTIVO;
+        this.mediosPago.clear();
     }
 
     public Boolean estaActivo() {

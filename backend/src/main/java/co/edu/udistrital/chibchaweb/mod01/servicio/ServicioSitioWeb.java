@@ -9,5 +9,7 @@ public interface ServicioSitioWeb {
 
     SitioWeb actualizar(SitioWeb sitioWeb);
 
+    void darDeBaja(Integer idSitioWeb);
+
     List<SitioWeb> buscarPorCliente(Integer idCliente);
 }

@@ -1,5 +1,6 @@
 package co.edu.udistrital.chibchaweb.api;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
@@ -13,6 +14,7 @@ import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -103,6 +105,21 @@ public class ControladorSitioWeb {
                 sitio.cambiarPlataforma(plataforma);
             }
             return VistaSitioWeb.de(servicioSitioWeb.actualizar(sitio));
+        });
+    }
+
+    @DeleteMapping("/{id}")
+    public RespuestaBajaSitioWeb darDeBaja(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                                           @PathVariable Integer id) {
+        Integer idCliente = idCliente(cuenta);
+        return transaccion.execute(estado -> {
+            SitioWeb sitio = servicioSitioWeb.buscarPorCliente(idCliente).stream()
+                    .filter(s -> s.getId().equals(id)).findFirst()
+                    .orElseThrow(() -> new NoSuchElementException("El sitio web no existe."));
+            servicioSitioWeb.darDeBaja(sitio.getId());
+            boolean ultimoSitio = servicioSitioWeb.buscarPorCliente(idCliente).stream()
+                    .noneMatch(s -> s.getEstado() != EstadoSitioWeb.DADO_DE_BAJA);
+            return new RespuestaBajaSitioWeb(sitio.getId(), sitio.getEstado().name(), ultimoSitio);
         });
     }
 

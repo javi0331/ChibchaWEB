@@ -4,10 +4,12 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCliente;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioAutenticacion;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,10 +29,13 @@ import java.util.NoSuchElementException;
 public class ControladorPerfilCliente {
 
     private final ServicioCliente servicioCliente;
+    private final ServicioAutenticacion servicioAutenticacion;
     private final TransactionTemplate transaccion;
 
-    public ControladorPerfilCliente(ServicioCliente servicioCliente, TransactionTemplate transaccion) {
+    public ControladorPerfilCliente(ServicioCliente servicioCliente, ServicioAutenticacion servicioAutenticacion,
+                                    TransactionTemplate transaccion) {
         this.servicioCliente = servicioCliente;
+        this.servicioAutenticacion = servicioAutenticacion;
         this.transaccion = transaccion;
     }
 
@@ -79,6 +84,14 @@ public class ControladorPerfilCliente {
                                              @PathVariable Integer idTarjeta) {
         servicioCliente.retirarMedioPago(idCliente(cuenta), idTarjeta);
         return consultar(cuenta);
+    }
+
+    @DeleteMapping
+    public ResponseEntity<Void> darDeBaja(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                                          @RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String sesion) {
+        servicioCliente.darDeBaja(idCliente(cuenta));
+        servicioAutenticacion.cerrarSesion(sesion);
+        return ResponseEntity.noContent().build();
     }
 
     private Cliente cargar(Integer idCliente) {

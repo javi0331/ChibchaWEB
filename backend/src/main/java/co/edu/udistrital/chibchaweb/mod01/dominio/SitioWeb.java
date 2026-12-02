@@ -1,5 +1,10 @@
 package co.edu.udistrital.chibchaweb.mod01.dominio;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.NoSuchElementException;
+
 public class SitioWeb {
 
     private Integer id;
@@ -19,6 +24,8 @@ public class SitioWeb {
     private PaqueteHosting paquete;
 
     private PlanPago plan;
+
+    private List<Dominio> dominios = new ArrayList<>();
 
     protected SitioWeb() {
     }
@@ -77,7 +84,26 @@ public class SitioWeb {
         return estado == EstadoSitioWeb.ACTIVO && !fecha.esAnterior(fechaProximoCobro);
     }
 
+    public void agregarDominio(Dominio dominio) {
+        exigirModificable();
+        if (dominio == null) {
+            throw new IllegalArgumentException("El dominio es obligatorio.");
+        }
+        dominios.add(dominio);
+    }
+
+    public void retirarDominio(Integer idDominio) {
+        Dominio dominio = dominios.stream()
+                .filter(d -> d.getId() != null && d.getId().equals(idDominio))
+                .findFirst()
+                .orElseThrow(() -> new NoSuchElementException("El dominio no existe en el sitio."));
+        dominios.remove(dominio);
+    }
+
     public void darDeBaja() {
+        if (estado == EstadoSitioWeb.DADO_DE_BAJA) {
+            throw new IllegalStateException("El sitio ya está dado de baja.");
+        }
         this.estado = EstadoSitioWeb.DADO_DE_BAJA;
     }
 
@@ -119,5 +145,9 @@ public class SitioWeb {
 
     public PlanPago getPlan() {
         return plan;
+    }
+
+    public List<Dominio> getDominios() {
+        return Collections.unmodifiableList(dominios);
     }
 }

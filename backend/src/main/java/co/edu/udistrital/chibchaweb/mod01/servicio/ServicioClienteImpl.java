@@ -1,10 +1,12 @@
 package co.edu.udistrital.chibchaweb.mod01.servicio;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
@@ -12,9 +14,11 @@ import java.util.Optional;
 public class ServicioClienteImpl implements ServicioCliente {
 
     private final RepositorioCliente repositorioCliente;
+    private final List<RestriccionBajaCliente> restricciones;
 
-    public ServicioClienteImpl(RepositorioCliente repositorioCliente) {
+    public ServicioClienteImpl(RepositorioCliente repositorioCliente, List<RestriccionBajaCliente> restricciones) {
         this.repositorioCliente = repositorioCliente;
+        this.restricciones = List.copyOf(restricciones);
     }
 
     @Override
@@ -79,6 +83,31 @@ public class ServicioClienteImpl implements ServicioCliente {
     public void retirarMedioPago(Integer idCliente, Integer idMedioPago) {
         Cliente cliente = obtener(idCliente);
         cliente.retirarMedioPago(idMedioPago);
+        repositorioCliente.actualizar(cliente);
+    }
+
+    @Override
+    @Transactional
+    public void darDeBaja(Integer idCliente) {
+        Cliente cliente = obtener(idCliente);
+        if (!cliente.estaActivo()) {
+            throw new IllegalStateException("El perfil ya está dado de baja.");
+        }
+        for (RestriccionBajaCliente restriccion : restricciones) {
+            Optional<String> impedimento = restriccion.obtenerImpedimento(idCliente);
+            if (impedimento.isPresent()) {
+                throw new IllegalStateException(impedimento.get());
+            }
+        }
+        if (cliente.tieneDominiosActivos()) {
+            throw new IllegalStateException("No puedes darte de baja mientras tengas dominios activos.");
+        }
+        boolean conSitiosVigentes = cliente.getSitiosWeb().stream()
+                .anyMatch(sitio -> sitio.getEstado() != EstadoSitioWeb.DADO_DE_BAJA);
+        if (conSitiosVigentes) {
+            throw new IllegalStateException("Debes dar de baja todos tus sitios web antes de darte de baja.");
+        }
+        cliente.darDeBaja();
         repositorioCliente.actualizar(cliente);
     }
 

@@ -14,5 +14,7 @@ public interface ServicioCliente {
 
     void retirarMedioPago(Integer idCliente, Integer idMedioPago);
 
+    void darDeBaja(Integer idCliente);
+
     Optional<Cliente> buscarPorId(Integer idCliente);
 }
