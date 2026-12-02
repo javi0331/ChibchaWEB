@@ -15,6 +15,10 @@ import java.util.NoSuchElementException;
 
 public class Distribuidor extends Contratante {
 
+    public static final int RAZON_SOCIAL_MAXIMO = 120;
+    public static final int NOMBRE_CONTACTO_MAXIMO = 80;
+    public static final int BENEFICIARIO_MAXIMO = 120;
+
     private String razonSocial;
 
     private String nombreContacto;
@@ -33,9 +37,9 @@ public class Distribuidor extends Contratante {
     public Distribuidor(String nit, String razonSocial, String nombreContacto, String correo, String telefono,
                         Direccion direccion, String beneficiarioCheque, MedioPago medioPago) {
         super(TipoDocumento.NIT, nit, correo, telefono, direccion, medioPago);
-        this.razonSocial = razonSocial;
-        this.nombreContacto = nombreContacto;
-        this.beneficiarioCheque = beneficiarioCheque;
+        this.razonSocial = exigirTexto(razonSocial, RAZON_SOCIAL_MAXIMO, "La razón social es obligatoria y admite hasta 120 caracteres.");
+        this.nombreContacto = exigirTexto(nombreContacto, NOMBRE_CONTACTO_MAXIMO, "El nombre de contacto es obligatorio y admite hasta 80 caracteres.");
+        this.beneficiarioCheque = exigirTexto(beneficiarioCheque, BENEFICIARIO_MAXIMO, "El beneficiario del cheque es obligatorio y admite hasta 120 caracteres.");
         this.categoria = CategoriaDistribuidor.BASICO;
         this.fechaVigenciaCategoria = FechaHora.ahora().getFecha();
     }
@@ -46,12 +50,21 @@ public class Distribuidor extends Contratante {
     }
 
     public void actualizarDatos(String razonSocial, String nombreContacto) {
-        this.razonSocial = razonSocial;
-        this.nombreContacto = nombreContacto;
+        String razon = exigirTexto(razonSocial, RAZON_SOCIAL_MAXIMO, "La razón social es obligatoria y admite hasta 120 caracteres.");
+        String contacto = exigirTexto(nombreContacto, NOMBRE_CONTACTO_MAXIMO, "El nombre de contacto es obligatorio y admite hasta 80 caracteres.");
+        this.razonSocial = razon;
+        this.nombreContacto = contacto;
     }
 
     public void cambiarBeneficiarioCheque(String beneficiarioCheque) {
-        this.beneficiarioCheque = beneficiarioCheque;
+        this.beneficiarioCheque = exigirTexto(beneficiarioCheque, BENEFICIARIO_MAXIMO, "El beneficiario del cheque es obligatorio y admite hasta 120 caracteres.");
+    }
+
+    private static String exigirTexto(String valor, int maximo, String mensaje) {
+        if (valor == null || valor.isBlank() || valor.length() > maximo) {
+            throw new IllegalArgumentException(mensaje);
+        }
+        return valor;
     }
 
     public void agregarClienteCartera(Cliente cliente) {

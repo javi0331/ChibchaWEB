@@ -129,7 +129,7 @@ class ServicioDistribuidorImplTest {
                 FechaHora.ahora().getFecha().getAnio() + 2),
                 new AutorizacionTratamientoDatos("2026.1", FechaHora.ahora()));
         asignarId(c, id);
-        when(servicioCliente.buscarPorId(id)).thenReturn(Optional.of(c));
+        when(servicioCliente.buscarPorIdParaActualizar(id)).thenReturn(Optional.of(c));
         when(repositorio.buscarPorCliente(id)).thenReturn(Optional.empty());
         return c;
     }
@@ -180,7 +180,7 @@ class ServicioDistribuidorImplTest {
     void rechazaClienteInexistenteInactivoONulo() throws Exception {
         Distribuidor d = distribuidorConId(1);
         Cliente c = clienteConId(7);
-        when(servicioCliente.buscarPorId(8)).thenReturn(Optional.empty());
+        when(servicioCliente.buscarPorIdParaActualizar(8)).thenReturn(Optional.empty());
         assertThrows(NoSuchElementException.class, () -> servicio.asociarCliente(1, 8));
         assertThrows(IllegalArgumentException.class, () -> servicio.asociarCliente(1, null));
         c.darDeBaja();

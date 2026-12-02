@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
@@ -17,7 +18,10 @@ public record DatosSolicitudDominio(
         @NotNull(message = "Elige el sitio web.") Integer idSitioWeb,
         @NotBlank(message = "Escribe el nombre de dominio.")
         @Size(max = 253, message = "El nombre de dominio es demasiado largo.") String nombre,
-        @NotBlank(message = "Elige la extensión.") String extension,
+        @NotBlank(message = "Elige la extensión.")
+        @Size(max = 63, message = "La extensión es demasiado larga.")
+        @Pattern(regexp = "(?i)^[.]?[a-z0-9][a-z0-9.-]*$", message = "La extensión solo admite letras, números, puntos y guiones.")
+        String extension,
         @NotNull(message = "Elige el registrador.") Integer idRegistrador,
         @NotNull(message = "Elige el periodo.")
         @Min(value = 1, message = "El periodo debe estar entre 1 y 10 años.")

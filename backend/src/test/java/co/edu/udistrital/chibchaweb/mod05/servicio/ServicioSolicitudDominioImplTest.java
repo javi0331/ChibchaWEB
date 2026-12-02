@@ -114,7 +114,7 @@ class ServicioSolicitudDominioImplTest {
     void enviarDejaLaSolicitudEnviadaConElAcuse() {
         SolicitudDominio solicitud = solicitud(TipoSolicitud.REGISTRO, "tienda.co");
         solicitud.setNumero("SD-2026-000100");
-        when(repositorio.buscarPorId(5)).thenReturn(Optional.of(solicitud));
+        when(repositorio.buscarPorIdParaActualizar(5)).thenReturn(Optional.of(solicitud));
         when(pasarela.enviar(solicitud)).thenReturn("SIM-SD-2026-000100");
         assertEquals("SIM-SD-2026-000100", servicio.enviar(5));
         assertEquals(EstadoSolicitud.ENVIADA, solicitud.getEstado());
@@ -126,7 +126,7 @@ class ServicioSolicitudDominioImplTest {
     @Test
     void sinAcuseLaSolicitudSiguesiendoRegistrada() {
         SolicitudDominio solicitud = solicitud(TipoSolicitud.REGISTRO, "tienda.co");
-        when(repositorio.buscarPorId(5)).thenReturn(Optional.of(solicitud));
+        when(repositorio.buscarPorIdParaActualizar(5)).thenReturn(Optional.of(solicitud));
         when(pasarela.enviar(solicitud)).thenReturn(null);
         assertThrows(ExcepcionPasarelaRegistrador.class, () -> servicio.enviar(5));
         assertEquals(EstadoSolicitud.REGISTRADA, solicitud.getEstado());
@@ -135,11 +135,11 @@ class ServicioSolicitudDominioImplTest {
 
     @Test
     void enviarFallaSiNoExisteOYaFueEnviada() {
-        when(repositorio.buscarPorId(9)).thenReturn(Optional.empty());
+        when(repositorio.buscarPorIdParaActualizar(9)).thenReturn(Optional.empty());
         assertThrows(NoSuchElementException.class, () -> servicio.enviar(9));
         SolicitudDominio enviada = solicitud(TipoSolicitud.REGISTRO, "tienda.co");
         enviada.registrarEnvio("SIM-1", co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora.ahora());
-        when(repositorio.buscarPorId(5)).thenReturn(Optional.of(enviada));
+        when(repositorio.buscarPorIdParaActualizar(5)).thenReturn(Optional.of(enviada));
         assertThrows(IllegalStateException.class, () -> servicio.enviar(5));
         verify(pasarela, never()).enviar(any());
     }
@@ -152,5 +152,28 @@ class ServicioSolicitudDominioImplTest {
         when(repositorio.buscarPorId(5)).thenReturn(Optional.of(solicitud));
         assertEquals(List.of(solicitud), servicio.consultar(criterio));
         assertSame(solicitud, servicio.buscarPorId(5).orElseThrow());
+    }
+
+    @Test
+    void registrarRechazaSolicitudSinSolicitanteSitioORegistrador() {
+        for (String parte : List.of("solicitante", "sitio", "registrador")) {
+            SolicitudDominio incompleta = mock(SolicitudDominio.class);
+            when(incompleta.getSolicitante()).thenReturn("solicitante".equals(parte) ? null : cliente);
+            when(incompleta.getSitioWeb()).thenReturn("sitio".equals(parte) ? null : sitio);
+            when(incompleta.getRegistrador()).thenReturn("registrador".equals(parte) ? null : registrador);
+            assertThrows(IllegalArgumentException.class, () -> servicio.registrar(incompleta));
+        }
+        assertThrows(IllegalArgumentException.class, () -> servicio.registrar(null));
+        verify(repositorio, never()).guardar(any());
+    }
+
+    @Test
+    void enviarTomaLaSolicitudConBloqueoPesimista() {
+        SolicitudDominio solicitud = solicitud(TipoSolicitud.REGISTRO, "tienda.co");
+        when(repositorio.buscarPorIdParaActualizar(5)).thenReturn(Optional.of(solicitud));
+        when(pasarela.enviar(solicitud)).thenReturn("SIM-1");
+        servicio.enviar(5);
+        verify(repositorio).buscarPorIdParaActualizar(5);
+        verify(repositorio, never()).buscarPorId(any());
     }
 }

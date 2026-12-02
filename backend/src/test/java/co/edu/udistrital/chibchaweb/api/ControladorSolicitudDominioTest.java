@@ -144,5 +144,8 @@ class ControladorSolicitudDominioTest extends BaseApiSolicitudes {
         Map<String, Object> tipo = datos(sitio, andino, "tipo-malo", ".co");
         tipo.put("tipo", "ELIMINACION");
         registrar(token, tipo).andExpect(status().isBadRequest());
+        registrar(token, datos(sitio, andino, "extension-larga", "." + "a".repeat(63))).andExpect(status().isBadRequest());
+        registrar(token, datos(sitio, andino, "extension-rara", ".co/../x")).andExpect(status().isBadRequest());
+        registrar(token, datos(sitio, andino, "extension-con espacio", ". co")).andExpect(status().isBadRequest());
     }
 }

@@ -127,4 +127,10 @@ public class ServicioClienteImpl implements ServicioCliente {
     public Optional<Cliente> buscarPorId(Integer idCliente) {
         return repositorioCliente.buscarPorId(idCliente);
     }
+
+    @Override
+    @Transactional
+    public Optional<Cliente> buscarPorIdParaActualizar(Integer idCliente) {
+        return repositorioCliente.buscarPorIdParaActualizar(idCliente);
+    }
 }

@@ -31,6 +31,8 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Component
 public class TraductorXmlSolicitud {
@@ -39,6 +41,11 @@ public class TraductorXmlSolicitud {
 
     private static final String PATRON_VERSION = "\\d{1,3}\\.\\d{1,3}";
     private static final int ERRORES_MAXIMOS = 20;
+    private static final Pattern ENTRE_COMILLAS = Pattern.compile("'([^']*)'");
+    private static final Pattern NOMBRE_SEGURO = Pattern.compile("[A-Za-z][A-Za-z0-9_.-]{0,40}");
+    private static final String GENERICO = "El documento no cumple el esquema.";
+    private static final Pattern CODIGO_ESQUEMA = Pattern.compile("^(cvc-[A-Za-z0-9.-]+)");
+    private static final Pattern VALOR_SIN_CAMPO = Pattern.compile("^cvc-(pattern|length|minLength|maxLength|enumeration|datatype|minInclusive|maxInclusive|minExclusive|maxExclusive|totalDigits|fractionDigits)");
 
     private final String versionEsquema;
     private final Schema esquema;
@@ -203,9 +210,60 @@ public class TraductorXmlSolicitud {
         }
 
         private void registrar(SAXParseException e) {
-            if (errores.size() < ERRORES_MAXIMOS) {
-                errores.add(e.getMessage());
+            String descripcion = describir(e.getMessage());
+            if (descripcion != null && errores.size() < ERRORES_MAXIMOS && !errores.contains(descripcion)) {
+                errores.add(descripcion);
             }
+        }
+
+        private static String describir(String mensaje) {
+            if (mensaje == null) {
+                return "El documento no cumple el esquema.";
+            }
+            Matcher codigoEncontrado = CODIGO_ESQUEMA.matcher(mensaje);
+            String codigo = codigoEncontrado.find() ? codigoEncontrado.group(1) : "";
+            if (VALOR_SIN_CAMPO.matcher(codigo).find()) {
+                return null;
+            }
+            List<String> citas = new ArrayList<>();
+            Matcher cita = ENTRE_COMILLAS.matcher(mensaje);
+            while (cita.find()) {
+                citas.add(nombreLimpio(cita.group(1)));
+            }
+            switch (codigo) {
+                case "cvc-type.3.1.3":
+                    return citas.size() > 1 ? "El campo '" + citas.get(citas.size() - 1)
+                            + "' tiene un valor que no cumple el esquema." : GENERICO;
+                case "cvc-attribute.3":
+                    return citas.size() > 3 ? "El atributo '" + citas.get(citas.size() - 3) + "' del elemento '"
+                            + citas.get(citas.size() - 2) + "' tiene un valor que no cumple el esquema." : GENERICO;
+                case "cvc-complex-type.2.4.b":
+                    return citas.isEmpty() ? GENERICO : "Al elemento '" + citas.get(0) + "' le falta contenido obligatorio.";
+                case "cvc-complex-type.2.4.a":
+                case "cvc-complex-type.2.4.d":
+                    return citas.isEmpty() ? GENERICO
+                            : "El elemento '" + citas.get(0) + "' sobra, falta otro o está fuera de orden.";
+                case "cvc-complex-type.3.2.2":
+                    return citas.size() > 1 ? "El atributo '" + citas.get(0) + "' no se admite en el elemento '"
+                            + citas.get(1) + "'." : GENERICO;
+                case "cvc-complex-type.4":
+                    return citas.size() > 1 ? "Falta el atributo '" + citas.get(0) + "' en el elemento '"
+                            + citas.get(1) + "'." : GENERICO;
+                case "cvc-complex-type.2.3":
+                    return citas.isEmpty() ? GENERICO : "El elemento '" + citas.get(0) + "' no admite texto.";
+                case "cvc-elt.1.a":
+                    return citas.isEmpty() ? GENERICO : "No se reconoce el elemento '" + citas.get(0)
+                            + "'; revisa el espacio de nombres del esquema.";
+                default:
+                    return codigo.isEmpty() ? GENERICO : "El documento no cumple el esquema (" + codigo + ").";
+            }
+        }
+
+        private static String nombreLimpio(String cita) {
+            int separador = cita.lastIndexOf("\":");
+            String nombre = separador >= 0 ? cita.substring(separador + 2) : cita;
+            String limpio = nombre.replace("{", "").replace("}", "");
+            return NOMBRE_SEGURO.matcher(limpio).matches() ? limpio : "?";
         }
     }
 }

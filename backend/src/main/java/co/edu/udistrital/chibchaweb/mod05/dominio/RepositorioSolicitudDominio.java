@@ -11,6 +11,8 @@ public interface RepositorioSolicitudDominio {
 
     Optional<SolicitudDominio> buscarPorId(Integer id);
 
+    Optional<SolicitudDominio> buscarPorIdParaActualizar(Integer id);
+
     Optional<SolicitudDominio> buscarPorNumero(String numero);
 
     Boolean existeEnCurso(String nombreDominio);

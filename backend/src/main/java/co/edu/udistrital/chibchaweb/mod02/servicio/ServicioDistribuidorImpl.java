@@ -79,7 +79,7 @@ public class ServicioDistribuidorImpl implements ServicioDistribuidor {
         if (!distribuidor.estaActivo()) {
             throw new IllegalStateException("El distribuidor está inactivo.");
         }
-        Cliente cliente = servicioCliente.buscarPorId(idCliente)
+        Cliente cliente = servicioCliente.buscarPorIdParaActualizar(idCliente)
                 .orElseThrow(() -> new NoSuchElementException("El cliente no existe."));
         if (!cliente.estaActivo()) {
             throw new IllegalStateException("El cliente está dado de baja.");

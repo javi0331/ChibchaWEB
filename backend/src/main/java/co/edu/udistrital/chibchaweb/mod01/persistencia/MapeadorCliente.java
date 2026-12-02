@@ -31,6 +31,11 @@ public class MapeadorCliente implements RepositorioCliente {
     }
 
     @Override
+    public Optional<Cliente> buscarPorIdParaActualizar(Integer id) {
+        return clienteJpa.buscarPorIdParaActualizar(id);
+    }
+
+    @Override
     public Optional<Cliente> buscarPorDocumento(TipoDocumento tipoDocumento, String numeroDocumento) {
         return clienteJpa.buscarPorDocumento(tipoDocumento, numeroDocumento);
     }

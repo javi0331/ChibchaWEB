@@ -36,6 +36,18 @@ public class ServicioSolicitudDominioImpl implements ServicioSolicitudDominio {
     @Override
     @Transactional
     public SolicitudDominio registrar(SolicitudDominio solicitud) {
+        if (solicitud == null) {
+            throw new IllegalArgumentException("La solicitud es obligatoria.");
+        }
+        if (solicitud.getSolicitante() == null) {
+            throw new IllegalArgumentException("La solicitud requiere el cliente solicitante.");
+        }
+        if (solicitud.getSitioWeb() == null) {
+            throw new IllegalArgumentException("La solicitud requiere el sitio web.");
+        }
+        if (solicitud.getRegistrador() == null) {
+            throw new IllegalArgumentException("La solicitud requiere el registrador.");
+        }
         solicitud.verificarReglas();
         if (!solicitud.getNombreDominio().matches(PATRON_DOMINIO)) {
             throw new IllegalArgumentException("El nombre de dominio \"" + solicitud.getNombreDominio()
@@ -70,7 +82,7 @@ public class ServicioSolicitudDominioImpl implements ServicioSolicitudDominio {
     @Override
     @Transactional
     public String enviar(Integer idSolicitud) {
-        SolicitudDominio solicitud = repositorioSolicitud.buscarPorId(idSolicitud)
+        SolicitudDominio solicitud = repositorioSolicitud.buscarPorIdParaActualizar(idSolicitud)
                 .orElseThrow(() -> new NoSuchElementException("No existe la solicitud " + idSolicitud + "."));
         if (solicitud.getEstado() != EstadoSolicitud.REGISTRADA) {
             throw new IllegalStateException("La solicitud " + solicitud.getNumero()

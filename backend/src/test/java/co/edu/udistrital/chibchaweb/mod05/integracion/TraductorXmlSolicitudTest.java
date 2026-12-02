@@ -159,4 +159,19 @@ class TraductorXmlSolicitudTest {
         assertThrows(IllegalArgumentException.class, () -> new TraductorXmlSolicitud("9.9"));
         assertThrows(IllegalArgumentException.class, () -> new TraductorXmlSolicitud(null));
     }
+
+    @Test
+    void losErroresDelEsquemaNombranElCampoSinRepetirElValorOfensivo() {
+        String xml = traductor.generar(solicitud(TipoSolicitud.REGISTRO, "Laura Gomez"))
+                .replace("<periodoAnios>2</periodoAnios>", "<periodoAnios>valor-secreto-99</periodoAnios>")
+                .replace("Laura Gomez", "Z".repeat(81));
+        List<String> errores = traductor.validar(xml);
+        assertFalse(errores.isEmpty());
+        String todo = String.join(" | ", errores);
+        assertTrue(todo.contains("'periodoAnios'"), todo);
+        assertTrue(todo.contains("'nombre'"), todo);
+        assertFalse(todo.contains("valor-secreto-99"), todo);
+        assertFalse(todo.contains("ZZZZ"), todo);
+        assertFalse(todo.contains("'" + "valor"), todo);
+    }
 }

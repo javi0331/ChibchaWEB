@@ -66,6 +66,15 @@ public class SolicitudDominio {
         if (nombreDominio == null || nombreDominio.isBlank()) {
             throw new IllegalArgumentException("Escribe el nombre de dominio.");
         }
+        if (solicitante == null) {
+            throw new IllegalArgumentException("La solicitud requiere el cliente solicitante.");
+        }
+        if (sitioWeb == null) {
+            throw new IllegalArgumentException("La solicitud requiere el sitio web.");
+        }
+        if (registrador == null) {
+            throw new IllegalArgumentException("La solicitud requiere el registrador.");
+        }
         this.numero = numero;
         this.tipo = tipo;
         this.nombreDominio = nombreDominio.trim().toLowerCase();

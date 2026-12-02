@@ -17,4 +17,6 @@ public interface ServicioCliente {
     void darDeBaja(Integer idCliente);
 
     Optional<Cliente> buscarPorId(Integer idCliente);
+
+    Optional<Cliente> buscarPorIdParaActualizar(Integer idCliente);
 }

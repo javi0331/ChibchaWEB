@@ -134,4 +134,16 @@ class SolicitudDominioTest {
         assertFalse(solicitud.estaEnCurso());
         assertThrows(IllegalStateException.class, () -> solicitud.registrarEnvio("SIM-2", ahora));
     }
+
+    @Test
+    void solicitanteSitioWebYRegistradorSonObligatorios() {
+        Registrador registrador = new Registrador("Registro Andino", "https://epp.andino.co", "boveda:andino", ".co");
+        ContactoDominio titular = contacto(TipoContacto.TITULAR, "Ana");
+        assertThrows(IllegalArgumentException.class, () -> new SolicitudDominio(null, TipoSolicitud.REGISTRO, "a.co", 1,
+                null, mock(SitioWeb.class), registrador, titular));
+        assertThrows(IllegalArgumentException.class, () -> new SolicitudDominio(null, TipoSolicitud.REGISTRO, "a.co", 1,
+                mock(Cliente.class), null, registrador, titular));
+        assertThrows(IllegalArgumentException.class, () -> new SolicitudDominio(null, TipoSolicitud.REGISTRO, "a.co", 1,
+                mock(Cliente.class), mock(SitioWeb.class), null, titular));
+    }
 }

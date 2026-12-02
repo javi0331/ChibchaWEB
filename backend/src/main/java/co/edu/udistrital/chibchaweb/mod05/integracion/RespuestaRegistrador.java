@@ -14,6 +14,9 @@ public final class RespuestaRegistrador {
 
     public RespuestaRegistrador(String numeroSolicitud, EstadoSolicitud estado, String codigoRespuesta,
                                 String mensaje, Fecha fechaVencimiento) {
+        if (fechaVencimiento != null && estado != EstadoSolicitud.APROBADA) {
+            throw new IllegalArgumentException("La fecha de vencimiento solo aplica a una solicitud aprobada.");
+        }
         this.numeroSolicitud = numeroSolicitud;
         this.estado = estado;
         this.codigoRespuesta = codigoRespuesta;

@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod05.integracion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -83,5 +84,23 @@ class AdaptadorRegistradorXmlTest {
         ServicioWebRegistrador mudo = mock(ServicioWebRegistrador.class);
         when(mudo.recibirSolicitud(any(), any())).thenReturn(null);
         assertEquals(null, new AdaptadorRegistradorXml(traductor, mudo, 30).enviar(solicitud));
+    }
+
+    @Test
+    void elMensajeDeErrorDelEsquemaLlevaElNumeroYElCampoPeroNoElValorNiDatosPersonales() {
+        String xml = traductor.generar(solicitud).replace("Laura Gomez", "Q".repeat(90))
+                .replace("<periodoAnios>1</periodoAnios>", "<periodoAnios>cien</periodoAnios>");
+        org.mockito.Mockito.doReturn(xml).when(traductor).generar(any());
+        AdaptadorRegistradorXml adaptador = new AdaptadorRegistradorXml(traductor, servicioWeb, 30);
+        ExcepcionPasarelaRegistrador error = assertThrows(ExcepcionPasarelaRegistrador.class,
+                () -> adaptador.enviar(solicitud));
+        String mensaje = error.getMessage();
+        assertTrue(mensaje.contains("SD-2026-000123"), mensaje);
+        assertTrue(mensaje.contains("'periodoAnios'"), mensaje);
+        assertTrue(mensaje.contains("'nombre'"), mensaje);
+        assertFalse(mensaje.contains("cien"), mensaje);
+        assertFalse(mensaje.contains("QQQQ"), mensaje);
+        assertFalse(mensaje.contains("laura@correo.co"), mensaje);
+        verify(servicioWeb, never()).recibirSolicitud(any(), any());
     }
 }

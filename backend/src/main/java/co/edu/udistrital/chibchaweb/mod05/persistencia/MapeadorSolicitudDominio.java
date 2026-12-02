@@ -47,6 +47,11 @@ public class MapeadorSolicitudDominio implements RepositorioSolicitudDominio {
     }
 
     @Override
+    public Optional<SolicitudDominio> buscarPorIdParaActualizar(Integer id) {
+        return solicitudJpa.buscarPorIdParaActualizar(id);
+    }
+
+    @Override
     public Optional<SolicitudDominio> buscarPorNumero(String numero) {
         return solicitudJpa.buscarPorNumero(numero);
     }

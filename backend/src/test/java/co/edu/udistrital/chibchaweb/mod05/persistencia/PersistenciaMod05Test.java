@@ -9,6 +9,7 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod05.dominio.ContactoDominio;
@@ -44,6 +45,9 @@ class PersistenciaMod05Test {
 
     @Autowired
     private RepositorioSitioWeb repositorioSitioWeb;
+
+    @Autowired
+    private RepositorioCliente repositorioCliente;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -117,6 +121,17 @@ class PersistenciaMod05Test {
         assertEquals("152210", tecnico.getDireccion().getCodigoPostal());
         assertEquals("CO", tecnico.getDireccion().getCodigoPais());
         assertEquals(registrador.getId(), porId.getRegistrador().getId());
+    }
+
+    @Test
+    void lasBusquedasConBloqueoPesimistaDevuelvenLaSolicitudYElCliente() {
+        SolicitudDominio base = solicitudSemilla();
+        Integer idCliente = base.getSolicitante().getId();
+        entityManager.clear();
+        assertEquals(base.getId(), repositorioSolicitud.buscarPorIdParaActualizar(base.getId()).orElseThrow().getId());
+        assertTrue(repositorioSolicitud.buscarPorIdParaActualizar(999999).isEmpty());
+        assertEquals(idCliente, repositorioCliente.buscarPorIdParaActualizar(idCliente).orElseThrow().getId());
+        assertTrue(repositorioCliente.buscarPorIdParaActualizar(999999).isEmpty());
     }
 
     @Test

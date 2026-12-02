@@ -10,5 +10,7 @@ public interface RepositorioCliente {
 
     Optional<Cliente> buscarPorId(Integer id);
 
+    Optional<Cliente> buscarPorIdParaActualizar(Integer id);
+
     Optional<Cliente> buscarPorDocumento(TipoDocumento tipoDocumento, String numeroDocumento);
 }

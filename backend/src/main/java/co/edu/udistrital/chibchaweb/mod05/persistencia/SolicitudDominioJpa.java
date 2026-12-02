@@ -4,6 +4,8 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod05.dominio.EstadoSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.dominio.SolicitudDominio;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -17,6 +19,10 @@ public interface SolicitudDominioJpa extends Repository<SolicitudDominio, Intege
 
     @Query("select s from SolicitudDominio s where s.id = :id")
     Optional<SolicitudDominio> buscarPorId(@Param("id") Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from SolicitudDominio s where s.id = :id")
+    Optional<SolicitudDominio> buscarPorIdParaActualizar(@Param("id") Integer id);
 
     @Query("select s from SolicitudDominio s where s.numero = :numero")
     Optional<SolicitudDominio> buscarPorNumero(@Param("numero") String numero);
