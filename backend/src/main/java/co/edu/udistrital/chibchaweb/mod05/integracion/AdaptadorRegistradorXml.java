@@ -4,6 +4,7 @@ import co.edu.udistrital.chibchaweb.mod05.dominio.SolicitudDominio;
 import co.edu.udistrital.chibchaweb.mod05.externo.ServicioWebRegistrador;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import java.util.List;
 
 @Component
 public class AdaptadorRegistradorXml implements PasarelaRegistrador {
@@ -14,7 +15,7 @@ public class AdaptadorRegistradorXml implements PasarelaRegistrador {
 
     public AdaptadorRegistradorXml(TraductorXmlSolicitud traductor, ServicioWebRegistrador servicioWeb,
                                    @Value("${chibchaweb.registrador.tiempo-espera-segundos:30}") Integer tiempoEsperaSegundos) {
-        if (tiempoEsperaSegundos < 5 || tiempoEsperaSegundos > 120) {
+        if (tiempoEsperaSegundos == null || tiempoEsperaSegundos < 5 || tiempoEsperaSegundos > 120) {
             throw new IllegalArgumentException("El tiempo de espera debe estar entre 5 y 120 segundos.");
         }
         this.traductor = traductor;
@@ -25,7 +26,13 @@ public class AdaptadorRegistradorXml implements PasarelaRegistrador {
     @Override
     public String enviar(SolicitudDominio solicitud) {
         String xml = traductor.generar(solicitud);
-        return servicioWeb.recibirSolicitud(xml, solicitud.getRegistrador().getReferenciaCredencial());
+        List<String> errores = traductor.validar(xml);
+        if (!errores.isEmpty()) {
+            throw new ExcepcionPasarelaRegistrador("El XML de la solicitud " + solicitud.getNumero()
+                    + " no cumple el esquema y no se envió: " + String.join(" | ", errores));
+        }
+        String acuse = servicioWeb.recibirSolicitud(xml, solicitud.getRegistrador().getReferenciaCredencial());
+        return acuse == null || acuse.isBlank() ? null : acuse;
     }
 
     @Override

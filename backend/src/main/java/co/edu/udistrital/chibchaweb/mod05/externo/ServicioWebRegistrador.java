@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
 @Component
 public class ServicioWebRegistrador {
 
-    private static final Pattern NUMERO = Pattern.compile("<(?:[A-Za-z0-9]+:)?numero>([^<]+)</(?:[A-Za-z0-9]+:)?numero>");
+    private static final Pattern NUMERO = Pattern.compile(
+            "<(?:[A-Za-z][A-Za-z0-9]*:)?numero>\\s*(SD-\\d{4}-\\d{6})\\s*</(?:[A-Za-z][A-Za-z0-9]*:)?numero>");
 
     private final Path carpetaSalida;
 
@@ -22,18 +23,23 @@ public class ServicioWebRegistrador {
     }
 
     public String recibirSolicitud(String xml, String credencial) {
-        Matcher coincidencia = NUMERO.matcher(xml);
-        if (!coincidencia.find()) {
-            throw new ExcepcionPasarelaRegistrador("El documento no trae el número de la solicitud.");
+        Matcher coincidencia = xml == null ? null : NUMERO.matcher(xml);
+        if (coincidencia == null || !coincidencia.find()) {
+            throw new ExcepcionPasarelaRegistrador("El documento no trae un número de solicitud válido.");
         }
-        String nombreSeguro = coincidencia.group(1).trim().replaceAll("[^A-Za-z0-9_-]", "_");
+        String numero = coincidencia.group(1);
         try {
             Files.createDirectories(carpetaSalida);
-            Files.writeString(carpetaSalida.resolve(nombreSeguro + ".xml"), xml, StandardCharsets.UTF_8);
+            Path destino = carpetaSalida.resolve(numero + ".xml").normalize();
+            if (!destino.startsWith(carpetaSalida) || !carpetaSalida.equals(destino.getParent())
+                    || Files.isSymbolicLink(destino)) {
+                throw new ExcepcionPasarelaRegistrador("La ruta de salida del XML no es segura.");
+            }
+            Files.writeString(destino, xml, StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new ExcepcionPasarelaRegistrador("No se pudo escribir el XML de la solicitud.", e);
         }
-        return "SIM-" + nombreSeguro;
+        return "SIM-" + numero;
     }
 
     public String consultarEstado(String numeroSolicitud, String credencial) {

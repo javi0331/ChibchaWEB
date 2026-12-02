@@ -1,74 +1,211 @@
 package co.edu.udistrital.chibchaweb.mod05.integracion;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
 import co.edu.udistrital.chibchaweb.mod05.dominio.ContactoDominio;
 import co.edu.udistrital.chibchaweb.mod05.dominio.SolicitudDominio;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
+import org.xml.sax.helpers.DefaultHandler;
 import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
+import javax.xml.transform.stream.StreamSource;
+import javax.xml.validation.Schema;
+import javax.xml.validation.SchemaFactory;
+import javax.xml.validation.Validator;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringReader;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 @Component
 public class TraductorXmlSolicitud {
 
+    public static final String ESPACIO_NOMBRES = "urn:chibchaweb:registrador:solicitud-dominio:1.0";
+
+    private static final String PATRON_VERSION = "\\d{1,3}\\.\\d{1,3}";
+    private static final int ERRORES_MAXIMOS = 20;
+
     private final String versionEsquema;
+    private final Schema esquema;
 
     public TraductorXmlSolicitud(@Value("${chibchaweb.registrador.version-esquema:1.0}") String versionEsquema) {
+        if (versionEsquema == null || !versionEsquema.matches(PATRON_VERSION)) {
+            throw new IllegalArgumentException("La versión del esquema XML no es válida.");
+        }
         this.versionEsquema = versionEsquema;
+        this.esquema = cargarEsquema(versionEsquema);
     }
 
     public String generar(SolicitudDominio solicitud) {
+        solicitud.verificarReglas();
         try {
-            DocumentBuilderFactory fabrica = DocumentBuilderFactory.newInstance();
-            fabrica.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-            Document documento = fabrica.newDocumentBuilder().newDocument();
-            Element raiz = documento.createElement("solicitud");
+            Document documento = nuevoConstructor().newDocument();
+            Element raiz = documento.createElementNS(ESPACIO_NOMBRES, "solicitud");
             raiz.setAttribute("version", versionEsquema);
             documento.appendChild(raiz);
             agregar(documento, raiz, "numero", solicitud.getNumero());
             agregar(documento, raiz, "tipo", solicitud.getTipo().name());
             agregar(documento, raiz, "dominio", solicitud.getNombreDominio());
             agregar(documento, raiz, "periodoAnios", String.valueOf(solicitud.getPeriodoAnios()));
-            Element contactos = documento.createElement("contactos");
+            agregar(documento, raiz, "codigoAutorizacionTransferencia", solicitud.getCodigoAutorizacionTransferencia());
+            Element contactos = documento.createElementNS(ESPACIO_NOMBRES, "contactos");
             raiz.appendChild(contactos);
             for (ContactoDominio contacto : solicitud.getContactos().values()) {
-                Element elemento = documento.createElement("contacto");
-                elemento.setAttribute("tipo", contacto.getTipo().name());
-                agregar(documento, elemento, "nombre", contacto.getNombre());
-                agregar(documento, elemento, "organizacion", contacto.getOrganizacion());
-                agregar(documento, elemento, "correo", contacto.getCorreo());
-                agregar(documento, elemento, "telefono", contacto.getTelefono());
-                contactos.appendChild(elemento);
+                contactos.appendChild(armarContacto(documento, contacto));
             }
-            TransformerFactory transformadores = TransformerFactory.newInstance();
-            transformadores.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-            transformadores.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
-            var transformador = transformadores.newTransformer();
-            transformador.setOutputProperty(OutputKeys.INDENT, "yes");
-            StringWriter salida = new StringWriter();
-            transformador.transform(new DOMSource(documento), new StreamResult(salida));
-            return salida.toString();
-        } catch (Exception e) {
+            return serializar(documento);
+        } catch (ParserConfigurationException | javax.xml.transform.TransformerException e) {
             throw new ExcepcionPasarelaRegistrador("No se pudo armar el XML de la solicitud.", e);
         }
+    }
+
+    public List<String> validar(String xml) {
+        List<String> errores = new ArrayList<>();
+        if (xml == null || xml.isBlank()) {
+            errores.add("El documento XML está vacío.");
+            return errores;
+        }
+        Document documento;
+        try {
+            documento = nuevoConstructor().parse(new InputSource(new StringReader(xml)));
+        } catch (SAXException | IOException | ParserConfigurationException e) {
+            errores.add("El documento no es un XML bien formado o trae una declaración DOCTYPE o entidades, que no se admiten.");
+            return errores;
+        }
+        try {
+            Validator validador = esquema.newValidator();
+            validador.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            validador.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            validador.setErrorHandler(new RecolectorErrores(errores));
+            validador.validate(new DOMSource(documento));
+        } catch (SAXException | IOException e) {
+            if (errores.isEmpty()) {
+                errores.add("No se pudo validar el documento contra el esquema " + versionEsquema + ".");
+            }
+        }
+        return errores;
     }
 
     public RespuestaRegistrador interpretarRespuesta(String xml) {
         throw new UnsupportedOperationException("La interpretación de respuestas se implementa en el hito de MOD-05.");
     }
 
+    private Element armarContacto(Document documento, ContactoDominio contacto) {
+        Element elemento = documento.createElementNS(ESPACIO_NOMBRES, "contacto");
+        elemento.setAttribute("tipo", contacto.getTipo().name());
+        agregar(documento, elemento, "nombre", contacto.getNombre());
+        agregar(documento, elemento, "organizacion", contacto.getOrganizacion());
+        agregar(documento, elemento, "correo", contacto.getCorreo());
+        agregar(documento, elemento, "telefono", contacto.getTelefono());
+        Direccion direccion = contacto.getDireccion();
+        Element postal = documento.createElementNS(ESPACIO_NOMBRES, "direccion");
+        agregar(documento, postal, "lineaDireccion", direccion.getLineaDireccion().strip());
+        agregar(documento, postal, "ciudad", direccion.getCiudad().strip());
+        agregar(documento, postal, "region", direccion.getRegion().strip());
+        String codigoPostal = direccion.getCodigoPostal();
+        agregar(documento, postal, "codigoPostal",
+                codigoPostal == null || codigoPostal.isBlank() ? null : codigoPostal.strip());
+        agregar(documento, postal, "codigoPais", direccion.getCodigoPais());
+        elemento.appendChild(postal);
+        return elemento;
+    }
+
     private void agregar(Document documento, Element padre, String nombre, String valor) {
         if (valor == null) {
             return;
         }
-        Element elemento = documento.createElement(nombre);
+        Element elemento = documento.createElementNS(ESPACIO_NOMBRES, nombre);
         elemento.setTextContent(valor);
         padre.appendChild(elemento);
+    }
+
+    private static String serializar(Document documento) throws javax.xml.transform.TransformerException {
+        TransformerFactory fabrica = TransformerFactory.newInstance();
+        fabrica.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        fabrica.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        fabrica.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
+        Transformer transformador = fabrica.newTransformer();
+        transformador.setOutputProperty(OutputKeys.ENCODING, StandardCharsets.UTF_8.name());
+        transformador.setOutputProperty(OutputKeys.INDENT, "yes");
+        StringWriter salida = new StringWriter();
+        transformador.transform(new DOMSource(documento), new StreamResult(salida));
+        return salida.toString();
+    }
+
+    private static DocumentBuilder nuevoConstructor() throws ParserConfigurationException {
+        DocumentBuilderFactory fabrica = DocumentBuilderFactory.newInstance();
+        fabrica.setNamespaceAware(true);
+        fabrica.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        fabrica.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        fabrica.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        fabrica.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        fabrica.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        fabrica.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+        fabrica.setXIncludeAware(false);
+        fabrica.setExpandEntityReferences(false);
+        DocumentBuilder constructor = fabrica.newDocumentBuilder();
+        constructor.setErrorHandler(new DefaultHandler());
+        return constructor;
+    }
+
+    private static Schema cargarEsquema(String version) {
+        String ruta = "/xsd/solicitud-dominio-" + version + ".xsd";
+        try (InputStream xsd = TraductorXmlSolicitud.class.getResourceAsStream(ruta)) {
+            if (xsd == null) {
+                throw new IllegalArgumentException("No existe el esquema XML de la versión " + version + ".");
+            }
+            SchemaFactory fabrica = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
+            fabrica.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            fabrica.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            fabrica.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            return fabrica.newSchema(new StreamSource(xsd));
+        } catch (IOException | SAXException e) {
+            throw new IllegalStateException("No se pudo cargar el esquema XML " + version + ".", e);
+        }
+    }
+
+    private static final class RecolectorErrores implements org.xml.sax.ErrorHandler {
+
+        private final List<String> errores;
+
+        RecolectorErrores(List<String> errores) {
+            this.errores = errores;
+        }
+
+        @Override
+        public void warning(SAXParseException e) {
+        }
+
+        @Override
+        public void error(SAXParseException e) {
+            registrar(e);
+        }
+
+        @Override
+        public void fatalError(SAXParseException e) throws SAXException {
+            registrar(e);
+            throw e;
+        }
+
+        private void registrar(SAXParseException e) {
+            if (errores.size() < ERRORES_MAXIMOS) {
+                errores.add(e.getMessage());
+            }
+        }
     }
 }
