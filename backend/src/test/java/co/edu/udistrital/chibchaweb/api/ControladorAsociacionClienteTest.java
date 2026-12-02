@@ -150,4 +150,28 @@ class ControladorAsociacionClienteTest {
         asociar(entrar("seis@asoc.co", CONTRASENIA), distribuidor, cliente).andExpect(status().isForbidden());
         asociar(administrador(), distribuidor, cliente).andExpect(status().isOk());
     }
+
+    private ResultActions reclasificar(String token, int idDistribuidor) throws Exception {
+        var peticion = post("/api/distribuidores/" + idDistribuidor + "/reclasificacion");
+        if (token != null) {
+            peticion = peticion.header("Authorization", "Bearer " + token);
+        }
+        return mvc.perform(peticion);
+    }
+
+    @Test
+    void reclasificaConElUmbralConfiguradoYSoloConPermiso() throws Exception {
+        int distribuidor = crearDistribuidor("902000007", "siete@asoc.co");
+        int cliente = registrarCliente("7000000006", "cliente.seis@asoc.co");
+        String admin = administrador();
+        asociar(admin, distribuidor, cliente).andExpect(status().isOk());
+        reclasificar(admin, distribuidor).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cambio").value(false))
+                .andExpect(jsonPath("$.distribuidor.categoria").value("BASICO"))
+                .andExpect(jsonPath("$.distribuidor.totalDominiosActivos").value(0));
+        reclasificar(admin, 99999).andExpect(status().isNotFound());
+        reclasificar(null, distribuidor).andExpect(status().isUnauthorized());
+        reclasificar(entrar("cliente.seis@asoc.co", CONTRASENIA), distribuidor).andExpect(status().isForbidden());
+        reclasificar(entrar("siete@asoc.co", CONTRASENIA), distribuidor).andExpect(status().isForbidden());
+    }
 }

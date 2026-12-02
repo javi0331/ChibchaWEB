@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod02.servicio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,6 +15,9 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.AutorizacionTratamientoDatos;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Contratante;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Dominio;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
@@ -21,6 +25,8 @@ import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCliente;
 import co.edu.udistrital.chibchaweb.mod02.dominio.CategoriaDistribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.RepositorioDistribuidor;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -180,5 +186,91 @@ class ServicioDistribuidorImplTest {
         assertThrows(IllegalStateException.class, () -> servicio.asociarCliente(1, 7));
         assertTrue(d.getCartera().isEmpty());
         verify(repositorio, never()).actualizar(any());
+    }
+
+    private Distribuidor distribuidorConDominiosActivos(int id, int total) throws Exception {
+        Distribuidor d = distribuidorConId(id);
+        Fecha registro = new Fecha(2026, 1, 1);
+        Fecha vencimiento = new Fecha(2027, 1, 1);
+        List<Dominio> dominios = new ArrayList<>();
+        for (int i = 0; i < total; i++) {
+            dominios.add(new Dominio("sitio" + i + ".com", registro, vencimiento));
+        }
+        SitioWeb sitio = mock(SitioWeb.class);
+        when(sitio.getDominios()).thenReturn(dominios);
+        Cliente existente = mock(Cliente.class);
+        when(existente.getId()).thenReturn(500 + id);
+        when(existente.getSitiosWeb()).thenReturn(List.of(sitio));
+        d.agregarClienteCartera(existente);
+        assertEquals(total, d.getTotalDominiosActivos());
+        return d;
+    }
+
+    private static void fijarCategoria(Distribuidor d, CategoriaDistribuidor categoria) throws Exception {
+        java.lang.reflect.Field campo = Distribuidor.class.getDeclaredField("categoria");
+        campo.setAccessible(true);
+        campo.set(d, categoria);
+    }
+
+    @Test
+    void elUmbralPorDefectoEsExcluyente() throws Exception {
+        Fecha hoy = new Fecha(2026, 12, 2);
+        Distribuidor con99 = distribuidorConDominiosActivos(1, 99);
+        assertFalse(servicio.reclasificar(1, hoy));
+        assertEquals(CategoriaDistribuidor.BASICO, con99.getCategoria());
+        Distribuidor con100 = distribuidorConDominiosActivos(2, 100);
+        assertFalse(servicio.reclasificar(2, hoy));
+        assertEquals(CategoriaDistribuidor.BASICO, con100.getCategoria());
+        Distribuidor con101 = distribuidorConDominiosActivos(3, 101);
+        assertTrue(servicio.reclasificar(3, hoy));
+        assertEquals(CategoriaDistribuidor.PREMIUM, con101.getCategoria());
+        assertEquals(hoy, con101.getFechaVigenciaCategoria());
+        verify(repositorio).actualizar(con101);
+        verify(repositorio, never()).actualizar(con99);
+        verify(repositorio, never()).actualizar(con100);
+    }
+
+    @Test
+    void bajaDePremiumABasicoCuandoLaCarteraSeReduce() throws Exception {
+        Fecha hoy = new Fecha(2026, 12, 2);
+        Distribuidor d = distribuidorConDominiosActivos(1, 100);
+        fijarCategoria(d, CategoriaDistribuidor.PREMIUM);
+        assertTrue(servicio.reclasificar(1, hoy));
+        assertEquals(CategoriaDistribuidor.BASICO, d.getCategoria());
+        assertFalse(servicio.reclasificar(1, hoy));
+    }
+
+    @Test
+    void elUmbralConfiguradoSeRespeta() throws Exception {
+        servicio = new ServicioDistribuidorImpl(repositorio, servicioCliente, 10);
+        Distribuidor d = distribuidorConDominiosActivos(1, 11);
+        assertTrue(servicio.reclasificar(1, new Fecha(2026, 12, 2)));
+        assertTrue(d.esPremium());
+        Distribuidor e = distribuidorConDominiosActivos(2, 10);
+        assertFalse(servicio.reclasificar(2, new Fecha(2026, 12, 2)));
+        assertFalse(e.esPremium());
+    }
+
+    @Test
+    void reclasificarExigeFechaYDistribuidorExistente() throws Exception {
+        distribuidorConId(1);
+        assertThrows(IllegalArgumentException.class, () -> servicio.reclasificar(1, null));
+        assertThrows(NoSuchElementException.class, () -> servicio.reclasificar(99, new Fecha(2026, 12, 2)));
+        assertThrows(IllegalArgumentException.class, () -> servicio.reclasificar(null, new Fecha(2026, 12, 2)));
+    }
+
+    @Test
+    void asociarUnClienteDisparaLaReclasificacion() throws Exception {
+        servicio = new ServicioDistribuidorImpl(repositorio, servicioCliente, 1);
+        Distribuidor d = distribuidorConDominiosActivos(1, 2);
+        Cliente nuevo = clienteConId(7);
+        servicio.asociarCliente(1, 7);
+        assertEquals(2, d.getCartera().size());
+        assertTrue(d.esPremium());
+        Distribuidor sinDominios = distribuidorConId(2);
+        clienteConId(8);
+        servicio.asociarCliente(2, 8);
+        assertFalse(sinDominios.esPremium());
+        assertSame(nuevo, d.getCartera().get(1));
     }
 }

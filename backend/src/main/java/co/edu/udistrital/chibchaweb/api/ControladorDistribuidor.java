@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.api;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
@@ -63,5 +64,14 @@ public class ControladorDistribuidor {
         return transaccion.execute(estado -> VistaDistribuidor.detalle(
                 servicioDistribuidor.buscarPorId(id).orElseThrow(
                         () -> new NoSuchElementException("El distribuidor no existe."))));
+    }
+
+    @RequierePermiso(CodigosPermiso.GESTIONAR_DISTRIBUIDORES)
+    @PostMapping("/{id}/reclasificacion")
+    public RespuestaReclasificacion reclasificar(@PathVariable Integer id) {
+        Boolean cambio = servicioDistribuidor.reclasificar(id, FechaHora.ahora().getFecha());
+        return transaccion.execute(estado -> new RespuestaReclasificacion(cambio, VistaDistribuidor.detalle(
+                servicioDistribuidor.buscarPorId(id).orElseThrow(
+                        () -> new NoSuchElementException("El distribuidor no existe.")))));
     }
 }

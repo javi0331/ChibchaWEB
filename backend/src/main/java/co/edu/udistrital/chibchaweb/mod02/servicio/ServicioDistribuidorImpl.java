@@ -6,6 +6,8 @@ import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exi
 import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirTexto;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCliente;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
@@ -85,7 +87,22 @@ public class ServicioDistribuidorImpl implements ServicioDistribuidor {
             throw new IllegalStateException("El cliente ya pertenece a la cartera de otro distribuidor.");
         }
         distribuidor.agregarClienteCartera(cliente);
+        distribuidor.recalcularCategoria(umbralPremium, FechaHora.ahora().getFecha());
         repositorioDistribuidor.actualizar(distribuidor);
+    }
+
+    @Override
+    @Transactional
+    public Boolean reclasificar(Integer idDistribuidor, Fecha fecha) {
+        if (fecha == null) {
+            throw new IllegalArgumentException("Indica la fecha de la reclasificación.");
+        }
+        Distribuidor distribuidor = obtener(idDistribuidor);
+        Boolean cambio = distribuidor.recalcularCategoria(umbralPremium, fecha);
+        if (cambio) {
+            repositorioDistribuidor.actualizar(distribuidor);
+        }
+        return cambio;
     }
 
     @Override
