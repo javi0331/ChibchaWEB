@@ -288,7 +288,7 @@
     <embeddable class="Dinero" access="FIELD">
         <attributes>
             <basic name="monto"/>
-            <basic name="codigoMoneda"/>
+            <basic name="codigoMoneda" jdbc-type-code="1"/>
         </attributes>
     </embeddable>
 
