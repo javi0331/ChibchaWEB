@@ -124,6 +124,33 @@ class ControladorAutenticacionTest {
     }
 
     @Test
+    void cerrarDosVecesDaLaMismaRespuestaQueUnTokenInexistente() throws Exception {
+        String token = token(CLIENTE);
+        con(post("/api/auth/logout"), token).andExpect(status().isNoContent());
+        String repetido = con(post("/api/auth/logout"), token).andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+        String inexistente = con(post("/api/auth/logout"), "inventado").andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(inexistente, repetido);
+    }
+
+    @Test
+    void cerrarMiSesionNoCierraLaDeOtroUsuarioNiLaOtraDelMismo() throws Exception {
+        String propia = token(CLIENTE);
+        String otraMisma = token(CLIENTE);
+        String ajena = token(ADMINISTRADOR);
+        con(post("/api/auth/logout"), propia).andExpect(status().isNoContent());
+        con(get("/api/auth/sesion"), propia).andExpect(status().isUnauthorized());
+        con(get("/api/auth/sesion"), otraMisma).andExpect(status().isOk());
+        con(get("/api/auth/sesion"), ajena).andExpect(status().isOk());
+    }
+
+    @Test
+    void cerrarSesionSinTokenRecibe401() throws Exception {
+        mvc.perform(post("/api/auth/logout")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void unaSesionVencidaRecibe401() throws Exception {
         String token = token(CLIENTE);
         jdbc.update("update sesion set vencimiento = dateadd('MINUTE', -5, current_timestamp) where cierre is null");

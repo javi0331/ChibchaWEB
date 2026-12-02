@@ -199,6 +199,19 @@ class ServicioAutenticacionImplTest {
     }
 
     @Test
+    void cerrarDosVecesOConTokenDesconocidoNoFallaYNoAfectaOtrasSesiones() {
+        String correo = crear("ADMINISTRADOR");
+        String primero = servicio.autenticar(correo, CONTRASENIA).orElseThrow().getIdentificador();
+        String segundo = servicio.autenticar(correo, CONTRASENIA).orElseThrow().getIdentificador();
+        servicio.cerrarSesion(primero);
+        servicio.cerrarSesion(primero);
+        servicio.cerrarSesion("token-inventado");
+        servicio.cerrarSesion(null);
+        assertTrue(servicio.consultarSesion(primero).isEmpty());
+        assertTrue(servicio.consultarSesion(segundo).isPresent());
+    }
+
+    @Test
     void unaSesionVencidaOUnaCuentaInactivaNoTienenPermisos() {
         String vencida = crear("ADMINISTRADOR");
         String tVencida = servicio.autenticar(vencida, CONTRASENIA).orElseThrow().getIdentificador();
