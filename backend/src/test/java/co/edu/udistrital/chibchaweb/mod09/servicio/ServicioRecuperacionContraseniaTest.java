@@ -68,7 +68,13 @@ class ServicioRecuperacionContraseniaTest {
         return enlace.substring(enlace.indexOf(MARCA_TOKEN) + MARCA_TOKEN.length());
     }
 
+    private void envejecer(String correo) {
+        jdbc.update("update token_recuperacion set fecha_expiracion = dateadd('MINUTE', -2, fecha_expiracion) "
+                + "where id_cuenta = (select id from cuenta_usuario where nombre_usuario = ?)", correo);
+    }
+
     private String solicitar(String correo) {
+        envejecer(correo);
         return valor(servicio.solicitarRecuperacion(correo).orElseThrow());
     }
 
@@ -228,6 +234,35 @@ class ServicioRecuperacionContraseniaTest {
         assertTrue(servicio.solicitarRecuperacion(correo).isEmpty());
         assertEnlaceInvalido(() -> servicio.restablecerContrasenia(token, NUEVA));
         assertEquals("INACTIVA", estado(correo));
+    }
+
+    @Test
+    void dentroDeLos60SegundosNoSeEmiteNiSeInvalidaUnTokenNuevo() {
+        String correo = crear();
+        String primero = valor(servicio.solicitarRecuperacion(correo).orElseThrow());
+        assertTrue(servicio.solicitarRecuperacion(correo).isEmpty());
+        assertEquals(1, jdbc.queryForObject("select count(*) from token_recuperacion t join cuenta_usuario c "
+                + "on c.id = t.id_cuenta where c.nombre_usuario = ?", Integer.class, correo));
+        servicio.restablecerContrasenia(primero, NUEVA);
+        assertTrue(servicio.autenticar(correo, NUEVA).isPresent());
+    }
+
+    @Test
+    void pasadaLaVentanaSeEmiteUnTokenNuevo() {
+        String correo = crear();
+        servicio.solicitarRecuperacion(correo).orElseThrow();
+        envejecer(correo);
+        assertTrue(servicio.solicitarRecuperacion(correo).isPresent());
+    }
+
+    @Test
+    void lasCuentasDePanelNuncaRecibenEnlace() {
+        int n = CONSECUTIVO.incrementAndGet();
+        String correo = "panel" + n + "@correo.co";
+        controlAcceso.crearCuenta(n, TipoTitular.EMPLEADO, correo, CONTRASENIA, "ADMINISTRADOR");
+        assertTrue(servicio.solicitarRecuperacion(correo).isEmpty());
+        assertEquals(0, jdbc.queryForObject("select count(*) from token_recuperacion t join cuenta_usuario c "
+                + "on c.id = t.id_cuenta where c.nombre_usuario = ?", Integer.class, correo));
     }
 
     @Test

@@ -40,6 +40,7 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
     private final Integer intentosMaximos;
     private final Integer vigenciaRecuperacionMinutos;
     private final String enlaceRecuperacionBase;
+    private final Boolean mostrarEnlace;
     private final SecureRandom aleatorio = new SecureRandom();
     private final String salSenuelo;
 
@@ -49,7 +50,8 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
                                      @Value("${chibchaweb.sesion.duracion-portal-minutos}") Integer duracionPortalMinutos,
                                      @Value("${chibchaweb.acceso.intentos-maximos}") Integer intentosMaximos,
                                      @Value("${chibchaweb.recuperacion.vigencia-minutos}") Integer vigenciaRecuperacionMinutos,
-                                     @Value("${chibchaweb.recuperacion.enlace-base}") String enlaceRecuperacionBase) {
+                                     @Value("${chibchaweb.recuperacion.enlace-base}") String enlaceRecuperacionBase,
+                                     @Value("${chibchaweb.recuperacion.mostrar-enlace:false}") Boolean mostrarEnlace) {
         this.repositorioCuenta = repositorioCuenta;
         this.funcionHash = funcionHash;
         this.transaccionLectura = new TransactionTemplate(gestorTransacciones);
@@ -60,6 +62,7 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
         this.intentosMaximos = intentosMaximos;
         this.vigenciaRecuperacionMinutos = vigenciaRecuperacionMinutos;
         this.enlaceRecuperacionBase = enlaceRecuperacionBase;
+        this.mostrarEnlace = mostrarEnlace;
         this.salSenuelo = funcionHash.generarSal();
     }
 
@@ -131,7 +134,7 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
     @Override
     public Optional<String> solicitarRecuperacion(String nombreUsuario) {
         String usuario = nombreUsuario == null ? "" : nombreUsuario.trim();
-        if (usuario.isEmpty()) {
+        if (usuario.isEmpty() || !mostrarEnlace) {
             return Optional.empty();
         }
         return transaccionEscritura.execute(estado -> emitirTokenRecuperacion(usuario));
@@ -139,8 +142,9 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
 
     private Optional<String> emitirTokenRecuperacion(String usuario) {
         Optional<CuentaUsuario> encontrada = repositorioCuenta.buscarPorNombreUsuarioConBloqueo(usuario)
-                .filter(c -> c.getEstado() != EstadoCuenta.INACTIVA);
-        if (encontrada.isEmpty()) {
+                .filter(c -> c.getEstado() != EstadoCuenta.INACTIVA)
+                .filter(c -> !esDelPanel(c));
+        if (encontrada.isEmpty() || enEnfriamiento(encontrada.get())) {
             return Optional.empty();
         }
         CuentaUsuario cuenta = encontrada.get();
@@ -148,6 +152,12 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
         cuenta.agregarToken(new TokenRecuperacion(huella(valor), ahora().sumarMinutos(vigenciaRecuperacionMinutos)));
         repositorioCuenta.actualizar(cuenta);
         return Optional.of(enlaceRecuperacionBase + "#token=" + valor);
+    }
+
+    private boolean enEnfriamiento(CuentaUsuario cuenta) {
+        FechaHora limite = ahora().sumarMinutos(vigenciaRecuperacionMinutos - 1);
+        return cuenta.getTokens().stream()
+                .anyMatch(t -> !t.getUsado() && limite.esAnterior(t.getFechaExpiracion()));
     }
 
     @Override
