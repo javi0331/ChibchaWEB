@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings xmlns="http://www.hibernate.org/xsd/orm/mapping"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="http://www.hibernate.org/xsd/orm/mapping https://hibernate.org/xsd/orm/mapping/mapping-3.1.0.xsd"
+                 version="3.1">
+    <package>co.edu.udistrital.chibchaweb.mod02.dominio</package>
+
+    <entity class="Empleado" access="FIELD">
+        <table name="empleado">
+            <unique-constraint>
+                <column-name>tipo_documento</column-name>
+                <column-name>numero_documento</column-name>
+            </unique-constraint>
+        </table>
+        <inheritance strategy="JOINED"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="tipoDocumento" optional="false">
+                <column name="tipo_documento" nullable="false" length="9"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="numeroDocumento" optional="false">
+                <column name="numero_documento" nullable="false" length="20"/>
+            </basic>
+            <basic name="nombres" optional="false">
+                <column name="nombres" nullable="false" length="80"/>
+            </basic>
+            <basic name="apellidos" optional="false">
+                <column name="apellidos" nullable="false" length="80"/>
+            </basic>
+            <basic name="correo" optional="false">
+                <column name="correo" nullable="false" unique="true" length="254"/>
+            </basic>
+            <basic name="telefono" optional="false">
+                <column name="telefono" nullable="false" length="16"/>
+            </basic>
+            <basic name="cargo" optional="false">
+                <column name="cargo" nullable="false" length="60"/>
+            </basic>
+            <basic name="area" optional="false">
+                <column name="area" nullable="false" length="60"/>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="8"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="fechaIngreso" optional="false">
+                <column name="fecha_ingreso" nullable="false"/>
+            </basic>
+        </attributes>
+    </entity>
+
+    <entity class="AgenteSoporte" access="FIELD">
+        <table name="agente_soporte"/>
+        <attributes>
+            <basic name="especialidad" optional="false">
+                <column name="especialidad" nullable="false" length="60"/>
+            </basic>
+            <basic name="habilitado" optional="false">
+                <column name="habilitado" nullable="false"/>
+            </basic>
+        </attributes>
+    </entity>
+
+    <entity class="Distribuidor" access="FIELD">
+        <table name="distribuidor"/>
+        <attributes>
+            <basic name="razonSocial" optional="false">
+                <column name="razon_social" nullable="false" length="120"/>
+            </basic>
+            <basic name="nombreContacto" optional="false">
+                <column name="nombre_contacto" nullable="false" length="80"/>
+            </basic>
+            <basic name="beneficiarioCheque" optional="false">
+                <column name="beneficiario_cheque" nullable="false" length="120"/>
+            </basic>
+            <basic name="categoria" optional="false">
+                <column name="categoria" nullable="false" length="7"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="fechaVigenciaCategoria" optional="false">
+                <column name="fecha_vigencia_categoria" nullable="false"/>
+            </basic>
+            <one-to-many name="cartera">
+                <join-column name="id_distribuidor"/>
+            </one-to-many>
+        </attributes>
+    </entity>
+</entity-mappings>

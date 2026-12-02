@@ -173,4 +173,12 @@ public class CuentaUsuario {
     public List<TokenRecuperacion> getTokens() {
         return Collections.unmodifiableList(tokens);
     }
+
+    public Integer getIdTitularContratante() {
+        return idTitularContratante;
+    }
+
+    public Integer getIdTitularEmpleado() {
+        return idTitularEmpleado;
+    }
 }

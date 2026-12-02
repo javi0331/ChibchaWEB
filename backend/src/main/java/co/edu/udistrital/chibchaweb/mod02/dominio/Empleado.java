@@ -1,65 +1,37 @@
 package co.edu.udistrital.chibchaweb.mod02.dominio;
 
-import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Inheritance;
-import jakarta.persistence.InheritanceType;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
 
-@Entity
-@Table(name = "empleado", uniqueConstraints = @UniqueConstraint(columnNames = {"tipo_documento", "numero_documento"}))
-@Inheritance(strategy = InheritanceType.JOINED)
 public class Empleado {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 9)
     private TipoDocumento tipoDocumento;
 
-    @Column(nullable = false, length = 20)
     private String numeroDocumento;
 
-    @Column(nullable = false, length = 80)
     private String nombres;
 
-    @Column(nullable = false, length = 80)
     private String apellidos;
 
-    @Column(nullable = false, unique = true, length = 254)
     private String correo;
 
-    @Column(nullable = false, length = 16)
     private String telefono;
 
-    @Column(nullable = false, length = 60)
     private String cargo;
 
-    @Column(length = 60)
     private String area;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 8)
     private EstadoEmpleado estado;
 
-    @Column(nullable = false)
     private Fecha fechaIngreso;
 
     protected Empleado() {
     }
 
     public Empleado(TipoDocumento tipoDocumento, String numeroDocumento, String nombres, String apellidos,
-                    String correo, String telefono, String cargo, Fecha fechaIngreso) {
+                    String correo, String telefono, String cargo, String area, Fecha fechaIngreso) {
         this.tipoDocumento = tipoDocumento;
         this.numeroDocumento = numeroDocumento;
         this.nombres = nombres;
@@ -67,6 +39,7 @@ public class Empleado {
         this.correo = correo.toLowerCase();
         this.telefono = telefono;
         this.cargo = cargo;
+        this.area = area;
         this.fechaIngreso = fechaIngreso;
         this.estado = EstadoEmpleado.ACTIVO;
     }

@@ -15,7 +15,7 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioPaqueteHosting;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioPlanPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
-import co.edu.udistrital.chibchaweb.mod02.repositorio.RepositorioEmpleado;
+import co.edu.udistrital.chibchaweb.mod02.dominio.RepositorioEmpleado;
 import co.edu.udistrital.chibchaweb.mod05.dominio.ContactoDominio;
 import co.edu.udistrital.chibchaweb.mod05.dominio.EstadoSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.dominio.Registrador;
@@ -138,8 +138,8 @@ public class CargadorDatosSemilla implements ApplicationRunner {
         tiendaLaura = repositorioSitioWeb.guardar(tiendaLaura);
 
         Empleado andres = new Empleado(TipoDocumento.CC, "1057598321", "Andrés", "Mora",
-                "andres.mora@chibchaweb.com", "+573104567890", "Administrador de plataforma", new Fecha(2025, 2, 3));
-        andres.cambiarCargo("Administrador de plataforma", "Tecnología");
+                "andres.mora@chibchaweb.com", "+573104567890", "Administrador de plataforma", "Tecnología",
+                new Fecha(2025, 2, 3));
         andres = repositorioEmpleado.guardar(andres);
 
         repositorioCuenta.guardar(crearCuenta(laura.getCorreo(), laura.getId(), TipoTitular.CONTRATANTE, cliente));

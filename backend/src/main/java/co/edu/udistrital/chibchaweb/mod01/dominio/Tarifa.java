@@ -43,4 +43,8 @@ public class Tarifa {
     public Fecha getFechaVigencia() {
         return fechaVigencia;
     }
+
+    public PlanPago getPlan() {
+        return plan;
+    }
 }
