@@ -20,6 +20,8 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
 import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Plataforma;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioPaqueteHosting;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioPlanPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
@@ -39,12 +41,16 @@ class ServicioSitioWebImplTest {
     private Cliente cliente;
     private PaqueteHosting paquete;
     private PlanPago plan;
+    private RepositorioPaqueteHosting repositorioPaquete;
+    private RepositorioPlanPago repositorioPlan;
 
     @BeforeEach
     void preparar() {
         repositorioSitio = mock(RepositorioSitioWeb.class);
         repositorioCliente = mock(RepositorioCliente.class);
-        servicio = new ServicioSitioWebImpl(repositorioSitio, repositorioCliente);
+        repositorioPaquete = mock(RepositorioPaqueteHosting.class);
+        repositorioPlan = mock(RepositorioPlanPago.class);
+        servicio = new ServicioSitioWebImpl(repositorioSitio, repositorioCliente, repositorioPaquete, repositorioPlan);
         cliente = new Cliente(TipoDocumento.CC, "123456", "Ana", "Perez", "ana@correo.co", "+573001112233",
                 new Direccion("Calle 1 # 2-3", "Bogota", "Cundinamarca", "110111", "CO"),
                 new TarjetaVisa("4111111111111111", "ANA PEREZ", 12, 2035),
@@ -136,5 +142,72 @@ class ServicioSitioWebImplTest {
         when(repositorioSitio.buscarPorId(5)).thenReturn(Optional.of(sitio));
         assertThrows(IllegalStateException.class, () -> servicio.darDeBaja(5));
         verify(repositorioSitio, never()).actualizar(any());
+    }
+
+    private SitioWeb sitioGuardado(int id, String nombre) {
+        SitioWeb sitio = sitio(nombre);
+        org.springframework.test.util.ReflectionTestUtils.setField(sitio, "id", id);
+        return sitio;
+    }
+
+    @Test
+    void rechazaModificarUnSitioAjeno() {
+        when(repositorioSitio.buscarPorCliente(2)).thenReturn(List.of());
+        assertThrows(NoSuchElementException.class,
+                () -> servicio.actualizar(2, 5, null, null, Plataforma.WINDOWS));
+        verify(repositorioSitio, never()).actualizar(any());
+    }
+
+    @Test
+    void rechazaPaqueteOPlanInactivoAlModificar() {
+        SitioWeb sitio = sitioGuardado(5, "tienda");
+        when(repositorioSitio.buscarPorCliente(1)).thenReturn(List.of(sitio));
+        PaqueteHosting inactivo = new PaqueteHosting("Chibcha-Viejo", "Antiguo");
+        inactivo.desactivar();
+        PlanPago planInactivo = new PlanPago("Semestral", 6);
+        planInactivo.desactivar();
+        when(repositorioPaquete.buscarPorId(7)).thenReturn(Optional.of(inactivo));
+        when(repositorioPlan.buscarPorId(8)).thenReturn(Optional.of(planInactivo));
+        when(repositorioPaquete.buscarPorId(9)).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> servicio.actualizar(1, 5, 7, null, null));
+        assertThrows(IllegalArgumentException.class, () -> servicio.actualizar(1, 5, null, 8, null));
+        assertThrows(IllegalArgumentException.class, () -> servicio.actualizar(1, 5, 9, null, null));
+        verify(repositorioSitio, never()).actualizar(any());
+    }
+
+    @Test
+    void modificaPlataformaDeUnSitioPropio() {
+        SitioWeb sitio = sitioGuardado(5, "tienda");
+        when(repositorioSitio.buscarPorCliente(1)).thenReturn(List.of(sitio));
+        when(repositorioSitio.buscarPorId(5)).thenReturn(Optional.of(sitio));
+        when(repositorioSitio.actualizar(any())).thenAnswer(i -> i.getArgument(0));
+        assertEquals(Plataforma.WINDOWS, servicio.actualizar(1, 5, null, null, Plataforma.WINDOWS).getPlataforma());
+    }
+
+    @Test
+    void rechazaRegistrarConPaqueteOPlanInactivo() {
+        PaqueteHosting inactivo = new PaqueteHosting("Chibcha-Viejo", "Antiguo");
+        inactivo.desactivar();
+        when(repositorioPaquete.buscarPorId(7)).thenReturn(Optional.of(inactivo));
+        when(repositorioPaquete.buscarPorId(1)).thenReturn(Optional.of(paquete));
+        when(repositorioPlan.buscarPorId(8)).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> servicio.registrar(1, "tienda", Plataforma.UNIX, 7, 1));
+        assertThrows(IllegalArgumentException.class, () -> servicio.registrar(1, "tienda", Plataforma.UNIX, 1, 8));
+        verify(repositorioSitio, never()).guardar(any());
+    }
+
+    @Test
+    void rechazaDarDeBajaUnSitioAjeno() {
+        when(repositorioSitio.buscarPorCliente(2)).thenReturn(List.of());
+        assertThrows(NoSuchElementException.class, () -> servicio.darDeBaja(2, 5));
+        verify(repositorioSitio, never()).actualizar(any());
+    }
+
+    @Test
+    void daDeBajaUnSitioPropio() {
+        SitioWeb sitio = sitioGuardado(5, "tienda");
+        when(repositorioSitio.buscarPorCliente(1)).thenReturn(List.of(sitio));
+        when(repositorioSitio.actualizar(any())).thenAnswer(i -> i.getArgument(0));
+        assertEquals(EstadoSitioWeb.DADO_DE_BAJA, servicio.darDeBaja(1, 5).getEstado());
     }
 }

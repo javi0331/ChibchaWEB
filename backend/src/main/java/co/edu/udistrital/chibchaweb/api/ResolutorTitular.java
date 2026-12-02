@@ -6,7 +6,9 @@ import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
 import co.edu.udistrital.chibchaweb.mod02.repositorio.RepositorioEmpleado;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.Optional;
 
 @Component
@@ -28,6 +30,13 @@ public class ResolutorTitular {
             return Optional.empty();
         }
         return servicioCliente.buscarPorId(cuenta.getIdTitular());
+    }
+
+    public static Integer idContratante(CuentaUsuario cuenta, String mensajeSiNoEsCliente) {
+        if (cuenta.getTipoTitular() != TipoTitular.CONTRATANTE) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, mensajeSiNoEsCliente);
+        }
+        return cuenta.getIdTitular();
     }
 
     public DatosTitular datos(CuentaUsuario cuenta) {

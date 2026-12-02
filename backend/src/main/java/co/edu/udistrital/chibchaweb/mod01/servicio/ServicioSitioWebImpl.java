@@ -2,23 +2,35 @@ package co.edu.udistrital.chibchaweb.mod01.servicio;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
+import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Plataforma;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioPaqueteHosting;
+import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioPlanPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 
 @Service
 public class ServicioSitioWebImpl implements ServicioSitioWeb {
 
     private final RepositorioSitioWeb repositorioSitioWeb;
     private final RepositorioCliente repositorioCliente;
+    private final RepositorioPaqueteHosting repositorioPaquete;
+    private final RepositorioPlanPago repositorioPlan;
 
-    public ServicioSitioWebImpl(RepositorioSitioWeb repositorioSitioWeb, RepositorioCliente repositorioCliente) {
+    public ServicioSitioWebImpl(RepositorioSitioWeb repositorioSitioWeb, RepositorioCliente repositorioCliente,
+                                RepositorioPaqueteHosting repositorioPaquete, RepositorioPlanPago repositorioPlan) {
         this.repositorioSitioWeb = repositorioSitioWeb;
         this.repositorioCliente = repositorioCliente;
+        this.repositorioPaquete = repositorioPaquete;
+        this.repositorioPlan = repositorioPlan;
     }
 
     @Override
@@ -44,6 +56,61 @@ public class ServicioSitioWebImpl implements ServicioSitioWeb {
         }
         cliente.agregarSitioWeb(sitioWeb);
         return repositorioSitioWeb.guardar(sitioWeb);
+    }
+
+    @Override
+    @Transactional
+    public SitioWeb registrar(Integer idCliente, String nombre, Plataforma plataforma, Integer idPaquete,
+                              Integer idPlan) {
+        if (nombre == null) {
+            throw new IllegalArgumentException("El nombre del sitio es obligatorio y admite hasta 100 caracteres.");
+        }
+        SitioWeb sitio = new SitioWeb(nombre.trim(), plataforma, paqueteActivo(idPaquete), planActivo(idPlan),
+                FechaHora.ahora().getFecha());
+        return registrar(idCliente, sitio);
+    }
+
+    @Override
+    @Transactional
+    public SitioWeb actualizar(Integer idCliente, Integer idSitioWeb, Integer idPaquete, Integer idPlan,
+                               Plataforma plataforma) {
+        SitioWeb sitio = propio(idCliente, idSitioWeb);
+        if (idPaquete != null) {
+            sitio.cambiarPaquete(paqueteActivo(idPaquete));
+        }
+        if (idPlan != null) {
+            sitio.cambiarPlan(planActivo(idPlan));
+        }
+        if (plataforma != null) {
+            sitio.cambiarPlataforma(plataforma);
+        }
+        return actualizar(sitio);
+    }
+
+    @Override
+    @Transactional
+    public SitioWeb darDeBaja(Integer idCliente, Integer idSitioWeb) {
+        SitioWeb sitio = propio(idCliente, idSitioWeb);
+        sitio.darDeBaja();
+        return repositorioSitioWeb.actualizar(sitio);
+    }
+
+    private SitioWeb propio(Integer idCliente, Integer idSitioWeb) {
+        return repositorioSitioWeb.buscarPorCliente(idCliente).stream()
+                .filter(s -> s.getId().equals(idSitioWeb)).findFirst()
+                .orElseThrow(() -> new NoSuchElementException("El sitio web no existe."));
+    }
+
+    private PaqueteHosting paqueteActivo(Integer idPaquete) {
+        return Optional.ofNullable(idPaquete).flatMap(repositorioPaquete::buscarPorId)
+                .filter(PaqueteHosting::getActivo)
+                .orElseThrow(() -> new IllegalArgumentException("El paquete elegido no está disponible."));
+    }
+
+    private PlanPago planActivo(Integer idPlan) {
+        return Optional.ofNullable(idPlan).flatMap(repositorioPlan::buscarPorId)
+                .filter(PlanPago::getActivo)
+                .orElseThrow(() -> new IllegalArgumentException("El plan elegido no está disponible."));
     }
 
     @Override

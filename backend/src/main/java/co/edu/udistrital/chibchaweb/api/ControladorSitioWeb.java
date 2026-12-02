@@ -1,10 +1,6 @@
 package co.edu.udistrital.chibchaweb.api;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
-import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
-import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
-import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
-import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Plataforma;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCatalogo;
@@ -24,9 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
-import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/api/sitios-web")
@@ -69,17 +63,8 @@ public class ControladorSitioWeb {
                                    @Valid @RequestBody DatosSitioWeb datos) {
         Integer idCliente = idCliente(cuenta);
         Plataforma plataforma = plataforma(datos.plataforma());
-        return transaccion.execute(estado -> {
-            PaqueteHosting paquete = servicioCatalogo.listarPaquetesActivos().stream()
-                    .filter(p -> p.getId().equals(datos.idPaquete())).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("El paquete elegido no está disponible."));
-            PlanPago plan = servicioCatalogo.listarPlanesActivos().stream()
-                    .filter(p -> p.getId().equals(datos.idPlan())).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("El plan elegido no está disponible."));
-            Fecha hoy = FechaHora.ahora().getFecha();
-            SitioWeb sitio = new SitioWeb(datos.nombre().trim(), plataforma, paquete, plan, hoy);
-            return VistaSitioWeb.de(servicioSitioWeb.registrar(idCliente, sitio));
-        });
+        return transaccion.execute(estado -> VistaSitioWeb.de(servicioSitioWeb.registrar(
+                idCliente, datos.nombre(), plataforma, datos.idPaquete(), datos.idPlan())));
     }
 
     @RequierePermiso(CodigosPermiso.GESTIONAR_SITIOS)
@@ -91,25 +76,8 @@ public class ControladorSitioWeb {
             throw new IllegalArgumentException("Indica al menos un cambio: paquete, plan o plataforma.");
         }
         Plataforma plataforma = datos.plataforma() == null ? null : plataforma(datos.plataforma());
-        return transaccion.execute(estado -> {
-            SitioWeb sitio = servicioSitioWeb.buscarPorCliente(idCliente).stream()
-                    .filter(s -> s.getId().equals(id)).findFirst()
-                    .orElseThrow(() -> new NoSuchElementException("El sitio web no existe."));
-            if (datos.idPaquete() != null) {
-                sitio.cambiarPaquete(servicioCatalogo.listarPaquetesActivos().stream()
-                        .filter(p -> p.getId().equals(datos.idPaquete())).findFirst()
-                        .orElseThrow(() -> new IllegalArgumentException("El paquete elegido no está disponible.")));
-            }
-            if (datos.idPlan() != null) {
-                sitio.cambiarPlan(servicioCatalogo.listarPlanesActivos().stream()
-                        .filter(p -> p.getId().equals(datos.idPlan())).findFirst()
-                        .orElseThrow(() -> new IllegalArgumentException("El plan elegido no está disponible.")));
-            }
-            if (plataforma != null) {
-                sitio.cambiarPlataforma(plataforma);
-            }
-            return VistaSitioWeb.de(servicioSitioWeb.actualizar(sitio));
-        });
+        return transaccion.execute(estado -> VistaSitioWeb.de(servicioSitioWeb.actualizar(
+                idCliente, id, datos.idPaquete(), datos.idPlan(), plataforma)));
     }
 
     @RequierePermiso(CodigosPermiso.GESTIONAR_SITIOS)
@@ -118,10 +86,7 @@ public class ControladorSitioWeb {
                                            @PathVariable Integer id) {
         Integer idCliente = idCliente(cuenta);
         return transaccion.execute(estado -> {
-            SitioWeb sitio = servicioSitioWeb.buscarPorCliente(idCliente).stream()
-                    .filter(s -> s.getId().equals(id)).findFirst()
-                    .orElseThrow(() -> new NoSuchElementException("El sitio web no existe."));
-            servicioSitioWeb.darDeBaja(sitio.getId());
+            SitioWeb sitio = servicioSitioWeb.darDeBaja(idCliente, id);
             boolean ultimoSitio = servicioSitioWeb.buscarPorCliente(idCliente).stream()
                     .noneMatch(s -> s.getEstado() != EstadoSitioWeb.DADO_DE_BAJA);
             return new RespuestaBajaSitioWeb(sitio.getId(), sitio.getEstado().name(), ultimoSitio);
@@ -137,9 +102,6 @@ public class ControladorSitioWeb {
     }
 
     private static Integer idCliente(CuentaUsuario cuenta) {
-        if (cuenta.getTipoTitular() != TipoTitular.CONTRATANTE) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo un cliente puede gestionar sus sitios web.");
-        }
-        return cuenta.getIdTitular();
+        return ResolutorTitular.idContratante(cuenta, "Solo un cliente puede gestionar sus sitios web.");
     }
 }

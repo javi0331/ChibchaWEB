@@ -5,7 +5,6 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCliente;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioAutenticacion;
-import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
@@ -21,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 import java.util.NoSuchElementException;
 
 @RestController
@@ -107,9 +105,6 @@ public class ControladorPerfilCliente {
     }
 
     private static Integer idCliente(CuentaUsuario cuenta) {
-        if (cuenta.getTipoTitular() != TipoTitular.CONTRATANTE) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo un cliente puede gestionar su perfil.");
-        }
-        return cuenta.getIdTitular();
+        return ResolutorTitular.idContratante(cuenta, "Solo un cliente puede gestionar su perfil.");
     }
 }
