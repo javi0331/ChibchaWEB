@@ -230,7 +230,7 @@ public class CargadorDatosSemilla implements ApplicationRunner {
     }
 
     private ContactoDominio titular(Cliente cliente) {
-        return new ContactoDominio(TipoContacto.TITULAR, cliente.obtenerNombreCompleto(), null,
+        return new ContactoDominio(TipoContacto.TITULAR, cliente.obtenerNombreCompleto(),
                 cliente.getCorreo(), cliente.getTelefono(), cliente.getDireccion());
     }
 

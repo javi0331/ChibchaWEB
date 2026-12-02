@@ -1,18 +1,20 @@
 package co.edu.udistrital.chibchaweb.mod05.servicio;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioSitioWeb;
+import co.edu.udistrital.chibchaweb.mod05.dominio.CriterioBusquedaSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.dominio.EstadoSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.dominio.Registrador;
+import co.edu.udistrital.chibchaweb.mod05.dominio.RepositorioSolicitudDominio;
 import co.edu.udistrital.chibchaweb.mod05.dominio.SolicitudDominio;
 import co.edu.udistrital.chibchaweb.mod05.dominio.TipoSolicitud;
-import co.edu.udistrital.chibchaweb.mod05.dominio.CriterioBusquedaSolicitud;
+import co.edu.udistrital.chibchaweb.mod05.integracion.ExcepcionPasarelaRegistrador;
 import co.edu.udistrital.chibchaweb.mod05.integracion.PasarelaRegistrador;
-import co.edu.udistrital.chibchaweb.mod05.dominio.RepositorioSolicitudDominio;
-import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 
 @Service
 public class ServicioSolicitudDominioImpl implements ServicioSolicitudDominio {
@@ -34,6 +36,7 @@ public class ServicioSolicitudDominioImpl implements ServicioSolicitudDominio {
     @Override
     @Transactional
     public SolicitudDominio registrar(SolicitudDominio solicitud) {
+        solicitud.verificarReglas();
         if (!solicitud.getNombreDominio().matches(PATRON_DOMINIO)) {
             throw new IllegalArgumentException("El nombre de dominio \"" + solicitud.getNombreDominio()
                     + "\" no es válido. Usa letras minúsculas, números y guiones, sin espacios.");
@@ -52,20 +55,21 @@ public class ServicioSolicitudDominioImpl implements ServicioSolicitudDominio {
             throw new IllegalArgumentException("El registrador " + registrador.getNombre()
                     + " no maneja la extensión " + extension + ".");
         }
-        String codigo = solicitud.getCodigoAutorizacionTransferencia();
-        boolean sinCodigo = codigo == null || codigo.isBlank();
-        if (solicitud.getTipo() == TipoSolicitud.TRANSFERENCIA && sinCodigo) {
-            throw new IllegalArgumentException("La transferencia requiere el código de autorización que entrega el proveedor actual.");
+        if (repositorioSolicitud.existeEnCurso(solicitud.getNombreDominio())) {
+            throw new IllegalStateException("El dominio " + solicitud.getNombreDominio()
+                    + " ya está registrado o tiene una solicitud en curso.");
         }
-        solicitud.setCodigoAutorizacionTransferencia(
-                solicitud.getTipo() == TipoSolicitud.TRANSFERENCIA ? codigo.trim() : null);
+        if (solicitud.getTipo() == TipoSolicitud.REGISTRO) {
+            solicitud.setCodigoAutorizacionTransferencia(null);
+        }
         solicitud.setNumero(repositorioSolicitud.siguienteNumero());
-        solicitud.setFechaSolicitud(ahora());
+        solicitud.setFechaSolicitud(FechaHora.ahora());
         return repositorioSolicitud.guardar(solicitud);
     }
 
     @Override
-    public void enviar(Integer idSolicitud) {
+    @Transactional
+    public String enviar(Integer idSolicitud) {
         SolicitudDominio solicitud = repositorioSolicitud.buscarPorId(idSolicitud)
                 .orElseThrow(() -> new NoSuchElementException("No existe la solicitud " + idSolicitud + "."));
         if (solicitud.getEstado() != EstadoSolicitud.REGISTRADA) {
@@ -73,20 +77,24 @@ public class ServicioSolicitudDominioImpl implements ServicioSolicitudDominio {
                     + " ya fue enviada; su estado actual es " + solicitud.getEstado() + ".");
         }
         String acuseRecibo = pasarelaRegistrador.enviar(solicitud);
-        solicitud.registrarEnvio(acuseRecibo, ahora());
+        if (acuseRecibo == null || acuseRecibo.isBlank()) {
+            throw new ExcepcionPasarelaRegistrador("El registrador no confirmó la recepción de la solicitud "
+                    + solicitud.getNumero() + "; sigue REGISTRADA y puede reenviarse.");
+        }
+        solicitud.registrarEnvio(acuseRecibo, FechaHora.ahora());
         repositorioSolicitud.actualizar(solicitud);
+        return acuseRecibo;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<SolicitudDominio> consultar(CriterioBusquedaSolicitud criterio, Integer idDistribuidor) {
-        if (idDistribuidor != null) {
-            throw new UnsupportedOperationException("La consulta por cartera de distribuidor aún no está disponible.");
-        }
+    public List<SolicitudDominio> consultar(CriterioBusquedaSolicitud criterio) {
         return repositorioSolicitud.buscarPorCriterio(criterio);
     }
 
-    private FechaHora ahora() {
-        return FechaHora.ahora();
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<SolicitudDominio> buscarPorId(Integer idSolicitud) {
+        return repositorioSolicitud.buscarPorId(idSolicitud);
     }
 }

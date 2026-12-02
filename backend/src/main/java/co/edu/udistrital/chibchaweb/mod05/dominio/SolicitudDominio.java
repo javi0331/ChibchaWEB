@@ -13,6 +13,7 @@ public class SolicitudDominio {
 
     public static final int PERIODO_MINIMO = 1;
     public static final int PERIODO_MAXIMO = 10;
+    public static final int CODIGO_AUTORIZACION_MAXIMO = 50;
 
     private Integer id;
 
@@ -59,6 +60,12 @@ public class SolicitudDominio {
         if (titular == null || titular.getTipo() != TipoContacto.TITULAR) {
             throw new IllegalArgumentException("La solicitud requiere el contacto titular.");
         }
+        if (tipo == null) {
+            throw new IllegalArgumentException("Elige si la solicitud es de registro o de transferencia.");
+        }
+        if (nombreDominio == null || nombreDominio.isBlank()) {
+            throw new IllegalArgumentException("Escribe el nombre de dominio.");
+        }
         this.numero = numero;
         this.tipo = tipo;
         this.nombreDominio = nombreDominio.trim().toLowerCase();
@@ -95,7 +102,7 @@ public class SolicitudDominio {
 
     public void registrarRespuesta(EstadoSolicitud estado, String codigoRespuesta, String mensajeRespuesta,
                                    FechaHora fechaRespuesta) {
-        if (!estaPendiente() || this.estado == EstadoSolicitud.REGISTRADA) {
+        if (!estaEnCurso() || this.estado == EstadoSolicitud.REGISTRADA) {
             throw new IllegalStateException("Solo se registra la respuesta de una solicitud enviada o en trámite.");
         }
         if (estado == EstadoSolicitud.REGISTRADA || estado == EstadoSolicitud.ENVIADA) {
@@ -107,8 +114,23 @@ public class SolicitudDominio {
         this.fechaRespuesta = fechaRespuesta;
     }
 
-    public Boolean estaPendiente() {
-        return estado != EstadoSolicitud.APROBADA && estado != EstadoSolicitud.RECHAZADA;
+    public Boolean estaEnCurso() {
+        return estado == EstadoSolicitud.REGISTRADA || estado == EstadoSolicitud.ENVIADA
+                || estado == EstadoSolicitud.EN_TRAMITE;
+    }
+
+    public void verificarReglas() {
+        if (tipo == null) {
+            throw new IllegalArgumentException("Elige si la solicitud es de registro o de transferencia.");
+        }
+        if (!contactos.containsKey(TipoContacto.TITULAR)) {
+            throw new IllegalArgumentException("La solicitud requiere el contacto titular.");
+        }
+        boolean sinCodigo = codigoAutorizacionTransferencia == null || codigoAutorizacionTransferencia.isBlank();
+        if (tipo == TipoSolicitud.TRANSFERENCIA && sinCodigo) {
+            throw new IllegalArgumentException(
+                    "La transferencia requiere el código de autorización que entrega el proveedor actual.");
+        }
     }
 
     public Integer getId() {
@@ -140,7 +162,16 @@ public class SolicitudDominio {
     }
 
     public void setCodigoAutorizacionTransferencia(String codigoAutorizacionTransferencia) {
-        this.codigoAutorizacionTransferencia = codigoAutorizacionTransferencia;
+        if (codigoAutorizacionTransferencia == null || codigoAutorizacionTransferencia.isBlank()) {
+            this.codigoAutorizacionTransferencia = null;
+            return;
+        }
+        String limpio = codigoAutorizacionTransferencia.strip();
+        if (limpio.length() > CODIGO_AUTORIZACION_MAXIMO) {
+            throw new IllegalArgumentException("El código de autorización admite hasta " + CODIGO_AUTORIZACION_MAXIMO
+                    + " caracteres.");
+        }
+        this.codigoAutorizacionTransferencia = limpio;
     }
 
     public EstadoSolicitud getEstado() {

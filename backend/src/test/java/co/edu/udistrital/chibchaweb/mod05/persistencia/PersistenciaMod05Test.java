@@ -49,8 +49,10 @@ class PersistenciaMod05Test {
     private EntityManager entityManager;
 
     private ContactoDominio contacto(TipoContacto tipo, String nombre) {
-        return new ContactoDominio(tipo, nombre, "Tienda SAS", nombre.toLowerCase().replace(" ", ".") + "@correo.co",
+        ContactoDominio contacto = new ContactoDominio(tipo, nombre, nombre.toLowerCase().replace(" ", ".") + "@correo.co",
                 "+573001234567", new Direccion("Calle 11 # 10-35", "Sogamoso", "Boyaca", "152210", "CO"));
+        contacto.asignarOrganizacion("Tienda SAS");
+        return contacto;
     }
 
     private SolicitudDominio solicitudSemilla() {
