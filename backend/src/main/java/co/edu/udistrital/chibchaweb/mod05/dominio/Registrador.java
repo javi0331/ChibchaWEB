@@ -1,42 +1,21 @@
 package co.edu.udistrital.chibchaweb.mod05.dominio;
 
-import jakarta.persistence.CollectionTable;
-import jakarta.persistence.Column;
-import jakarta.persistence.ElementCollection;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Table;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-@Entity
-@Table(name = "registrador")
 public class Registrador {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(nullable = false, unique = true, length = 80)
     private String nombre;
 
-    @Column(nullable = false, length = 255)
     private String urlRecepcion;
 
-    @Column(nullable = false, length = 100)
     private String referenciaCredencial;
 
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "registrador_extension", joinColumns = @JoinColumn(name = "id_registrador"))
-    @Column(name = "extension", nullable = false, length = 30)
     private Set<String> extensionesSoportadas = new LinkedHashSet<>();
 
-    @Column(nullable = false)
     private Boolean activo;
 
     protected Registrador() {

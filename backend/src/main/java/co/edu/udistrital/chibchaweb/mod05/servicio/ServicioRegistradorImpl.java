@@ -1,7 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod05.servicio;
 
 import co.edu.udistrital.chibchaweb.mod05.dominio.Registrador;
-import co.edu.udistrital.chibchaweb.mod05.repositorio.RepositorioRegistrador;
+import co.edu.udistrital.chibchaweb.mod05.dominio.RepositorioRegistrador;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;

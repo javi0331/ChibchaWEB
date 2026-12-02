@@ -1,7 +1,7 @@
 package co.edu.udistrital.chibchaweb.api;
 
 import co.edu.udistrital.chibchaweb.mod01.persistencia.ExcepcionConfiguracionCifrado;
-import co.edu.udistrital.chibchaweb.mod05.repositorio.ExcepcionPasarelaRegistrador;
+import co.edu.udistrital.chibchaweb.mod05.integracion.ExcepcionPasarelaRegistrador;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ExcepcionAutenticacion;
 import java.util.NoSuchElementException;
 import org.slf4j.Logger;

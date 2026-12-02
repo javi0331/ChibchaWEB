@@ -3,87 +3,49 @@ package co.edu.udistrital.chibchaweb.mod05.dominio;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.MapKey;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-@Entity
-@Table(name = "solicitud_dominio")
 public class SolicitudDominio {
 
     public static final int PERIODO_MINIMO = 1;
     public static final int PERIODO_MAXIMO = 10;
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(nullable = false, unique = true, length = 14)
     private String numero;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 13)
     private TipoSolicitud tipo;
 
-    @Column(nullable = false, length = 253)
     private String nombreDominio;
 
-    @Column(nullable = false)
     private Integer periodoAnios;
 
-    @Column(length = 50)
     private String codigoAutorizacionTransferencia;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 10)
     private EstadoSolicitud estado;
 
-    @Column(nullable = false)
     private FechaHora fechaSolicitud;
 
     private FechaHora fechaEnvio;
 
-    @Column(length = 100)
     private String acuseRecibo;
 
     private FechaHora fechaRespuesta;
 
-    @Column(length = 20)
     private String codigoRespuesta;
 
-    @Column(length = 1000)
     private String mensajeRespuesta;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "id_solicitante", nullable = false)
     private Cliente solicitante;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "id_sitio_web", nullable = false)
     private SitioWeb sitioWeb;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "id_registrador", nullable = false)
     private Registrador registrador;
 
-    @OneToMany(mappedBy = "solicitud", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
-    @MapKey(name = "tipo")
     private Map<TipoContacto, ContactoDominio> contactos = new HashMap<>();
 
     protected SolicitudDominio() {

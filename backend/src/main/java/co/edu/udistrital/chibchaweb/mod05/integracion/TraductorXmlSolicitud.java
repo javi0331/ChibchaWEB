@@ -1,4 +1,4 @@
-package co.edu.udistrital.chibchaweb.mod05.repositorio;
+package co.edu.udistrital.chibchaweb.mod05.integracion;
 
 import co.edu.udistrital.chibchaweb.mod05.dominio.ContactoDominio;
 import co.edu.udistrital.chibchaweb.mod05.dominio.SolicitudDominio;

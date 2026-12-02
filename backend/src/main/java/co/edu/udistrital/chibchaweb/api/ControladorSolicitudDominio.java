@@ -9,7 +9,7 @@ import co.edu.udistrital.chibchaweb.mod05.dominio.EstadoSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.dominio.Registrador;
 import co.edu.udistrital.chibchaweb.mod05.dominio.SolicitudDominio;
 import co.edu.udistrital.chibchaweb.mod05.dominio.TipoContacto;
-import co.edu.udistrital.chibchaweb.mod05.repositorio.CriterioBusquedaSolicitud;
+import co.edu.udistrital.chibchaweb.mod05.dominio.CriterioBusquedaSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.servicio.ServicioRegistrador;
 import co.edu.udistrital.chibchaweb.mod05.servicio.ServicioSolicitudDominio;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;

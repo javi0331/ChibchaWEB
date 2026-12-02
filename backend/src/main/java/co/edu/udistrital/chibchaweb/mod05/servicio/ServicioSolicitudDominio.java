@@ -1,7 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod05.servicio;
 
 import co.edu.udistrital.chibchaweb.mod05.dominio.SolicitudDominio;
-import co.edu.udistrital.chibchaweb.mod05.repositorio.CriterioBusquedaSolicitud;
+import co.edu.udistrital.chibchaweb.mod05.dominio.CriterioBusquedaSolicitud;
 import java.util.List;
 
 public interface ServicioSolicitudDominio {

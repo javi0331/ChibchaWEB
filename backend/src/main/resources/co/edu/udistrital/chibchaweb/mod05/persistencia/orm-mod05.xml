@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings xmlns="http://www.hibernate.org/xsd/orm/mapping"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="http://www.hibernate.org/xsd/orm/mapping https://hibernate.org/xsd/orm/mapping/mapping-3.1.0.xsd"
+                 version="3.1">
+    <package>co.edu.udistrital.chibchaweb.mod05.dominio</package>
+
+    <entity class="Registrador" access="FIELD">
+        <table name="registrador"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="nombre" optional="false">
+                <column name="nombre" nullable="false" unique="true" length="80"/>
+            </basic>
+            <basic name="urlRecepcion" optional="false">
+                <column name="url_recepcion" nullable="false" length="255"/>
+            </basic>
+            <basic name="referenciaCredencial" optional="false">
+                <column name="referencia_credencial" nullable="false" length="100"/>
+            </basic>
+            <basic name="activo" optional="false">
+                <column name="activo" nullable="false"/>
+            </basic>
+            <element-collection name="extensionesSoportadas" fetch="EAGER">
+                <column name="extension" nullable="false" length="30"/>
+                <collection-table name="registrador_extension">
+                    <join-column name="id_registrador"/>
+                </collection-table>
+            </element-collection>
+        </attributes>
+    </entity>
+
+    <entity class="SolicitudDominio" access="FIELD">
+        <table name="solicitud_dominio"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="numero" optional="false">
+                <column name="numero" nullable="false" unique="true" length="14"/>
+            </basic>
+            <basic name="tipo" optional="false">
+                <column name="tipo" nullable="false" length="13"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="nombreDominio" optional="false">
+                <column name="nombre_dominio" nullable="false" length="253"/>
+            </basic>
+            <basic name="periodoAnios" optional="false">
+                <column name="periodo_anios" nullable="false"/>
+            </basic>
+            <basic name="codigoAutorizacionTransferencia">
+                <column name="codigo_autorizacion_transferencia" length="50"/>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="10"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="fechaSolicitud" optional="false">
+                <column name="fecha_solicitud" nullable="false"/>
+            </basic>
+            <basic name="fechaEnvio">
+                <column name="fecha_envio"/>
+            </basic>
+            <basic name="acuseRecibo">
+                <column name="acuse_recibo" length="100"/>
+            </basic>
+            <basic name="fechaRespuesta">
+                <column name="fecha_respuesta"/>
+            </basic>
+            <basic name="codigoRespuesta">
+                <column name="codigo_respuesta" length="20"/>
+            </basic>
+            <basic name="mensajeRespuesta">
+                <column name="mensaje_respuesta" length="1000"/>
+            </basic>
+            <many-to-one name="solicitante" optional="false">
+                <join-column name="id_solicitante" nullable="false"/>
+            </many-to-one>
+            <many-to-one name="sitioWeb" optional="false">
+                <join-column name="id_sitio_web" nullable="false"/>
+            </many-to-one>
+            <many-to-one name="registrador" optional="false">
+                <join-column name="id_registrador" nullable="false"/>
+            </many-to-one>
+            <one-to-many name="contactos" mapped-by="solicitud" fetch="EAGER" orphan-removal="true">
+                <map-key name="tipo"/>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
+        </attributes>
+    </entity>
+
+    <entity class="ContactoDominio" access="FIELD">
+        <table name="contacto_dominio">
+            <unique-constraint>
+                <column-name>id_solicitud</column-name>
+                <column-name>tipo</column-name>
+            </unique-constraint>
+        </table>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="tipo" optional="false">
+                <column name="tipo" nullable="false" length="14"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="nombre" optional="false">
+                <column name="nombre" nullable="false" length="80"/>
+            </basic>
+            <basic name="organizacion">
+                <column name="organizacion" length="120"/>
+            </basic>
+            <basic name="correo" optional="false">
+                <column name="correo" nullable="false" length="254"/>
+            </basic>
+            <basic name="telefono" optional="false">
+                <column name="telefono" nullable="false" length="16"/>
+            </basic>
+            <many-to-one name="solicitud" optional="false">
+                <join-column name="id_solicitud" nullable="false"/>
+            </many-to-one>
+            <embedded name="direccion">
+                <attribute-override name="lineaDireccion">
+                    <column name="direccion_linea" nullable="false" length="150"/>
+                </attribute-override>
+                <attribute-override name="ciudad">
+                    <column name="direccion_ciudad" nullable="false" length="80"/>
+                </attribute-override>
+                <attribute-override name="region">
+                    <column name="direccion_region" nullable="false" length="80"/>
+                </attribute-override>
+                <attribute-override name="codigoPostal">
+                    <column name="direccion_codigo_postal" nullable="true" length="10"/>
+                </attribute-override>
+                <attribute-override name="codigoPais">
+                    <column name="direccion_codigo_pais" nullable="false" length="2"/>
+                </attribute-override>
+            </embedded>
+        </attributes>
+    </entity>
+</entity-mappings>
