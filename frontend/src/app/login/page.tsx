@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icono } from "@/components/Icono";
 import { Logo } from "@/components/Logo";
@@ -134,20 +135,17 @@ export default function PaginaInicioSesion() {
             </div>
 
             <div className={styles.olvido}>
-              <a
-                href="#"
-                title="Disponible próximamente"
-                onClick={(e) => e.preventDefault()}
-                aria-disabled="true"
-              >
-                ¿Olvidaste tu contraseña?
-              </a>
+              <Link href="/recuperar">¿Olvidaste tu contraseña?</Link>
             </div>
 
             <button type="submit" className={styles.botonIngresar} disabled={enviando}>
               {enviando ? "Ingresando…" : "Ingresar"}
             </button>
           </form>
+
+          <p className={styles.registro}>
+            ¿Aún no tienes cuenta? <Link href="/registro">Crear cuenta de cliente</Link>
+          </p>
 
           <footer className={styles.pie}>© 2026 ChibchaWEB · Sugamuxi, Boyacá</footer>
         </div>

@@ -1,0 +1,265 @@
+.pagina {
+  min-height: 100vh;
+  padding: 32px;
+  display: grid;
+  place-items: start center;
+}
+
+.tarjeta {
+  width: 100%;
+  max-width: 1200px;
+  background: var(--superficie);
+  border-radius: var(--radio-grande);
+  box-shadow: var(--sombra);
+  overflow: hidden;
+}
+
+.cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 32px;
+  border-bottom: 1px solid var(--borde);
+  font-size: 14px;
+  color: var(--texto-suave);
+}
+
+.cabecera a {
+  margin-left: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio);
+  font-weight: 600;
+  color: var(--primario);
+}
+
+.cuerpo {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 24px;
+  padding: 28px 32px 32px;
+}
+
+.formulario,
+.lateral {
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-grande);
+  padding: 24px 28px;
+}
+
+.formulario h1 {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.subtitulo {
+  margin-top: 4px;
+  color: var(--texto-suave);
+}
+
+.seccion {
+  margin: 24px 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--primario);
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.ancho2 {
+  grid-column: span 2;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.etiqueta {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.obligatorio {
+  color: #d92d20;
+}
+
+.control {
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 15px;
+  width: 100%;
+}
+
+.control:focus {
+  outline: 0;
+  border-color: var(--primario);
+  box-shadow: 0 0 0 3px rgba(20, 88, 196, 0.15);
+}
+
+.controlError {
+  border-color: var(--error);
+}
+
+.ayuda {
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+.ayudaOk {
+  color: var(--exito);
+}
+
+.mensajeError {
+  font-size: 13px;
+  color: var(--error);
+}
+
+.nota {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--texto-suave);
+}
+
+.autorizacion {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 20px;
+  font-size: 14px;
+}
+
+.autorizacion input {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.botonPrimario,
+.botonSecundario {
+  height: 46px;
+  padding: 0 24px;
+  border-radius: var(--radio);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}
+
+.botonPrimario {
+  border: 0;
+  background: var(--primario);
+  color: #ffffff;
+}
+
+.botonPrimario:hover:not(:disabled) {
+  background: var(--primario-hover);
+}
+
+.botonPrimario:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.botonSecundario {
+  border: 1px solid var(--borde-fuerte);
+  background: var(--superficie);
+  color: var(--primario);
+}
+
+.alertaError,
+.alertaExito {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: var(--radio);
+  font-size: 15px;
+}
+
+.alertaError {
+  background: var(--error-fondo);
+  border: 1px solid var(--error-borde);
+  color: var(--error);
+}
+
+.alertaExito {
+  background: var(--exito-fondo);
+  color: var(--exito);
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.lateral h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.lateral h3 {
+  margin: 18px 0 8px;
+  font-size: 15px;
+}
+
+.lateral ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--texto-suave);
+}
+
+.cumple {
+  color: var(--exito);
+}
+
+.aviso {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: var(--radio);
+  background: var(--alerta-fondo);
+  color: var(--alerta);
+  font-size: 14px;
+}
+
+@media (max-width: 960px) {
+  .pagina {
+    padding: 16px;
+  }
+
+  .cuerpo {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .rejilla {
+    grid-template-columns: 1fr;
+  }
+
+  .ancho2 {
+    grid-column: auto;
+  }
+}

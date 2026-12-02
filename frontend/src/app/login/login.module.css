@@ -154,13 +154,22 @@
   margin-top: 6px;
 }
 
-.olvido a {
+.olvido a,
+.registro a {
   font-weight: 600;
   color: var(--primario);
 }
 
-.olvido a:hover {
+.olvido a:hover,
+.registro a:hover {
   text-decoration: underline;
+}
+
+.registro {
+  margin-top: 18px;
+  font-size: 14px;
+  color: var(--texto-suave);
+  text-align: center;
 }
 
 .botonIngresar {
