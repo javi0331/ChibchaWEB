@@ -37,6 +37,9 @@ class ControladorPerfilClienteTest {
     @Autowired
     private ObjectMapper json;
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private Map<String, Object> tarjeta(String numero) {
         Map<String, Object> t = new LinkedHashMap<>();
         t.put("franquicia", "VISA");
@@ -102,6 +105,17 @@ class ControladorPerfilClienteTest {
                 .andExpect(jsonPath("$.tarjetas[0].franquicia").value("VISA"))
                 .andReturn().getResponse().getContentAsString();
         assertFalse(respuesta.contains("4111111111111111"));
+    }
+
+    @Test
+    void unNumeroCifradoIlegibleDevuelve500GenericoSinDetalle() throws Exception {
+        String token = crearClienteYEntrar("6000000077", "perfil.ilegible@correo.co");
+        jdbc.update("update medio_pago set numero = 'AES-256-GCM:clave-2026-01:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' "
+                + "where id_titular = (select id_titular_contratante from cuenta_usuario where nombre_usuario = ?)", "perfil.ilegible@correo.co");
+        String cuerpo = con(get(RUTA), token, null).andExpect(status().isInternalServerError())
+                .andReturn().getResponse().getContentAsString();
+        assertFalse(cuerpo.contains("descifrar"));
+        assertFalse(cuerpo.contains("Exception"));
     }
 
     @Test

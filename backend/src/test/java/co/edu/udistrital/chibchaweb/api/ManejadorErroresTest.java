@@ -15,7 +15,7 @@ class ManejadorErroresTest {
     void laConfiguracionDelCifradoNoFiltraSuDetalle() {
         ResponseEntity<RespuestaError> r = manejador.configuracion(
                 new ExcepcionConfiguracionCifrado("Falta configurar chibchaweb.cifrado.clave"));
-        assertEquals(HttpStatus.CONFLICT, r.getStatusCode());
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, r.getStatusCode());
         assertEquals("No se pudo completar la operacion", r.getBody().mensaje());
     }
 

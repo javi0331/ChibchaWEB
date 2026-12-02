@@ -62,7 +62,7 @@ public class ManejadorErrores {
     @ExceptionHandler(ExcepcionConfiguracionCifrado.class)
     public ResponseEntity<RespuestaError> configuracion(ExcepcionConfiguracionCifrado e) {
         REGISTRO.error("Error de configuracion del cifrado: {}", e.getMessage());
-        return responder(HttpStatus.CONFLICT, "No se pudo completar la operacion");
+        return responder(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo completar la operacion");
     }
 
     @ExceptionHandler(IllegalStateException.class)
