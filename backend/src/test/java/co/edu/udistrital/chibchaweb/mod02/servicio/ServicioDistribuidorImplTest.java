@@ -23,6 +23,7 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCliente;
 import co.edu.udistrital.chibchaweb.mod02.dominio.CategoriaDistribuidor;
+import co.edu.udistrital.chibchaweb.mod02.dominio.CriterioBusquedaDistribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.RepositorioDistribuidor;
 import java.util.ArrayList;
@@ -272,5 +273,14 @@ class ServicioDistribuidorImplTest {
         servicio.asociarCliente(2, 8);
         assertFalse(sinDominios.esPremium());
         assertSame(nuevo, d.getCartera().get(1));
+    }
+
+    @Test
+    void buscaPorCriterioEnElRepositorio() {
+        CriterioBusquedaDistribuidor criterio = new CriterioBusquedaDistribuidor(1);
+        Distribuidor d = distribuidor("900123456", direccionValida());
+        when(repositorio.buscarPorCriterio(criterio)).thenReturn(List.of(d));
+        assertSame(d, servicio.buscar(criterio).get(0));
+        assertThrows(IllegalArgumentException.class, () -> servicio.buscar(null));
     }
 }

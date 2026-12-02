@@ -131,14 +131,14 @@ class PersistenciaMod02Test {
         assertEquals(1, leido.getCartera().size());
         assertEquals(1, leido.getMediosPago().size());
         assertEquals(guardado.getId(), repositorioDistribuidor.buscarPorCliente(cliente.getId()).orElseThrow().getId());
-        assertEquals(1, repositorioDistribuidor.listarActivos().size());
+        assertTrue(repositorioDistribuidor.listarActivos().stream().anyMatch(d -> d.getId().equals(guardado.getId())));
 
         CriterioBusquedaDistribuidor criterio = new CriterioBusquedaDistribuidor(1);
         criterio.setRazonSocial("andina");
         criterio.setCodigoPais("CO");
         criterio.setCategoria(CategoriaDistribuidor.BASICO);
         List<Distribuidor> encontrados = repositorioDistribuidor.buscarPorCriterio(criterio);
-        assertEquals(1, encontrados.size());
+        assertTrue(encontrados.stream().anyMatch(d -> d.getId().equals(guardado.getId())));
         criterio.setCodigoPais("EC");
         assertTrue(repositorioDistribuidor.buscarPorCriterio(criterio).isEmpty());
     }

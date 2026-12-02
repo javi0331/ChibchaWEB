@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.api;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -160,5 +161,63 @@ class ControladorEmpleadoTest {
         enviar(RUTA, empleado, datos("6000000009", "nueve@chibcha.co")).andExpect(status().isForbidden());
         enviar(RUTA + "/agentes-soporte", empleado, datosAgente("6000000009", "nueve@chibcha.co"))
                 .andExpect(status().isForbidden());
+    }
+
+    private ResultActions consultar(String ruta, String token) throws Exception {
+        var peticion = get(ruta);
+        if (token != null) {
+            peticion = peticion.header("Authorization", "Bearer " + token);
+        }
+        return mvc.perform(peticion);
+    }
+
+    @Test
+    void listaYFiltraEmpleadosSinExponerDocumentosNiCredenciales() throws Exception {
+        String admin = admin();
+        enviar(RUTA, admin, datos("6200000001", "lista.uno@chibcha.co")).andExpect(status().isCreated());
+        enviar(RUTA + "/agentes-soporte", admin, datosAgente("6200000002", "lista.dos@chibcha.co"))
+                .andExpect(status().isCreated());
+        String cuerpo = consultar(RUTA + "?nombre=sara&cargo=Analista", admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.correo == 'lista.uno@chibcha.co')]").exists())
+                .andExpect(jsonPath("$[?(@.correo == 'lista.dos@chibcha.co')]").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        assertFalse(cuerpo.contains("6200000001"));
+        assertFalse(cuerpo.toLowerCase().contains("contrasenia"));
+        assertFalse(cuerpo.toLowerCase().contains("hash"));
+        consultar(RUTA + "?documento=6200000002", admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].especialidad").value("DNS"))
+                .andExpect(jsonPath("$[0].habilitado").value(true));
+        consultar(RUTA + "?estado=INACTIVO", admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        consultar(RUTA + "?tamanio=1&pagina=1", admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        consultar(RUTA + "?nombre=%25", admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void consultaUnEmpleadoPorIdYRechazaParametrosInvalidos() throws Exception {
+        String admin = admin();
+        String creado = enviar(RUTA, admin, datos("6200000003", "detalle@chibcha.co")).andReturn()
+                .getResponse().getContentAsString();
+        int id = json.readTree(creado).get("id").asInt();
+        consultar(RUTA + "/" + id, admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.correo").value("detalle@chibcha.co"))
+                .andExpect(jsonPath("$.especialidad").doesNotExist());
+        consultar(RUTA + "/999999", admin).andExpect(status().isNotFound());
+        consultar(RUTA + "?pagina=0", admin).andExpect(status().isBadRequest());
+        consultar(RUTA + "?tamanio=500", admin).andExpect(status().isBadRequest());
+        consultar(RUTA + "?estado=OTRO", admin).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void laConsultaDeEmpleadosExigePermisoDeAdministrador() throws Exception {
+        consultar(RUTA, null).andExpect(status().isUnauthorized());
+        consultar(RUTA, entrar("laura.gomez@correo.co", "Chibcha2026*")).andExpect(status().isForbidden());
+        enviar(RUTA, admin(), datos("6200000004", "sin.permiso@chibcha.co")).andExpect(status().isCreated());
+        String empleado = entrar("sin.permiso@chibcha.co", CONTRASENIA);
+        consultar(RUTA, empleado).andExpect(status().isForbidden());
+        consultar(RUTA + "/1", empleado).andExpect(status().isForbidden());
     }
 }

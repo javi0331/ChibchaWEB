@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.AutorizacionTratamientoDatos;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaMastercard;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Plataforma;
@@ -14,7 +15,9 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioPaqueteHosting;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioPlanPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
+import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
+import co.edu.udistrital.chibchaweb.mod02.dominio.RepositorioDistribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.RepositorioEmpleado;
 import co.edu.udistrital.chibchaweb.mod05.dominio.ContactoDominio;
 import co.edu.udistrital.chibchaweb.mod05.dominio.EstadoSolicitud;
@@ -56,6 +59,7 @@ public class CargadorDatosSemilla implements ApplicationRunner {
     private final RepositorioCuentaUsuario repositorioCuenta;
     private final RepositorioCliente repositorioCliente;
     private final RepositorioEmpleado repositorioEmpleado;
+    private final RepositorioDistribuidor repositorioDistribuidor;
     private final RepositorioPaqueteHosting repositorioPaquete;
     private final RepositorioPlanPago repositorioPlan;
     private final RepositorioSitioWeb repositorioSitioWeb;
@@ -66,6 +70,7 @@ public class CargadorDatosSemilla implements ApplicationRunner {
 
     public CargadorDatosSemilla(RepositorioRol repositorioRol, RepositorioCuentaUsuario repositorioCuenta,
                                 RepositorioCliente repositorioCliente, RepositorioEmpleado repositorioEmpleado,
+                                RepositorioDistribuidor repositorioDistribuidor,
                                 RepositorioPaqueteHosting repositorioPaquete, RepositorioPlanPago repositorioPlan,
                                 RepositorioSitioWeb repositorioSitioWeb, RepositorioRegistrador repositorioRegistrador,
                                 RepositorioSolicitudDominio repositorioSolicitud, FuncionHash funcionHash,
@@ -74,6 +79,7 @@ public class CargadorDatosSemilla implements ApplicationRunner {
         this.repositorioCuenta = repositorioCuenta;
         this.repositorioCliente = repositorioCliente;
         this.repositorioEmpleado = repositorioEmpleado;
+        this.repositorioDistribuidor = repositorioDistribuidor;
         this.repositorioPaquete = repositorioPaquete;
         this.repositorioPlan = repositorioPlan;
         this.repositorioSitioWeb = repositorioSitioWeb;
@@ -88,8 +94,35 @@ public class CargadorDatosSemilla implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (repositorioRol.buscarPorNombre("CONTRATANTE").isPresent()) {
             LOG.info("Datos semilla ya cargados; no se modifican.");
+        } else {
+            cargarBase();
+        }
+        cargarDistribuidores();
+    }
+
+    private void cargarDistribuidores() {
+        if (repositorioDistribuidor.buscarPorNit("900123456-7").isPresent()) {
             return;
         }
+        Rol rolDistribuidor = repositorioRol.buscarPorNombre("DISTRIBUIDOR").orElseThrow();
+        int anioVencimiento = FechaHora.ahora().getFecha().getAnio() + 3;
+        Distribuidor andina = repositorioDistribuidor.guardar(new Distribuidor("900123456-7", "Andina Web S.A.S.",
+                "Camila Torres", "camila.torres@andinaweb.co", "+576011234567",
+                new Direccion("Calle 100 # 15-20", "Bogotá", "Cundinamarca", "110111", "CO"), "Andina Web S.A.S.",
+                new TarjetaMastercard("5555555555554444", "ANDINA WEB SAS", 12, anioVencimiento)));
+        Distribuidor caribe = repositorioDistribuidor.guardar(new Distribuidor("901234567-1", "Caribe Hosting Ltda.",
+                "Mateo Vargas", "mateo.vargas@caribehosting.co", "+576053001122",
+                new Direccion("Carrera 53 # 80-45", "Barranquilla", "Atlántico", "080001", "CO"),
+                "Caribe Hosting Ltda.",
+                new TarjetaVisa("4111111111111111", "CARIBE HOSTING LTDA", 12, anioVencimiento)));
+        repositorioCuenta.guardar(crearCuenta(andina.getCorreo(), andina.getId(), TipoTitular.CONTRATANTE,
+                rolDistribuidor));
+        repositorioCuenta.guardar(crearCuenta(caribe.getCorreo(), caribe.getId(), TipoTitular.CONTRATANTE,
+                rolDistribuidor));
+        LOG.info("Datos semilla de distribuidores cargados: 2 distribuidores con cuenta.");
+    }
+
+    private void cargarBase() {
         Map<String, Permiso> permisos = new HashMap<>();
         for (Permiso permiso : SemillaPermisos.permisos()) {
             entityManager.persist(permiso);

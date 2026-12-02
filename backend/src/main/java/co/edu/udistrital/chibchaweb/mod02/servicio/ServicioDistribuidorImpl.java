@@ -10,11 +10,13 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCliente;
+import co.edu.udistrital.chibchaweb.mod02.dominio.CriterioBusquedaDistribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.RepositorioDistribuidor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -109,6 +111,15 @@ public class ServicioDistribuidorImpl implements ServicioDistribuidor {
     @Transactional(readOnly = true)
     public Optional<Distribuidor> buscarPorId(Integer idDistribuidor) {
         return repositorioDistribuidor.buscarPorId(idDistribuidor);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Distribuidor> buscar(CriterioBusquedaDistribuidor criterio) {
+        if (criterio == null) {
+            throw new IllegalArgumentException("El criterio de búsqueda es obligatorio.");
+        }
+        return repositorioDistribuidor.buscarPorCriterio(criterio);
     }
 
     private Distribuidor obtener(Integer idDistribuidor) {

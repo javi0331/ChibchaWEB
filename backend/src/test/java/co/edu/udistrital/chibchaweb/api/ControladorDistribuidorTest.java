@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.api;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -160,5 +161,59 @@ class ControladorDistribuidorTest {
         enviar(administrador(), datos("901000008", "ocho@distrib.co")).andExpect(status().isCreated());
         enviar(entrar("ocho@distrib.co", CONTRASENIA), datos("901000007", "siete@distrib.co"))
                 .andExpect(status().isForbidden());
+    }
+
+    private ResultActions consultar(String ruta, String token) throws Exception {
+        var peticion = get(ruta);
+        if (token != null) {
+            peticion = peticion.header("Authorization", "Bearer " + token);
+        }
+        return mvc.perform(peticion);
+    }
+
+    @Test
+    void laSemillaTraeDosDistribuidoresDeEjemploConSuCuenta() throws Exception {
+        String empleado = administrador();
+        consultar(RUTA, empleado).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.nit == '900123456-7')].razonSocial").value("Andina Web S.A.S."))
+                .andExpect(jsonPath("$[?(@.nit == '901234567-1')].categoria").value("BASICO"));
+        entrar("camila.torres@andinaweb.co", "Chibcha2026*");
+        entrar("mateo.vargas@caribehosting.co", "Chibcha2026*");
+    }
+
+    @Test
+    void listaFiltraYConsultaDistribuidoresSinDatosSensibles() throws Exception {
+        String admin = administrador();
+        String cuerpo = consultar(RUTA + "?razonSocial=caribe&categoria=BASICO&codigoPais=co", admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].nit").value("901234567-1"))
+                .andExpect(jsonPath("$[0].totalClientes").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertFalse(cuerpo.contains("4111"));
+        assertFalse(cuerpo.toLowerCase().contains("contrasenia"));
+        assertFalse(cuerpo.toLowerCase().contains("tarjeta"));
+        consultar(RUTA + "?categoria=PREMIUM&razonSocial=caribe", admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        consultar(RUTA + "?nit=900123456-7", admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        int id = json.readTree(consultar(RUTA + "?nit=900123456-7", admin).andReturn().getResponse()
+                .getContentAsString()).get(0).get("id").asInt();
+        consultar(RUTA + "/" + id, admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.razonSocial").value("Andina Web S.A.S."))
+                .andExpect(jsonPath("$.totalClientes").value(0))
+                .andExpect(jsonPath("$.totalDominiosActivos").value(0));
+        consultar(RUTA + "/999999", admin).andExpect(status().isNotFound());
+        consultar(RUTA + "?pagina=0", admin).andExpect(status().isBadRequest());
+        consultar(RUTA + "?tamanio=51", admin).andExpect(status().isBadRequest());
+        consultar(RUTA + "?categoria=ORO", admin).andExpect(status().isBadRequest());
+        consultar(RUTA + "?codigoPais=COL", admin).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void laConsultaDeDistribuidoresExigePermiso() throws Exception {
+        consultar(RUTA, null).andExpect(status().isUnauthorized());
+        consultar(RUTA, entrar("laura.gomez@correo.co", "Chibcha2026*")).andExpect(status().isForbidden());
+        consultar(RUTA + "/1", entrar("camila.torres@andinaweb.co", "Chibcha2026*")).andExpect(status().isForbidden());
     }
 }

@@ -3,20 +3,28 @@ package co.edu.udistrital.chibchaweb.api;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
+import co.edu.udistrital.chibchaweb.mod02.dominio.CategoriaDistribuidor;
+import co.edu.udistrital.chibchaweb.mod02.dominio.CriterioBusquedaDistribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 import java.util.NoSuchElementException;
 
 @RestController
@@ -73,5 +81,36 @@ public class ControladorDistribuidor {
         return transaccion.execute(estado -> new RespuestaReclasificacion(cambio, VistaDistribuidor.detalle(
                 servicioDistribuidor.buscarPorId(id).orElseThrow(
                         () -> new NoSuchElementException("El distribuidor no existe.")))));
+    }
+
+    @RequierePermiso(CodigosPermiso.GESTIONAR_DISTRIBUIDORES)
+    @GetMapping
+    public List<VistaDistribuidor> listar(
+            @RequestParam(required = false) @Size(max = 120, message = "La razón social admite hasta 120 caracteres.") String razonSocial,
+            @RequestParam(required = false) @Size(max = 20, message = "El NIT admite hasta 20 caracteres.") String nit,
+            @RequestParam(required = false) @Size(max = 2, message = "El país debe ser un código ISO de 2 letras.") String codigoPais,
+            @RequestParam(required = false) CategoriaDistribuidor categoria,
+            @RequestParam(defaultValue = "1") @Min(value = 1, message = "La página debe ser mayor o igual a 1.") Integer pagina,
+            @RequestParam(defaultValue = "20") @Min(value = 1, message = "El tamaño de página debe ser mayor o igual a 1.")
+            @Max(value = 50, message = "El tamaño de página admite hasta 50.") Integer tamanio) {
+        CriterioBusquedaDistribuidor criterio = new CriterioBusquedaDistribuidor(pagina);
+        criterio.setTamanioPagina(tamanio);
+        criterio.setRazonSocial(texto(razonSocial));
+        criterio.setNit(texto(nit));
+        criterio.setCodigoPais(texto(codigoPais) == null ? null : texto(codigoPais).toUpperCase());
+        criterio.setCategoria(categoria);
+        return servicioDistribuidor.buscar(criterio).stream().map(VistaDistribuidor::resumen).toList();
+    }
+
+    @RequierePermiso(CodigosPermiso.GESTIONAR_DISTRIBUIDORES)
+    @GetMapping("/{id}")
+    public VistaDistribuidor consultar(@PathVariable Integer id) {
+        return transaccion.execute(estado -> VistaDistribuidor.detalle(
+                servicioDistribuidor.buscarPorId(id).orElseThrow(
+                        () -> new NoSuchElementException("El distribuidor no existe."))));
+    }
+
+    private static String texto(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
     }
 }

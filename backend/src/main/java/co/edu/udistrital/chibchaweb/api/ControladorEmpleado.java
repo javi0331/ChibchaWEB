@@ -2,19 +2,29 @@ package co.edu.udistrital.chibchaweb.api;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod02.dominio.AgenteSoporte;
+import co.edu.udistrital.chibchaweb.mod02.dominio.CriterioBusquedaEmpleado;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
+import co.edu.udistrital.chibchaweb.mod02.dominio.EstadoEmpleado;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioEmpleado;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Set;
 
 @RestController
@@ -67,5 +77,35 @@ public class ControladorEmpleado {
 
     private static Fecha fecha(LocalDate fecha) {
         return new Fecha(fecha.getYear(), fecha.getMonthValue(), fecha.getDayOfMonth());
+    }
+
+    @RequierePermiso(CodigosPermiso.GESTIONAR_EMPLEADOS)
+    @GetMapping
+    public List<VistaEmpleado> listar(
+            @RequestParam(required = false) @Size(max = 20, message = "El documento admite hasta 20 caracteres.") String documento,
+            @RequestParam(required = false) @Size(max = 80, message = "El nombre admite hasta 80 caracteres.") String nombre,
+            @RequestParam(required = false) @Size(max = 60, message = "El cargo admite hasta 60 caracteres.") String cargo,
+            @RequestParam(required = false) EstadoEmpleado estado,
+            @RequestParam(defaultValue = "1") @Min(value = 1, message = "La página debe ser mayor o igual a 1.") Integer pagina,
+            @RequestParam(defaultValue = "20") @Min(value = 1, message = "El tamaño de página debe ser mayor o igual a 1.")
+            @Max(value = 50, message = "El tamaño de página admite hasta 50.") Integer tamanio) {
+        CriterioBusquedaEmpleado criterio = new CriterioBusquedaEmpleado(pagina);
+        criterio.setTamanioPagina(tamanio);
+        criterio.setNumeroDocumento(texto(documento));
+        criterio.setNombre(texto(nombre));
+        criterio.setCargo(texto(cargo));
+        criterio.setEstado(estado);
+        return servicioEmpleado.buscar(criterio).stream().map(VistaEmpleado::de).toList();
+    }
+
+    @RequierePermiso(CodigosPermiso.GESTIONAR_EMPLEADOS)
+    @GetMapping("/{id}")
+    public VistaEmpleado consultar(@PathVariable Integer id) {
+        return servicioEmpleado.buscarPorId(id).map(VistaEmpleado::de)
+                .orElseThrow(() -> new NoSuchElementException("El empleado no existe."));
+    }
+
+    private static String texto(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
     }
 }
