@@ -18,6 +18,8 @@ const DOMINIOS_SOLICITUD: OpcionMenu = {
 const DOMINIOS_BANDEJA: OpcionMenu = { ...DOMINIOS_SOLICITUD, ruta: "/dominios/bandeja" };
 
 const MI_PERFIL: OpcionMenu = { clave: "perfil", etiqueta: "Mi perfil", icono: "usuario" };
+const PERFIL_CLIENTE: OpcionMenu = { ...MI_PERFIL, ruta: "/perfil" };
+const SITIOS_CLIENTE: OpcionMenu = { clave: "sitios", etiqueta: "Mis sitios web", icono: "capas", ruta: "/sitios" };
 const PAGOS: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta" };
 const SOPORTE: OpcionMenu = { clave: "soporte", etiqueta: "Soporte", icono: "soporte" };
 const COMISIONES: OpcionMenu = { clave: "comisiones", etiqueta: "Comisiones", icono: "cheque" };
@@ -31,17 +33,15 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
   CONTRATANTE: [INICIO, MI_PERFIL, DOMINIOS_SOLICITUD, PAGOS, SOPORTE],
   CLIENTE: [
     INICIO,
-    MI_PERFIL,
-    { clave: "sitios", etiqueta: "Mis sitios web", icono: "capas" },
+    PERFIL_CLIENTE,
+    SITIOS_CLIENTE,
     DOMINIOS_SOLICITUD,
     PAGOS,
     SOPORTE,
   ],
   DISTRIBUIDOR: [
     INICIO,
-    MI_PERFIL,
     { clave: "cartera", etiqueta: "Mi cartera", icono: "usuarios" },
-    { clave: "sitios", etiqueta: "Sitios web", icono: "capas" },
     DOMINIOS_SOLICITUD,
     PAGOS,
     COMISIONES,
@@ -78,6 +78,8 @@ export function menuDelRol(rol: Rol): OpcionMenu[] {
 
 const MIGAS: Record<string, string[]> = {
   "/inicio": ["Inicio"],
+  "/perfil": ["Mi perfil"],
+  "/sitios": ["Mis sitios web"],
   "/dominios/nueva": ["Dominios", "Nueva solicitud"],
   "/dominios/bandeja": ["Dominios", "Bandeja de solicitudes"],
 };

@@ -1,0 +1,269 @@
+.distribucion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+@media (min-width: 1200px) {
+  .distribucion {
+    grid-template-columns: minmax(0, 1fr) 420px;
+  }
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 28px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-grande);
+}
+
+.cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.cabecera h1,
+.cabecera h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.cabecera p {
+  margin-top: 4px;
+  color: var(--texto-suave);
+}
+
+.contenedorTabla {
+  overflow-x: auto;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.tabla th {
+  padding: 12px 14px;
+  background: var(--superficie-suave);
+  text-align: left;
+  font-weight: 600;
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+
+.tabla td {
+  padding: 12px 14px;
+  border-top: 1px solid var(--borde);
+  vertical-align: middle;
+}
+
+.tabla tbody tr {
+  cursor: pointer;
+}
+
+.tabla tbody tr:hover {
+  background: #f8fafe;
+}
+
+.tabla tbody tr.filaSeleccionada {
+  background: var(--primario-suave);
+}
+
+.sinCorte {
+  white-space: nowrap;
+}
+
+.insignia {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ACTIVO {
+  background: var(--exito-fondo);
+  color: var(--exito);
+}
+
+.SUSPENDIDO {
+  background: var(--alerta-fondo);
+  color: var(--alerta);
+}
+
+.DADO_DE_BAJA {
+  background: var(--neutro-fondo);
+  color: var(--texto-suave);
+}
+
+.aviso,
+.alertaError,
+.alertaExito {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: var(--radio);
+  line-height: 1.5;
+}
+
+.aviso {
+  background: var(--alerta-fondo);
+  border: 1px solid #f1d9a8;
+  color: var(--alerta);
+}
+
+.alertaError {
+  background: var(--error-fondo);
+  border: 1px solid var(--error-borde);
+  color: var(--error);
+}
+
+.alertaExito {
+  background: var(--exito-fondo);
+  border: 1px solid #b7e2c7;
+  color: var(--exito);
+}
+
+.vacio {
+  color: var(--texto-suave);
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 0;
+}
+
+.campo label,
+.campo legend {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.campo input[type="text"],
+.campo select {
+  height: 44px;
+  padding: 0 14px;
+  background: var(--superficie);
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio);
+}
+
+.campo input:disabled,
+.campo select:disabled {
+  background: var(--superficie-suave);
+  color: var(--texto-suave);
+}
+
+.opciones {
+  display: flex;
+  gap: 24px;
+}
+
+.opciones label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.valor {
+  padding: 16px 18px;
+  background: var(--superficie-suave);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.valor span {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 14px;
+}
+
+.valor strong {
+  display: block;
+  margin: 2px 0;
+  font-size: 24px;
+}
+
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.primario,
+.secundario,
+.peligro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 20px;
+  border-radius: var(--radio);
+  font-weight: 600;
+}
+
+.primario {
+  background: var(--primario);
+  border: 1px solid var(--primario);
+  color: #ffffff;
+}
+
+.primario:hover:not(:disabled) {
+  background: var(--primario-hover);
+}
+
+.secundario {
+  background: var(--superficie);
+  border: 1px solid var(--borde-fuerte);
+}
+
+.peligro {
+  background: var(--superficie);
+  border: 1px solid var(--error-borde);
+  color: var(--error);
+}
+
+.peligroLleno {
+  composes: peligro;
+  background: var(--error);
+  border-color: var(--error);
+  color: #ffffff;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.confirmacion {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--error-borde);
+  background: var(--error-fondo);
+  border-radius: var(--radio);
+}
