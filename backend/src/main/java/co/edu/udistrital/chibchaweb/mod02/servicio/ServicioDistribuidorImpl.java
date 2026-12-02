@@ -1,0 +1,64 @@
+package co.edu.udistrital.chibchaweb.mod02.servicio;
+
+import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirCorreo;
+import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirPatron;
+import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirTelefono;
+import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirTexto;
+
+import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
+import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCliente;
+import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
+import co.edu.udistrital.chibchaweb.mod02.dominio.RepositorioDistribuidor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.regex.Pattern;
+
+@Service
+public class ServicioDistribuidorImpl implements ServicioDistribuidor {
+
+    private static final Pattern NIT = Pattern.compile("^[0-9]{5,15}(-[0-9])?$");
+
+    private final RepositorioDistribuidor repositorioDistribuidor;
+    private final ServicioCliente servicioCliente;
+    private final Integer umbralPremium;
+
+    public ServicioDistribuidorImpl(RepositorioDistribuidor repositorioDistribuidor, ServicioCliente servicioCliente,
+                                    @Value("${chibchaweb.distribuidor.umbral-premium:100}") Integer umbralPremium) {
+        if (umbralPremium == null || umbralPremium < 0) {
+            throw new IllegalArgumentException("El umbral premium debe ser un entero mayor o igual a 0.");
+        }
+        this.repositorioDistribuidor = repositorioDistribuidor;
+        this.servicioCliente = servicioCliente;
+        this.umbralPremium = umbralPremium;
+    }
+
+    @Override
+    @Transactional
+    public Distribuidor crear(Distribuidor distribuidor) {
+        if (distribuidor == null) {
+            throw new IllegalArgumentException("El distribuidor es obligatorio.");
+        }
+        exigirPatron(distribuidor.getNumeroDocumento(), NIT,
+                "El NIT debe tener de 5 a 15 dígitos, con dígito de verificación opcional.");
+        exigirTexto(distribuidor.getRazonSocial(), 120, "La razón social es obligatoria y admite hasta 120 caracteres.");
+        exigirTexto(distribuidor.getNombreContacto(), 80,
+                "El nombre de contacto es obligatorio y admite hasta 80 caracteres.");
+        exigirCorreo(distribuidor.getCorreo());
+        exigirTelefono(distribuidor.getTelefono());
+        exigirTexto(distribuidor.getBeneficiarioCheque(), 120,
+                "El beneficiario del cheque es obligatorio y admite hasta 120 caracteres.");
+        if (distribuidor.getDireccion() == null || !distribuidor.getDireccion().esValida()) {
+            throw new IllegalArgumentException("La dirección no es válida.");
+        }
+        for (MedioPago medioPago : distribuidor.getMediosPago()) {
+            if (!medioPago.esValido()) {
+                throw new IllegalArgumentException("El medio de pago no es válido.");
+            }
+        }
+        if (repositorioDistribuidor.buscarPorNit(distribuidor.getNumeroDocumento()).isPresent()) {
+            throw new IllegalStateException("Ya existe un distribuidor con ese NIT.");
+        }
+        return repositorioDistribuidor.guardar(distribuidor);
+    }
+}

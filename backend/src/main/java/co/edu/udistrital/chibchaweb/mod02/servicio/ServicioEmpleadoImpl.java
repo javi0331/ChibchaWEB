@@ -1,5 +1,10 @@
 package co.edu.udistrital.chibchaweb.mod02.servicio;
 
+import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirCorreo;
+import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirPatron;
+import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirTelefono;
+import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirTexto;
+
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod02.dominio.AgenteSoporte;
 import co.edu.udistrital.chibchaweb.mod02.dominio.CriterioBusquedaEmpleado;
@@ -15,8 +20,6 @@ import java.util.regex.Pattern;
 public class ServicioEmpleadoImpl implements ServicioEmpleado {
 
     private static final Pattern DOCUMENTO = Pattern.compile("^[A-Za-z0-9]{5,20}$");
-    private static final Pattern CORREO = Pattern.compile("^[^@\\s]+@[^@\\s]+[.][^@\\s]+$");
-    private static final Pattern TELEFONO = Pattern.compile("^\\+[1-9][0-9]{6,14}$");
 
     private final RepositorioEmpleado repositorioEmpleado;
 
@@ -37,12 +40,8 @@ public class ServicioEmpleadoImpl implements ServicioEmpleado {
                 "El número de documento debe tener de 5 a 20 letras o números.");
         exigirTexto(empleado.getNombres(), 80, "Los nombres son obligatorios y admiten hasta 80 caracteres.");
         exigirTexto(empleado.getApellidos(), 80, "Los apellidos son obligatorios y admiten hasta 80 caracteres.");
-        exigirPatron(empleado.getCorreo(), CORREO, "El correo no tiene un formato válido.");
-        if (empleado.getCorreo().length() > 254) {
-            throw new IllegalArgumentException("El correo es demasiado largo.");
-        }
-        exigirPatron(empleado.getTelefono(), TELEFONO,
-                "El teléfono debe llevar indicativo internacional, por ejemplo +573001234567.");
+        exigirCorreo(empleado.getCorreo());
+        exigirTelefono(empleado.getTelefono());
         exigirTexto(empleado.getCargo(), 60, "El cargo es obligatorio y admite hasta 60 caracteres.");
         exigirTexto(empleado.getArea(), 60, "El área es obligatoria y admite hasta 60 caracteres.");
         if (empleado instanceof AgenteSoporte agente) {
@@ -75,17 +74,5 @@ public class ServicioEmpleadoImpl implements ServicioEmpleado {
             throw new IllegalArgumentException("El criterio de búsqueda es obligatorio.");
         }
         return repositorioEmpleado.buscarPorCriterio(criterio);
-    }
-
-    private static void exigirTexto(String valor, int maximo, String mensaje) {
-        if (valor == null || valor.isBlank() || valor.length() > maximo) {
-            throw new IllegalArgumentException(mensaje);
-        }
-    }
-
-    private static void exigirPatron(String valor, Pattern patron, String mensaje) {
-        if (valor == null || !patron.matcher(valor).matches()) {
-            throw new IllegalArgumentException(mensaje);
-        }
     }
 }
