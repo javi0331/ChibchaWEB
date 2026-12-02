@@ -5,6 +5,7 @@ import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exi
 import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirTelefono;
 import static co.edu.udistrital.chibchaweb.mod02.servicio.ValidacionesPerfil.exigirTexto;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCliente;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
@@ -12,6 +13,8 @@ import co.edu.udistrital.chibchaweb.mod02.dominio.RepositorioDistribuidor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 @Service
@@ -60,5 +63,42 @@ public class ServicioDistribuidorImpl implements ServicioDistribuidor {
             throw new IllegalStateException("Ya existe un distribuidor con ese NIT.");
         }
         return repositorioDistribuidor.guardar(distribuidor);
+    }
+
+    @Override
+    @Transactional
+    public void asociarCliente(Integer idDistribuidor, Integer idCliente) {
+        if (idCliente == null) {
+            throw new IllegalArgumentException("Indica el cliente.");
+        }
+        Distribuidor distribuidor = obtener(idDistribuidor);
+        if (!distribuidor.estaActivo()) {
+            throw new IllegalStateException("El distribuidor está inactivo.");
+        }
+        Cliente cliente = servicioCliente.buscarPorId(idCliente)
+                .orElseThrow(() -> new NoSuchElementException("El cliente no existe."));
+        if (!cliente.estaActivo()) {
+            throw new IllegalStateException("El cliente está dado de baja.");
+        }
+        Optional<Distribuidor> actual = repositorioDistribuidor.buscarPorCliente(idCliente);
+        if (actual.isPresent() && !actual.get().getId().equals(idDistribuidor)) {
+            throw new IllegalStateException("El cliente ya pertenece a la cartera de otro distribuidor.");
+        }
+        distribuidor.agregarClienteCartera(cliente);
+        repositorioDistribuidor.actualizar(distribuidor);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Distribuidor> buscarPorId(Integer idDistribuidor) {
+        return repositorioDistribuidor.buscarPorId(idDistribuidor);
+    }
+
+    private Distribuidor obtener(Integer idDistribuidor) {
+        if (idDistribuidor == null) {
+            throw new IllegalArgumentException("Indica el distribuidor.");
+        }
+        return repositorioDistribuidor.buscarPorId(idDistribuidor)
+                .orElseThrow(() -> new NoSuchElementException("El distribuidor no existe."));
     }
 }

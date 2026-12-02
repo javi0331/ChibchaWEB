@@ -9,11 +9,14 @@ import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/api/distribuidores")
@@ -23,9 +26,11 @@ public class ControladorDistribuidor {
 
     private final ServicioDistribuidor servicioDistribuidor;
     private final ServicioControlAcceso servicioControlAcceso;
+    private final TransactionTemplate transaccion;
 
     public ControladorDistribuidor(ServicioDistribuidor servicioDistribuidor,
-                                   ServicioControlAcceso servicioControlAcceso) {
+                                   ServicioControlAcceso servicioControlAcceso, TransactionTemplate transaccion) {
+        this.transaccion = transaccion;
         this.servicioDistribuidor = servicioDistribuidor;
         this.servicioControlAcceso = servicioControlAcceso;
     }
@@ -49,5 +54,14 @@ public class ControladorDistribuidor {
 
     private static String franquicia(DatosRegistroCliente.DatosTarjeta tarjeta) {
         return tarjeta.franquicia().trim().toUpperCase();
+    }
+
+    @RequierePermiso(CodigosPermiso.ASOCIAR_CLIENTES)
+    @PostMapping("/{id}/clientes")
+    public VistaDistribuidor asociarCliente(@PathVariable Integer id, @Valid @RequestBody DatosAsociacionCliente datos) {
+        servicioDistribuidor.asociarCliente(id, datos.idCliente());
+        return transaccion.execute(estado -> VistaDistribuidor.detalle(
+                servicioDistribuidor.buscarPorId(id).orElseThrow(
+                        () -> new NoSuchElementException("El distribuidor no existe."))));
     }
 }
