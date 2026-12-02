@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public class CuentaUsuario {
@@ -32,6 +33,8 @@ public class CuentaUsuario {
     private Set<Rol> roles = new LinkedHashSet<>();
 
     private List<Sesion> sesiones = new ArrayList<>();
+
+    private List<TokenRecuperacion> tokens = new ArrayList<>();
 
     protected CuentaUsuario() {
     }
@@ -91,6 +94,26 @@ public class CuentaUsuario {
         return roles.stream().anyMatch(r -> r.tienePermiso(codigoPermiso));
     }
 
+    public void agregarToken(TokenRecuperacion token) {
+        tokens.forEach(TokenRecuperacion::marcarUsado);
+        tokens.add(token);
+    }
+
+    public Optional<TokenRecuperacion> obtenerTokenVigente(String valorHash, FechaHora fecha) {
+        return tokens.stream()
+                .filter(t -> t.coincideValor(valorHash) && t.estaVigente(fecha))
+                .findFirst();
+    }
+
+    public void cambiarContrasenia(String hashContrasenia, String sal) {
+        this.hashContrasenia = hashContrasenia;
+        this.sal = sal;
+        this.intentosFallidos = 0;
+        if (estado == EstadoCuenta.BLOQUEADA) {
+            estado = EstadoCuenta.ACTIVA;
+        }
+    }
+
     public void desactivar() {
         estado = EstadoCuenta.INACTIVA;
     }
@@ -145,5 +168,9 @@ public class CuentaUsuario {
 
     public List<Sesion> getSesiones() {
         return Collections.unmodifiableList(sesiones);
+    }
+
+    public List<TokenRecuperacion> getTokens() {
+        return Collections.unmodifiableList(tokens);
     }
 }

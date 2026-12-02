@@ -33,6 +33,13 @@ public interface CuentaUsuarioJpa extends Repository<CuentaUsuario, Integer> {
     @Query("select c from CuentaUsuario c join c.sesiones s where s.identificador = :identificador")
     Optional<CuentaUsuario> buscarPorSesion(@Param("identificador") String identificador);
 
+    @Query("select c from CuentaUsuario c where exists (select t from c.tokens t where t.valorHash = :valorHash)")
+    Optional<CuentaUsuario> buscarPorToken(@Param("valorHash") String valorHash);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from CuentaUsuario c where exists (select t from c.tokens t where t.valorHash = :valorHash)")
+    Optional<CuentaUsuario> buscarPorTokenConBloqueo(@Param("valorHash") String valorHash);
+
     @Modifying
     @Query("delete from Sesion s where s.cierre is not null or s.vencimiento < :fecha")
     int eliminarSesionesInactivas(@Param("fecha") FechaHora fecha);

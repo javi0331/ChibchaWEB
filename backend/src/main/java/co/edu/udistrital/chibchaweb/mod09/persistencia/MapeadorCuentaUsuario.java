@@ -57,4 +57,14 @@ public class MapeadorCuentaUsuario implements RepositorioCuentaUsuario {
     public Optional<CuentaUsuario> buscarPorSesion(String identificador) {
         return cuentaUsuarioJpa.buscarPorSesion(identificador);
     }
+
+    @Override
+    public Optional<CuentaUsuario> buscarPorToken(String valorHash) {
+        return cuentaUsuarioJpa.buscarPorToken(valorHash);
+    }
+
+    @Override
+    public Optional<CuentaUsuario> buscarPorTokenConBloqueo(String valorHash) {
+        return cuentaUsuarioJpa.buscarPorTokenConBloqueo(valorHash);
+    }
 }

@@ -19,5 +19,9 @@ public interface RepositorioCuentaUsuario {
 
     Optional<CuentaUsuario> buscarPorSesion(String identificador);
 
+    Optional<CuentaUsuario> buscarPorToken(String valorHash);
+
+    Optional<CuentaUsuario> buscarPorTokenConBloqueo(String valorHash);
+
     Integer eliminarSesionesInactivas(FechaHora fecha);
 }

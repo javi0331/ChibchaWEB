@@ -60,7 +60,7 @@ public class ServicioControlAccesoImpl implements ServicioControlAcceso {
         });
     }
 
-    private static void validarContrasenia(String contrasenia) {
+    static void validarContrasenia(String contrasenia) {
         if (contrasenia == null || contrasenia.length() < LARGO_MINIMO_CONTRASENIA
                 || contrasenia.length() > LARGO_MAXIMO_CONTRASENIA) {
             throw new IllegalArgumentException("La contraseña debe tener entre " + LARGO_MINIMO_CONTRASENIA

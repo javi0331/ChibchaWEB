@@ -36,6 +36,20 @@ public class ControladorAutenticacion {
                 sesion.getVencimiento());
     }
 
+    @Publico
+    @PostMapping("/recuperacion")
+    public RespuestaRecuperacion solicitarRecuperacion(@Valid @RequestBody DatosSolicitudRecuperacion datos) {
+        String enlace = servicioAutenticacion.solicitarRecuperacion(datos.nombreUsuario()).orElse(null);
+        return new RespuestaRecuperacion(RespuestaRecuperacion.MENSAJE_GENERICO, enlace);
+    }
+
+    @Publico
+    @PostMapping("/restablecer")
+    public ResponseEntity<Void> restablecerContrasenia(@Valid @RequestBody DatosRestablecimiento datos) {
+        servicioAutenticacion.restablecerContrasenia(datos.token(), datos.nuevaContrasenia());
+        return ResponseEntity.noContent().build();
+    }
+
     @SoloSesion
     @PostMapping("/logout")
     public ResponseEntity<Void> cerrarSesion(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String identificador) {

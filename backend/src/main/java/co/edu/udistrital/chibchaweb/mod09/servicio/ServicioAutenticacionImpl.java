@@ -6,6 +6,7 @@ import co.edu.udistrital.chibchaweb.mod09.dominio.EstadoCuenta;
 import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioCuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Sesion;
+import co.edu.udistrital.chibchaweb.mod09.dominio.TokenRecuperacion;
 import co.edu.udistrital.chibchaweb.mod09.repositorio.FuncionHash;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -19,6 +20,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -36,6 +38,8 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
     private final Integer duracionPanelMinutos;
     private final Integer duracionPortalMinutos;
     private final Integer intentosMaximos;
+    private final Integer vigenciaRecuperacionMinutos;
+    private final String enlaceRecuperacionBase;
     private final SecureRandom aleatorio = new SecureRandom();
     private final String salSenuelo;
 
@@ -43,7 +47,9 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
                                      PlatformTransactionManager gestorTransacciones,
                                      @Value("${chibchaweb.sesion.duracion-panel-minutos}") Integer duracionPanelMinutos,
                                      @Value("${chibchaweb.sesion.duracion-portal-minutos}") Integer duracionPortalMinutos,
-                                     @Value("${chibchaweb.acceso.intentos-maximos}") Integer intentosMaximos) {
+                                     @Value("${chibchaweb.acceso.intentos-maximos}") Integer intentosMaximos,
+                                     @Value("${chibchaweb.recuperacion.vigencia-minutos}") Integer vigenciaRecuperacionMinutos,
+                                     @Value("${chibchaweb.recuperacion.enlace-base}") String enlaceRecuperacionBase) {
         this.repositorioCuenta = repositorioCuenta;
         this.funcionHash = funcionHash;
         this.transaccionLectura = new TransactionTemplate(gestorTransacciones);
@@ -52,6 +58,8 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
         this.duracionPanelMinutos = duracionPanelMinutos;
         this.duracionPortalMinutos = duracionPortalMinutos;
         this.intentosMaximos = intentosMaximos;
+        this.vigenciaRecuperacionMinutos = vigenciaRecuperacionMinutos;
+        this.enlaceRecuperacionBase = enlaceRecuperacionBase;
         this.salSenuelo = funcionHash.generarSal();
     }
 
@@ -118,6 +126,54 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
                 .filter(c -> c.getEstado() == EstadoCuenta.ACTIVA)
                 .filter(c -> c.getSesiones().stream().anyMatch(s ->
                         s.getIdentificador().equals(huella) && s.estaActiva(momento)));
+    }
+
+    @Override
+    public Optional<String> solicitarRecuperacion(String nombreUsuario) {
+        String usuario = nombreUsuario == null ? "" : nombreUsuario.trim();
+        if (usuario.isEmpty()) {
+            return Optional.empty();
+        }
+        return transaccionEscritura.execute(estado -> emitirTokenRecuperacion(usuario));
+    }
+
+    private Optional<String> emitirTokenRecuperacion(String usuario) {
+        Optional<CuentaUsuario> encontrada = repositorioCuenta.buscarPorNombreUsuarioConBloqueo(usuario)
+                .filter(c -> c.getEstado() != EstadoCuenta.INACTIVA);
+        if (encontrada.isEmpty()) {
+            return Optional.empty();
+        }
+        CuentaUsuario cuenta = encontrada.get();
+        String valor = generarToken();
+        cuenta.agregarToken(new TokenRecuperacion(huella(valor), ahora().sumarMinutos(vigenciaRecuperacionMinutos)));
+        repositorioCuenta.actualizar(cuenta);
+        return Optional.of(enlaceRecuperacionBase + "#token=" + valor);
+    }
+
+    @Override
+    public void restablecerContrasenia(String token, String nuevaContrasenia) {
+        ServicioControlAccesoImpl.validarContrasenia(nuevaContrasenia);
+        String valor = token == null ? "" : token.trim();
+        String sal = funcionHash.generarSal();
+        String hash = funcionHash.calcular(nuevaContrasenia, sal);
+        if (valor.isEmpty()) {
+            throw new IllegalArgumentException(ExcepcionAutenticacion.ENLACE_INVALIDO);
+        }
+        transaccionEscritura.executeWithoutResult(estado -> aplicarRestablecimiento(huella(valor), hash, sal));
+    }
+
+    private void aplicarRestablecimiento(String valorHash, String hash, String sal) {
+        FechaHora momento = ahora();
+        CuentaUsuario cuenta = repositorioCuenta.buscarPorTokenConBloqueo(valorHash)
+                .filter(c -> c.getEstado() != EstadoCuenta.INACTIVA)
+                .orElseThrow(() -> new IllegalArgumentException(ExcepcionAutenticacion.ENLACE_INVALIDO));
+        TokenRecuperacion token = cuenta.obtenerTokenVigente(valorHash, momento)
+                .orElseThrow(() -> new IllegalArgumentException(ExcepcionAutenticacion.ENLACE_INVALIDO));
+        token.marcarUsado();
+        cuenta.cambiarContrasenia(hash, sal);
+        List<String> abiertas = cuenta.getSesiones().stream().map(Sesion::getIdentificador).toList();
+        abiertas.forEach(identificador -> cuenta.cerrarSesion(identificador, momento));
+        repositorioCuenta.actualizar(cuenta);
     }
 
     @Scheduled(fixedDelayString = "${chibchaweb.sesion.purga-intervalo-minutos}",

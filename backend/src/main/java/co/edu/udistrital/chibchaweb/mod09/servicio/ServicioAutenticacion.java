@@ -13,4 +13,8 @@ public interface ServicioAutenticacion {
     Boolean verificarPermiso(String identificadorSesion, String codigoPermiso);
 
     Optional<CuentaUsuario> consultarSesion(String identificadorSesion);
+
+    Optional<String> solicitarRecuperacion(String nombreUsuario);
+
+    void restablecerContrasenia(String token, String nuevaContrasenia);
 }

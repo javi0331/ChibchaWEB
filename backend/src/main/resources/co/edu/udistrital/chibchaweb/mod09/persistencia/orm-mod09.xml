@@ -72,6 +72,25 @@
         </attributes>
     </entity>
 
+    <entity class="TokenRecuperacion" access="FIELD">
+        <table name="token_recuperacion"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="valorHash" optional="false">
+                <column name="valor_hash" nullable="false" unique="true" length="128"/>
+            </basic>
+            <basic name="fechaExpiracion" optional="false">
+                <column name="fecha_expiracion" nullable="false"/>
+            </basic>
+            <basic name="usado" optional="false">
+                <column name="usado" nullable="false"/>
+            </basic>
+        </attributes>
+    </entity>
+
     <entity class="CuentaUsuario" access="FIELD">
         <table name="cuenta_usuario"/>
         <attributes>
@@ -111,6 +130,12 @@
                 </join-table>
             </many-to-many>
             <one-to-many name="sesiones" orphan-removal="true">
+                <join-column name="id_cuenta" nullable="false"/>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
+            <one-to-many name="tokens" orphan-removal="true">
                 <join-column name="id_cuenta" nullable="false"/>
                 <cascade>
                     <cascade-all/>
