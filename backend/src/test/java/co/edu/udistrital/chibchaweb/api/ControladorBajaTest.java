@@ -197,6 +197,18 @@ class ControladorBajaTest {
     }
 
     @Test
+    void unClienteDadoDeBajaNoPuedeVolverAIniciarSesionYNoSeLeDiceElMotivo() throws Exception {
+        String token = crearClienteYEntrar("8000000010", "baja.diez@correo.co");
+        con(delete(RUTA_PERFIL), token, null).andExpect(status().isNoContent());
+        assertEquals("INACTIVA", jdbc.queryForObject("select estado from cuenta_usuario where nombre_usuario = ?",
+                String.class, "baja.diez@correo.co"));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("correo", "baja.diez@correo.co", "contrasenia", "Segura2026ok"))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.mensaje").value("Correo o contraseña incorrectos."));
+    }
+
+    @Test
     void losDominiosActivosImpidenLaBajaDelCliente() throws Exception {
         String token = crearClienteYEntrar("8000000007", "baja.siete@correo.co");
         int id = crearSitio(token, "condominio");

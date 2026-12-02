@@ -51,6 +51,15 @@ public class ServicioControlAccesoImpl implements ServicioControlAcceso {
         return repositorioCuenta.guardar(new CuentaUsuario(usuario, hash, sal, idTitular, tipoTitular, rol));
     }
 
+    @Override
+    @Transactional
+    public void desactivarCuenta(Integer idTitular, TipoTitular tipoTitular) {
+        repositorioCuenta.buscarPorTitular(idTitular, tipoTitular).ifPresent(cuenta -> {
+            cuenta.desactivar();
+            repositorioCuenta.actualizar(cuenta);
+        });
+    }
+
     private static void validarContrasenia(String contrasenia) {
         if (contrasenia == null || contrasenia.length() < LARGO_MINIMO_CONTRASENIA
                 || contrasenia.length() > LARGO_MAXIMO_CONTRASENIA) {

@@ -7,4 +7,6 @@ public interface ServicioControlAcceso {
 
     CuentaUsuario crearCuenta(Integer idTitular, TipoTitular tipoTitular, String nombreUsuario, String contrasenia,
                               String nombreRol);
+
+    void desactivarCuenta(Integer idTitular, TipoTitular tipoTitular);
 }

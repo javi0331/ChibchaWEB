@@ -54,14 +54,17 @@ public class CuentaUsuario {
         agregarRol(rol);
     }
 
-    public Boolean coincideContrasenia(String hashCalculado) {
-        return hashCalculado != null && MessageDigest.isEqual(
-                hashContrasenia.getBytes(StandardCharsets.UTF_8), hashCalculado.getBytes(StandardCharsets.UTF_8));
+    public Boolean coincideContrasenia(String hashCandidato) {
+        return hashCandidato != null && MessageDigest.isEqual(
+                hashContrasenia.getBytes(StandardCharsets.UTF_8), hashCandidato.getBytes(StandardCharsets.UTF_8));
     }
 
-    public void registrarIntentoFallido(Integer intentosMaximos) {
+    public void registrarIntentoFallido(Integer maximoIntentos) {
+        if (estado != EstadoCuenta.ACTIVA) {
+            return;
+        }
         intentosFallidos = intentosFallidos + 1;
-        if (intentosFallidos >= intentosMaximos) {
+        if (intentosFallidos >= maximoIntentos) {
             estado = EstadoCuenta.BLOQUEADA;
         }
     }
@@ -84,8 +87,12 @@ public class CuentaUsuario {
                 .ifPresent(s -> s.cerrar(fecha));
     }
 
-    public Boolean tienePermiso(String codigo) {
-        return roles.stream().anyMatch(r -> r.tienePermiso(codigo));
+    public Boolean tienePermiso(String codigoPermiso) {
+        return roles.stream().anyMatch(r -> r.tienePermiso(codigoPermiso));
+    }
+
+    public void desactivar() {
+        estado = EstadoCuenta.INACTIVA;
     }
 
     public void agregarRol(Rol rol) {

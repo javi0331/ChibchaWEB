@@ -4,6 +4,8 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
+import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
+import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -15,8 +17,11 @@ public class ServicioClienteImpl implements ServicioCliente {
 
     private final RepositorioCliente repositorioCliente;
     private final List<RestriccionBajaCliente> restricciones;
+    private final ServicioControlAcceso servicioControlAcceso;
 
-    public ServicioClienteImpl(RepositorioCliente repositorioCliente, List<RestriccionBajaCliente> restricciones) {
+    public ServicioClienteImpl(RepositorioCliente repositorioCliente, List<RestriccionBajaCliente> restricciones,
+                               ServicioControlAcceso servicioControlAcceso) {
+        this.servicioControlAcceso = servicioControlAcceso;
         this.repositorioCliente = repositorioCliente;
         this.restricciones = List.copyOf(restricciones);
     }
@@ -109,6 +114,7 @@ public class ServicioClienteImpl implements ServicioCliente {
         }
         cliente.darDeBaja();
         repositorioCliente.actualizar(cliente);
+        servicioControlAcceso.desactivarCuenta(idCliente, TipoTitular.CONTRATANTE);
     }
 
     private Cliente obtener(Integer idCliente) {

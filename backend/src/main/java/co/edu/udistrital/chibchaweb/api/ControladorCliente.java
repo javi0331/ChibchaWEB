@@ -34,6 +34,7 @@ public class ControladorCliente {
         this.servicioControlAcceso = servicioControlAcceso;
     }
 
+    @Publico
     @PostMapping("/registro")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional

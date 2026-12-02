@@ -5,6 +5,25 @@
                  version="3.1">
     <package>co.edu.udistrital.chibchaweb.mod09.dominio</package>
 
+    <entity class="Permiso" access="FIELD">
+        <table name="permiso"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="codigo" optional="false">
+                <column name="codigo" nullable="false" unique="true" length="60"/>
+            </basic>
+            <basic name="descripcion" optional="false">
+                <column name="descripcion" nullable="false" length="200"/>
+            </basic>
+            <basic name="modulo" optional="false" jdbc-type-code="1">
+                <column name="modulo" nullable="false" length="6"/>
+            </basic>
+        </attributes>
+    </entity>
+
     <entity class="Rol" access="FIELD">
         <table name="rol"/>
         <attributes>
@@ -22,6 +41,12 @@
                 <join-column name="id_rol_padre"/>
             </many-to-one>
             <one-to-many name="rolesHijos" mapped-by="rolPadre"/>
+            <many-to-many name="permisos" fetch="EAGER">
+                <join-table name="rol_permiso">
+                    <join-column name="id_rol"/>
+                    <inverse-join-column name="id_permiso"/>
+                </join-table>
+            </many-to-many>
         </attributes>
     </entity>
 

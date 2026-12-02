@@ -1,5 +1,6 @@
 package co.edu.udistrital.chibchaweb.mod09.persistencia;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioCuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
@@ -33,6 +34,16 @@ public class MapeadorCuentaUsuario implements RepositorioCuentaUsuario {
     @Override
     public Optional<CuentaUsuario> buscarPorNombreUsuario(String nombreUsuario) {
         return cuentaUsuarioJpa.buscarPorNombreUsuario(nombreUsuario);
+    }
+
+    @Override
+    public Optional<CuentaUsuario> buscarPorNombreUsuarioConBloqueo(String nombreUsuario) {
+        return cuentaUsuarioJpa.buscarPorNombreUsuarioConBloqueo(nombreUsuario);
+    }
+
+    @Override
+    public Integer eliminarSesionesInactivas(FechaHora fecha) {
+        return cuentaUsuarioJpa.eliminarSesionesInactivas(fecha);
     }
 
     @Override

@@ -25,21 +25,25 @@ public class ControladorAutenticacion {
         this.resolutorTitular = resolutorTitular;
     }
 
+    @Publico
     @PostMapping("/login")
     public RespuestaSesion iniciarSesion(@Valid @RequestBody DatosInicioSesion datos) {
-        Sesion sesion = servicioAutenticacion.autenticar(datos.correo(), datos.contrasenia());
+        Sesion sesion = servicioAutenticacion.autenticar(datos.correo(), datos.contrasenia())
+                .orElseThrow(() -> new ExcepcionAutenticacion(ExcepcionAutenticacion.CREDENCIALES_INCORRECTAS));
         CuentaUsuario cuenta = servicioAutenticacion.consultarSesion(sesion.getIdentificador())
                 .orElseThrow(() -> new ExcepcionAutenticacion(ExcepcionAutenticacion.SESION_INVALIDA));
         return RespuestaSesion.de(sesion.getIdentificador(), cuenta, resolutorTitular.datos(cuenta),
                 sesion.getVencimiento());
     }
 
+    @SoloSesion
     @PostMapping("/logout")
     public ResponseEntity<Void> cerrarSesion(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String identificador) {
         servicioAutenticacion.cerrarSesion(identificador);
         return ResponseEntity.noContent().build();
     }
 
+    @SoloSesion
     @GetMapping("/sesion")
     public RespuestaSesion consultarSesion(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String identificador,
                                            @RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta) {

@@ -43,6 +43,7 @@ public class ControladorSitioWeb {
         this.transaccion = transaccion;
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_SITIOS)
     @GetMapping("/mios")
     public List<VistaSitioWeb> listarMios(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta) {
         if (cuenta.getTipoTitular() != TipoTitular.CONTRATANTE) {
@@ -53,6 +54,7 @@ public class ControladorSitioWeb {
                 servicioSitioWeb.buscarPorCliente(idCliente).stream().map(VistaSitioWeb::de).toList());
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_SITIOS)
     @GetMapping("/catalogo")
     public VistaCatalogo catalogo(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta) {
         idCliente(cuenta);
@@ -60,6 +62,7 @@ public class ControladorSitioWeb {
                 VistaCatalogo.de(servicioCatalogo.listarPaquetesActivos(), servicioCatalogo.listarPlanesActivos()));
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_SITIOS)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public VistaSitioWeb registrar(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
@@ -79,6 +82,7 @@ public class ControladorSitioWeb {
         });
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_SITIOS)
     @PutMapping("/{id}")
     public VistaSitioWeb modificar(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
                                    @PathVariable Integer id, @RequestBody DatosModificacionSitioWeb datos) {
@@ -108,6 +112,7 @@ public class ControladorSitioWeb {
         });
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_SITIOS)
     @DeleteMapping("/{id}")
     public RespuestaBajaSitioWeb darDeBaja(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
                                            @PathVariable Integer id) {

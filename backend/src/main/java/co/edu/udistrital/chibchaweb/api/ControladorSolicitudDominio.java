@@ -35,9 +35,6 @@ import java.util.Set;
 @RequestMapping("/api/solicitudes-dominio")
 public class ControladorSolicitudDominio {
 
-    private static final String CLIENTE = "CLIENTE";
-    private static final String EMPLEADO = "EMPLEADO";
-    private static final String ADMINISTRADOR = "ADMINISTRADOR";
 
     private final ServicioSolicitudDominio servicioSolicitud;
     private final ServicioRegistrador servicioRegistrador;
@@ -60,6 +57,7 @@ public class ControladorSolicitudDominio {
         this.resolutorTitular = resolutorTitular;
     }
 
+    @RequierePermiso(CodigosPermiso.SOLICITAR_DOMINIO)
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public VistaSolicitudDominio registrar(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String sesion,
@@ -98,6 +96,7 @@ public class ControladorSolicitudDominio {
         return VistaSolicitudDominio.de(servicioSolicitud.registrar(solicitud));
     }
 
+    @RequierePermiso({CodigosPermiso.SOLICITAR_DOMINIO, CodigosPermiso.ENVIAR_SOLICITUD})
     @GetMapping
     public List<VistaSolicitudDominio> consultar(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String sesion,
                                                  @RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
@@ -110,18 +109,16 @@ public class ControladorSolicitudDominio {
         return servicioSolicitud.consultar(criterio, null).stream().map(VistaSolicitudDominio::de).toList();
     }
 
+    @RequierePermiso(CodigosPermiso.ENVIAR_SOLICITUD)
     @PostMapping("/{id}/envio")
     public VistaSolicitudDominio enviar(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String sesion,
                                         @RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
                                         @PathVariable Integer id) {
-        if (!servicioAutenticacion.verificarPermiso(sesion, ADMINISTRADOR)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Solo un administrador puede enviar solicitudes al registrador.");
-        }
         servicioSolicitud.enviar(id);
         return consultarUna(sesion, cuenta, id);
     }
 
+    @RequierePermiso({CodigosPermiso.SOLICITAR_DOMINIO, CodigosPermiso.ENVIAR_SOLICITUD})
     @GetMapping("/{id}")
     public VistaSolicitudDominio consultarUna(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String sesion,
                                               @RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
@@ -137,10 +134,10 @@ public class ControladorSolicitudDominio {
 
     private CriterioBusquedaSolicitud criterioPara(String sesion, CuentaUsuario cuenta, Integer pagina) {
         CriterioBusquedaSolicitud criterio = new CriterioBusquedaSolicitud(pagina);
-        if (servicioAutenticacion.verificarPermiso(sesion, ADMINISTRADOR)) {
+        if (servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.ENVIAR_SOLICITUD)) {
             return criterio;
         }
-        if (servicioAutenticacion.verificarPermiso(sesion, CLIENTE)
+        if (servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.SOLICITAR_DOMINIO)
                 && resolutorTitular.cliente(cuenta).isPresent()) {
             criterio.agregarCliente(cuenta.getIdTitular());
             return criterio;
@@ -149,13 +146,13 @@ public class ControladorSolicitudDominio {
     }
 
     private Cliente resolverSolicitante(String sesion, CuentaUsuario cuenta, Integer idCliente) {
-        if (servicioAutenticacion.verificarPermiso(sesion, CLIENTE)) {
+        if (servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.SOLICITAR_DOMINIO)) {
             Optional<Cliente> propio = resolutorTitular.cliente(cuenta);
             if (propio.isPresent()) {
                 return propio.get();
             }
         }
-        if (servicioAutenticacion.verificarPermiso(sesion, EMPLEADO)) {
+        if (servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.ENVIAR_SOLICITUD)) {
             if (idCliente == null) {
                 throw new IllegalArgumentException("Indica el cliente a nombre de quien se registra la solicitud.");
             }

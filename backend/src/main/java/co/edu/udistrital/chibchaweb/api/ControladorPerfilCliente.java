@@ -39,12 +39,14 @@ public class ControladorPerfilCliente {
         this.transaccion = transaccion;
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_PERFIL_PROPIO)
     @GetMapping
     public VistaPerfilCliente consultar(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta) {
         Integer idCliente = idCliente(cuenta);
         return transaccion.execute(estado -> VistaPerfilCliente.de(cargar(idCliente)));
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_PERFIL_PROPIO)
     @PutMapping("/datos")
     public VistaPerfilCliente actualizarDatos(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
                                               @Valid @RequestBody DatosPerfilCliente datos) {
@@ -57,6 +59,7 @@ public class ControladorPerfilCliente {
         });
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_PERFIL_PROPIO)
     @PutMapping("/direccion")
     public VistaPerfilCliente actualizarDireccion(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
                                                   @Valid @RequestBody DatosRegistroCliente.DatosDireccion datos) {
@@ -69,6 +72,7 @@ public class ControladorPerfilCliente {
         });
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_PERFIL_PROPIO)
     @PostMapping("/tarjetas")
     @ResponseStatus(HttpStatus.CREATED)
     public VistaPerfilCliente agregarTarjeta(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
@@ -79,6 +83,7 @@ public class ControladorPerfilCliente {
         return consultar(cuenta);
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_PERFIL_PROPIO)
     @DeleteMapping("/tarjetas/{idTarjeta}")
     public VistaPerfilCliente retirarTarjeta(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
                                              @PathVariable Integer idTarjeta) {
@@ -86,10 +91,12 @@ public class ControladorPerfilCliente {
         return consultar(cuenta);
     }
 
+    @RequierePermiso(CodigosPermiso.GESTIONAR_PERFIL_PROPIO)
     @DeleteMapping
     public ResponseEntity<Void> darDeBaja(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
                                           @RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String sesion) {
-        servicioCliente.darDeBaja(idCliente(cuenta));
+        Integer idCliente = idCliente(cuenta);
+        servicioCliente.darDeBaja(idCliente);
         servicioAutenticacion.cerrarSesion(sesion);
         return ResponseEntity.noContent().build();
     }

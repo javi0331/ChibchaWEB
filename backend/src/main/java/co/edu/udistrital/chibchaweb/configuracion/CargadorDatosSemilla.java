@@ -25,6 +25,7 @@ import co.edu.udistrital.chibchaweb.mod05.dominio.TipoSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.repositorio.RepositorioRegistrador;
 import co.edu.udistrital.chibchaweb.mod05.repositorio.RepositorioSolicitudDominio;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.dominio.Permiso;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
 import co.edu.udistrital.chibchaweb.mod09.repositorio.FuncionHash;
 import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioCuentaUsuario;
@@ -33,6 +34,9 @@ import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
+import jakarta.persistence.EntityManager;
+import java.util.HashMap;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -58,12 +62,14 @@ public class CargadorDatosSemilla implements ApplicationRunner {
     private final RepositorioRegistrador repositorioRegistrador;
     private final RepositorioSolicitudDominio repositorioSolicitud;
     private final FuncionHash funcionHash;
+    private final EntityManager entityManager;
 
     public CargadorDatosSemilla(RepositorioRol repositorioRol, RepositorioCuentaUsuario repositorioCuenta,
                                 RepositorioCliente repositorioCliente, RepositorioEmpleado repositorioEmpleado,
                                 RepositorioPaqueteHosting repositorioPaquete, RepositorioPlanPago repositorioPlan,
                                 RepositorioSitioWeb repositorioSitioWeb, RepositorioRegistrador repositorioRegistrador,
-                                RepositorioSolicitudDominio repositorioSolicitud, FuncionHash funcionHash) {
+                                RepositorioSolicitudDominio repositorioSolicitud, FuncionHash funcionHash,
+                                EntityManager entityManager) {
         this.repositorioRol = repositorioRol;
         this.repositorioCuenta = repositorioCuenta;
         this.repositorioCliente = repositorioCliente;
@@ -74,6 +80,7 @@ public class CargadorDatosSemilla implements ApplicationRunner {
         this.repositorioRegistrador = repositorioRegistrador;
         this.repositorioSolicitud = repositorioSolicitud;
         this.funcionHash = funcionHash;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -83,14 +90,19 @@ public class CargadorDatosSemilla implements ApplicationRunner {
             LOG.info("Datos semilla ya cargados; no se modifican.");
             return;
         }
-        Rol contratante = repositorioRol.guardar(new Rol("CONTRATANTE", "Común a clientes y distribuidores", null));
-        Rol cliente = repositorioRol.guardar(new Rol("CLIENTE", "Perfil propio y sitios web", contratante));
-        repositorioRol.guardar(new Rol("DISTRIBUIDOR", "Cartera de clientes y comisiones", contratante));
-        Rol empleado = repositorioRol.guardar(new Rol("EMPLEADO", "Perfiles, consultas y solicitudes de dominio", null));
-        repositorioRol.guardar(new Rol("AGENTE_SOPORTE", "Atención y escalamiento de tickets", empleado));
-        repositorioRol.guardar(new Rol("RESPONSABLE_FINANCIERO", "Cobros, liquidaciones y cheques", empleado));
-        Rol administrador = repositorioRol.guardar(new Rol("ADMINISTRADOR",
-                "Seguridad, empleados, catálogo y migración", empleado));
+        Map<String, Permiso> permisos = new HashMap<>();
+        for (Permiso permiso : SemillaPermisos.permisos()) {
+            entityManager.persist(permiso);
+            permisos.put(permiso.getCodigo(), permiso);
+        }
+        Rol contratante = guardarRol("CONTRATANTE", "Común a clientes y distribuidores", null, permisos);
+        Rol cliente = guardarRol("CLIENTE", "Perfil propio y sitios web", contratante, permisos);
+        guardarRol("DISTRIBUIDOR", "Cartera de clientes y comisiones", contratante, permisos);
+        Rol empleado = guardarRol("EMPLEADO", "Perfiles, consultas y solicitudes de dominio", null, permisos);
+        guardarRol("AGENTE_SOPORTE", "Atención y escalamiento de tickets", empleado, permisos);
+        guardarRol("RESPONSABLE_FINANCIERO", "Cobros, liquidaciones y cheques", empleado, permisos);
+        Rol administrador = guardarRol("ADMINISTRADOR", "Seguridad, empleados, catálogo y migración", empleado,
+                permisos);
 
         PlanPago[] planes = {
             repositorioPlan.guardar(new PlanPago("Mensual", 1)),
@@ -168,7 +180,15 @@ public class CargadorDatosSemilla implements ApplicationRunner {
                 fechaHora(2026, 10, 15, 14, 2));
         repositorioSolicitud.guardar(aprobada);
 
-        LOG.info("Datos semilla cargados: 7 roles, 2 cuentas, 2 registradores, 3 solicitudes.");
+        LOG.info("Datos semilla cargados: 7 roles, 31 permisos, 2 cuentas, 2 registradores, 3 solicitudes.");
+    }
+
+    private Rol guardarRol(String nombre, String descripcion, Rol padre, Map<String, Permiso> permisos) {
+        Rol rol = new Rol(nombre, descripcion, padre);
+        for (String codigo : SemillaPermisos.POR_ROL.get(nombre)) {
+            rol.agregarPermiso(permisos.get(codigo));
+        }
+        return repositorioRol.guardar(rol);
     }
 
     private CuentaUsuario crearCuenta(String correo, Integer idTitular, TipoTitular tipoTitular, Rol rol) {

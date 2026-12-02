@@ -17,6 +17,7 @@ public class ControladorRegistrador {
         this.servicioRegistrador = servicioRegistrador;
     }
 
+    @RequierePermiso({CodigosPermiso.SOLICITAR_DOMINIO, CodigosPermiso.GESTIONAR_REGISTRADORES})
     @GetMapping
     public List<VistaRegistrador> listar(@RequestParam(required = false) String extension) {
         var registradores = extension == null || extension.isBlank()

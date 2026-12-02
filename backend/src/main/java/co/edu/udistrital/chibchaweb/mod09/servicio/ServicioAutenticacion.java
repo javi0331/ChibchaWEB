@@ -6,7 +6,7 @@ import java.util.Optional;
 
 public interface ServicioAutenticacion {
 
-    Sesion autenticar(String nombreUsuario, String contrasenia);
+    Optional<Sesion> autenticar(String nombreUsuario, String contrasenia);
 
     void cerrarSesion(String identificadorSesion);
 

@@ -25,6 +25,8 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
+import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
+import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,11 +35,13 @@ class ServicioClienteImplTest {
 
     private RepositorioCliente repositorio;
     private ServicioClienteImpl servicio;
+    private ServicioControlAcceso controlAcceso;
 
     @BeforeEach
     void preparar() {
         repositorio = mock(RepositorioCliente.class);
-        servicio = new ServicioClienteImpl(repositorio, java.util.List.of());
+        controlAcceso = mock(ServicioControlAcceso.class);
+        servicio = new ServicioClienteImpl(repositorio, java.util.List.of(), controlAcceso);
         when(repositorio.buscarPorDocumento(any(), any())).thenReturn(Optional.empty());
         when(repositorio.guardar(any())).thenAnswer(i -> i.getArgument(0));
     }
@@ -169,7 +173,7 @@ class ServicioClienteImplTest {
     }
 
     private ServicioClienteImpl servicioCon(RestriccionBajaCliente... restricciones) {
-        return new ServicioClienteImpl(repositorio, java.util.List.of(restricciones));
+        return new ServicioClienteImpl(repositorio, java.util.List.of(restricciones), controlAcceso);
     }
 
     @Test
@@ -181,6 +185,7 @@ class ServicioClienteImplTest {
         assertEquals(EstadoContratante.INACTIVO, c.getEstado());
         assertTrue(c.getMediosPago().isEmpty());
         verify(libre).obtenerImpedimento(7);
+        verify(controlAcceso).desactivarCuenta(7, TipoTitular.CONTRATANTE);
         verify(repositorio).actualizar(c);
     }
 
@@ -201,6 +206,7 @@ class ServicioClienteImplTest {
         assertEquals(EstadoContratante.ACTIVO, c.getEstado());
         assertEquals(1, c.getMediosPago().size());
         verify(repositorio, never()).actualizar(any());
+        verify(controlAcceso, never()).desactivarCuenta(any(), any());
     }
 
     @Test
