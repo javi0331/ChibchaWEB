@@ -2,6 +2,8 @@ package co.edu.udistrital.chibchaweb.mod04.persistencia;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
@@ -14,6 +16,10 @@ public interface OrdenCobroJpa extends Repository<OrdenCobro, Integer> {
 
     @Query("select distinct o from OrdenCobro o left join fetch o.pagos where o.id = :id")
     Optional<OrdenCobro> buscarPorId(@Param("id") Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from OrdenCobro o where o.id = :id")
+    Optional<OrdenCobro> buscarPorIdParaActualizar(@Param("id") Integer id);
 
     @Query("select distinct o from OrdenCobro o left join fetch o.pagos where o.estado = co.edu.udistrital.chibchaweb.mod04.dominio.EstadoOrdenCobro.PENDIENTE order by o.fechaGeneracion asc, o.id asc")
     List<OrdenCobro> buscarPendientes();

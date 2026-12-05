@@ -12,6 +12,8 @@ public interface RepositorioOrdenCobro {
 
     Optional<OrdenCobro> buscarPorId(Integer id);
 
+    Optional<OrdenCobro> buscarPorIdParaActualizar(Integer id);
+
     List<OrdenCobro> buscarPendientes();
 
     Optional<OrdenCobro> buscarPorReferenciaPago(String referencia);

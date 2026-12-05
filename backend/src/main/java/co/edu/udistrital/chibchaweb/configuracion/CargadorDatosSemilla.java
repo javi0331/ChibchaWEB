@@ -98,6 +98,48 @@ public class CargadorDatosSemilla implements ApplicationRunner {
             cargarBase();
         }
         cargarDistribuidores();
+        cargarDemoCobro();
+    }
+
+    private void cargarDemoCobro() {
+        if (repositorioCliente.buscarPorDocumento(TipoDocumento.CC, "1052000001").isPresent()) {
+            return;
+        }
+        Rol rolCliente = repositorioRol.buscarPorNombre("CLIENTE").orElseThrow();
+        Rol rolFinanciero = repositorioRol.buscarPorNombre("RESPONSABLE_FINANCIERO").orElseThrow();
+        PlanPago mensual = repositorioPlan.listarActivos().stream()
+                .filter(plan -> plan.getNombre().equals("Mensual")).findFirst().orElseThrow();
+        PaqueteHosting plata = repositorioPaquete.listarActivos().stream()
+                .filter(paquete -> paquete.getNombre().equals("Chibcha-Plata")).findFirst().orElseThrow();
+        int anioVencimiento = FechaHora.ahora().getFecha().getAnio() + 3;
+        Direccion direccion = new Direccion("Carrera 15 # 85-20", "Bogotá", "Cundinamarca", "110221", "CO");
+        Cliente aprobado = guardarClienteDemo("1052000001", "Pedro", "Aprobado", "pedro.aprobado@correo.co",
+                new TarjetaVisa("4111111111111111", "PEDRO APROBADO", 12, anioVencimiento), direccion, "tiendapedro",
+                plata, mensual, rolCliente);
+        Cliente rechazado = guardarClienteDemo("1052000002", "Marta", "Rechazada", "marta.rechazada@correo.co",
+                new TarjetaVisa("4000000000000002", "MARTA RECHAZADA", 12, anioVencimiento), direccion, "tiendamarta",
+                plata, mensual, rolCliente);
+        Empleado financiera = repositorioEmpleado.guardar(new Empleado(TipoDocumento.CC, "1057000002", "Sofía",
+                "Rincón", "sofia.rincon@chibchaweb.com", "+573105550000", "Analista financiera", "Financiera",
+                new Fecha(2025, 6, 2)));
+        repositorioCuenta.guardar(crearCuenta(financiera.getCorreo(), financiera.getId(), TipoTitular.EMPLEADO,
+                rolFinanciero));
+        LOG.info("Datos semilla de cobro cargados: clientes {} (VISA 1111) y {} (VISA 0002) con sitio y cuenta, "
+                + "y una cuenta financiera.", aprobado.getCorreo(), rechazado.getCorreo());
+    }
+
+    private Cliente guardarClienteDemo(String documento, String nombres, String apellidos, String correo,
+                                       TarjetaVisa tarjeta, Direccion direccion, String sitio, PaqueteHosting paquete,
+                                       PlanPago plan, Rol rolCliente) {
+        Cliente cliente = repositorioCliente.guardar(new Cliente(TipoDocumento.CC, documento, nombres, apellidos,
+                correo, "+573002223344", direccion, tarjeta,
+                new AutorizacionTratamientoDatos("2026.1", fechaHora(2026, 11, 1, 10, 0))));
+        SitioWeb nuevo = new SitioWeb(sitio, Plataforma.UNIX, paquete, plan, new Fecha(2026, 11, 1));
+        cliente.agregarSitioWeb(nuevo);
+        repositorioSitioWeb.guardar(nuevo);
+        repositorioCuenta.guardar(crearCuenta(cliente.getCorreo(), cliente.getId(), TipoTitular.CONTRATANTE,
+                rolCliente));
+        return cliente;
     }
 
     private void cargarDistribuidores() {

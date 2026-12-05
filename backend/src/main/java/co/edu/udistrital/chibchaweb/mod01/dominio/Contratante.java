@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 
 public abstract class Contratante {
 
@@ -72,6 +73,10 @@ public abstract class Contratante {
             throw new IllegalStateException("No puedes retirar el único medio de pago de un perfil activo.");
         }
         mediosPago.remove(medio);
+    }
+
+    public Optional<MedioPago> obtenerMedioPagoVigente() {
+        return mediosPago.stream().filter(MedioPago::esValido).findFirst();
     }
 
     private void incorporarMedioPago(MedioPago medioPago) {

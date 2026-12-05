@@ -12,6 +12,10 @@ public interface ServicioCobro {
 
     Integer generarOrdenesDelCiclo(Fecha fecha);
 
+    Integer cobrarPendientes(Fecha fecha);
+
+    Optional<Pago> cobrarOrden(Integer idOrden);
+
     Optional<OrdenCobro> buscarOrdenPorId(Integer idOrden);
 
     List<OrdenCobro> consultarOrdenes(Integer idPagador, Periodo periodo);

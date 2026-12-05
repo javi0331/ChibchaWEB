@@ -38,6 +38,11 @@ public class MapeadorOrdenCobro implements RepositorioOrdenCobro {
     }
 
     @Override
+    public Optional<OrdenCobro> buscarPorIdParaActualizar(Integer id) {
+        return ordenJpa.buscarPorIdParaActualizar(id);
+    }
+
+    @Override
     public List<OrdenCobro> buscarPendientes() {
         return ordenJpa.buscarPendientes();
     }

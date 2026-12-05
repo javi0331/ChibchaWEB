@@ -2,6 +2,7 @@ package co.edu.udistrital.chibchaweb.mod01.dominio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 import java.util.NoSuchElementException;
@@ -23,6 +24,23 @@ class ContratanteMediosPagoTest {
         Field campo = MedioPago.class.getDeclaredField("id");
         campo.setAccessible(true);
         campo.set(medio, id);
+    }
+
+    @Test
+    void elMedioVigenteEsElPrimeroValidoYEstaVacioSiVencieron() {
+        Cliente cliente = cliente();
+        cliente.agregarMedioPago(tarjeta("4012888888881881"));
+        assertEquals("**** 1111", ((TarjetaCredito) cliente.obtenerMedioPagoVigente().orElseThrow())
+                .obtenerNumeroEnmascarado());
+
+        int anioPasado = FechaHora.ahora().getFecha().getAnio() - 1;
+        Cliente vencido = new Cliente(TipoDocumento.CC, "1020304051", "Pedro", "Gomez", "pedro@correo.co",
+                "+573001234567", new Direccion("Carrera 7 # 40-62", "Bogota", "Cundinamarca", "110111", "CO"),
+                new TarjetaVisa("4111111111111111", "PEDRO GOMEZ", 12, anioPasado),
+                new AutorizacionTratamientoDatos("2026.1", FechaHora.ahora()));
+        assertTrue(vencido.obtenerMedioPagoVigente().isEmpty());
+        vencido.darDeBaja();
+        assertTrue(vencido.obtenerMedioPagoVigente().isEmpty());
     }
 
     @Test

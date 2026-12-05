@@ -3,6 +3,7 @@ package co.edu.udistrital.chibchaweb.api;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
+import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
 import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
@@ -39,6 +40,27 @@ public class ControladorCobro {
     public RespuestaCicloCobro generarCiclo(@RequestParam(required = false) String fecha) {
         Fecha fechaCiclo = fecha == null || fecha.isBlank() ? FechaHora.ahora().getFecha() : convertirFecha(fecha);
         return new RespuestaCicloCobro(fechaCiclo.toString(), servicioCobro.generarOrdenesDelCiclo(fechaCiclo));
+    }
+
+    @RequierePermiso(CodigosPermiso.COBRAR)
+    @PostMapping("/cobros/cobrar")
+    public RespuestaCobroPendientes cobrarPendientes(@RequestParam(required = false) String fecha) {
+        Fecha fechaCobro = fecha == null || fecha.isBlank() ? FechaHora.ahora().getFecha() : convertirFecha(fecha);
+        return new RespuestaCobroPendientes(fechaCobro.toString(), servicioCobro.cobrarPendientes(fechaCobro));
+    }
+
+    @RequierePermiso(CodigosPermiso.COBRAR)
+    @PostMapping("/ordenes-cobro/{id}/cobrar")
+    public VistaPago cobrarUna(@PathVariable Integer id) {
+        OrdenCobro orden = servicioCobro.buscarOrdenPorId(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADA));
+        if (!orden.estaPendiente()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La orden ya no está pendiente de cobro.");
+        }
+        return servicioCobro.cobrarOrden(id)
+                .map(VistaPago::de)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "El pagador no tiene una tarjeta vigente para el cobro."));
     }
 
     @RequierePermiso({CodigosPermiso.CONSULTAR_PAGOS, CodigosPermiso.COBRAR})

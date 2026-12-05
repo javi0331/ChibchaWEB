@@ -39,6 +39,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class ServicioCobroImplTest {
 
@@ -57,6 +59,10 @@ class ServicioCobroImplTest {
     private int siguiente;
     private int siguienteIdSitio;
 
+    private static TransactionTemplate plantilla() {
+        return new TransactionTemplate(mock(PlatformTransactionManager.class));
+    }
+
     @BeforeEach
     void preparar() {
         guardadas = new ArrayList<>();
@@ -67,7 +73,7 @@ class ServicioCobroImplTest {
         servicioSitioWeb = mock(ServicioSitioWeb.class);
         servicioDistribuidor = mock(ServicioDistribuidor.class);
         pasarela = mock(PasarelaPago.class);
-        servicio = new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, pasarela, 15, true);
+        servicio = new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, pasarela, plantilla(), 15, true);
 
         when(repositorio.siguienteNumero()).thenAnswer(i -> String.format("OC-2026-%06d", siguiente++));
         when(repositorio.guardar(any())).thenAnswer(i -> {
@@ -258,7 +264,7 @@ class ServicioCobroImplTest {
 
     @Test
     void laTareaProgramadaGeneraSoloSiLaProgramacionEstaActiva() {
-        ServicioCobroImpl apagado = new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, pasarela, 15, false);
+        ServicioCobroImpl apagado = new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, pasarela, plantilla(), 15, false);
         apagado.ejecutarCicloProgramado();
         verify(servicioSitioWeb, never()).listarPorCobrar(any());
         servicio.ejecutarCicloProgramado();
@@ -268,7 +274,7 @@ class ServicioCobroImplTest {
     @Test
     void elPlazoDePagoDebeSerPositivo() {
         assertThrows(IllegalArgumentException.class,
-                () -> new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, pasarela, 0, true));
+                () -> new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, pasarela, plantilla(), 0, true));
     }
 
     private OrdenCobro ordenConIntento(String referencia) {

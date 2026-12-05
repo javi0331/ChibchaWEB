@@ -5,6 +5,10 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaCredito;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaDiners;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaMastercard;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
@@ -21,6 +25,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -28,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class ServicioCobroImpl implements ServicioCobro {
@@ -35,17 +41,23 @@ public class ServicioCobroImpl implements ServicioCobro {
     private static final Logger REGISTRO = LoggerFactory.getLogger(ServicioCobroImpl.class);
     private static final String PREFIJO_ORDEN = "OC-";
     private static final String PREFIJO_COMPROBANTE = "CP-";
+    private static final String PREFIJO_REFERENCIA = "PG-";
     private static final Periodo TODO_EL_TIEMPO = new Periodo(new Fecha(2000, 1, 1), new Fecha(9999, 12, 31));
 
     private final RepositorioOrdenCobro repositorioOrdenCobro;
     private final ServicioSitioWeb servicioSitioWeb;
     private final ServicioDistribuidor servicioDistribuidor;
     private final PasarelaPago pasarelaPago;
+    private final TransactionTemplate transaccion;
     private final Integer diasPlazoPago;
     private final Boolean programacionActiva;
 
+    private record IntentoCobro(Pago pago, TarjetaCredito tarjeta, Dinero monto, boolean nuevo) {
+    }
+
     public ServicioCobroImpl(RepositorioOrdenCobro repositorioOrdenCobro, ServicioSitioWeb servicioSitioWeb,
                              ServicioDistribuidor servicioDistribuidor, PasarelaPago pasarelaPago,
+                             TransactionTemplate transaccion,
                              @Value("${chibchaweb.cobro.dias-plazo-pago:15}") Integer diasPlazoPago,
                              @Value("${chibchaweb.cobro.programacion-activa:true}") Boolean programacionActiva) {
         if (diasPlazoPago == null || diasPlazoPago < 1) {
@@ -55,6 +67,7 @@ public class ServicioCobroImpl implements ServicioCobro {
         this.servicioSitioWeb = servicioSitioWeb;
         this.servicioDistribuidor = servicioDistribuidor;
         this.pasarelaPago = pasarelaPago;
+        this.transaccion = transaccion;
         this.diasPlazoPago = diasPlazoPago;
         this.programacionActiva = programacionActiva;
     }
@@ -128,6 +141,101 @@ public class ServicioCobroImpl implements ServicioCobro {
             }
         }
         return generadas;
+    }
+
+    @Scheduled(cron = "${chibchaweb.cobro.cron-cobro:0 0 4 * * *}", zone = "America/Bogota")
+    public void ejecutarCobroProgramado() {
+        if (!programacionActiva) {
+            return;
+        }
+        Integer pagadas = cobrarPendientes(FechaHora.ahora().getFecha());
+        REGISTRO.info("Cobro programado: {} órdenes pagadas.", pagadas);
+    }
+
+    @Override
+    public Integer cobrarPendientes(Fecha fecha) {
+        if (fecha == null) {
+            throw new IllegalArgumentException("Indica la fecha del cobro.");
+        }
+        List<Integer> ids = transaccion.execute(estado -> repositorioOrdenCobro.buscarPendientes().stream()
+                .filter(orden -> !fecha.esAnterior(orden.getFechaGeneracion()))
+                .map(OrdenCobro::getId)
+                .toList());
+        int pagadas = 0;
+        for (Integer id : ids) {
+            try {
+                Optional<Pago> pago = cobrarOrden(id);
+                if (pago.isPresent() && pago.get().estaAprobado()) {
+                    pagadas++;
+                }
+            } catch (RuntimeException e) {
+                REGISTRO.warn("No se pudo cobrar la orden con id {}: {}.", id, e.getClass().getSimpleName());
+            }
+        }
+        return pagadas;
+    }
+
+    @Override
+    public Optional<Pago> cobrarOrden(Integer idOrden) {
+        if (idOrden == null) {
+            throw new IllegalArgumentException("Indica la orden de cobro.");
+        }
+        Optional<IntentoCobro> intento = transaccion.execute(estado -> prepararIntento(idOrden));
+        if (intento.isEmpty()) {
+            return Optional.empty();
+        }
+        IntentoCobro preparado = intento.get();
+        if (!preparado.nuevo()) {
+            return Optional.of(preparado.pago());
+        }
+        String referencia = preparado.pago().getReferenciaTransaccion();
+        RespuestaPasarela respuesta;
+        try {
+            respuesta = pasarelaPago.cargar(preparado.tarjeta(), preparado.monto(), referencia);
+        } catch (RuntimeException e) {
+            REGISTRO.warn("La pasarela no respondió al cobro {}; queda EN_VERIFICACION ({}).", referencia,
+                    e.getClass().getSimpleName());
+            return Optional.of(preparado.pago());
+        }
+        Pago resultado = transaccion.execute(estado -> {
+            registrarResultado(referencia, respuesta);
+            return ordenDelPago(referencia).buscarPago(referencia);
+        });
+        REGISTRO.info("Cobro {} resultó {}.", referencia, resultado.getEstado());
+        return Optional.of(resultado);
+    }
+
+    private Optional<IntentoCobro> prepararIntento(Integer idOrden) {
+        OrdenCobro orden = repositorioOrdenCobro.buscarPorIdParaActualizar(idOrden)
+                .orElseThrow(() -> new NoSuchElementException("No encontramos esa orden de cobro."));
+        if (!orden.estaPendiente()) {
+            return Optional.empty();
+        }
+        Optional<Pago> enVerificacion = orden.getPagos().stream()
+                .filter(pago -> pago.getEstado() == EstadoPago.EN_VERIFICACION)
+                .findFirst();
+        if (enVerificacion.isPresent()) {
+            return Optional.of(new IntentoCobro(enVerificacion.get(), null, null, false));
+        }
+        Optional<TarjetaCredito> tarjeta = orden.getPagador().obtenerMedioPagoVigente()
+                .filter(TarjetaCredito.class::isInstance)
+                .map(TarjetaCredito.class::cast);
+        if (tarjeta.isEmpty()) {
+            return Optional.empty();
+        }
+        Dinero monto = orden.calcularTotal();
+        String referencia = PREFIJO_REFERENCIA + UUID.randomUUID().toString().replace("-", "");
+        Pago pago = new Pago(monto, descripcionDe(tarjeta.get()), referencia, FechaHora.ahora());
+        orden.registrarIntento(pago);
+        repositorioOrdenCobro.actualizar(orden);
+        return Optional.of(new IntentoCobro(pago, tarjeta.get(), monto, true));
+    }
+
+    private static String descripcionDe(TarjetaCredito tarjeta) {
+        String franquicia = tarjeta instanceof TarjetaVisa ? "VISA"
+                : tarjeta instanceof TarjetaMastercard ? "MASTERCARD"
+                : tarjeta instanceof TarjetaDiners ? "DINERS" : "TARJETA";
+        return franquicia + " " + tarjeta.obtenerNumeroEnmascarado();
     }
 
     @Override
