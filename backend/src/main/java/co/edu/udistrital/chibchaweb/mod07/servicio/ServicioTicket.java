@@ -17,4 +17,8 @@ public interface ServicioTicket {
     void registrarSeguimiento(Integer idTicket, SeguimientoTicket seguimiento);
 
     void registrarSeguimiento(Integer idTicket, SeguimientoTicket seguimiento, Integer idAgenteSolicitante);
+
+    void cerrar(Integer idTicket, String solucion);
+
+    void cerrar(Integer idTicket, String solucion, Integer idAgenteSolicitante);
 }

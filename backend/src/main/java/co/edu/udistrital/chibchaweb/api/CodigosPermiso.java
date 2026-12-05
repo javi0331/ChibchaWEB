@@ -20,6 +20,7 @@ public final class CodigosPermiso {
     public static final String CONSULTAR_TICKETS = "MOD07.CONSULTAR_TICKETS";
     public static final String ATENDER_TICKET = "MOD07.ATENDER";
     public static final String ESCALAR_TICKET = "MOD07.ESCALAR";
+    public static final String CERRAR_TICKET = "MOD07.CERRAR";
     public static final String ASIGNAR_NIVEL = "MOD07.ASIGNAR_NIVEL";
 
     private CodigosPermiso() {

@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod07.servicio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -190,5 +191,45 @@ class ServicioTicketImplTest {
                 () -> servicio.registrarSeguimiento(99, nota(TipoSeguimiento.ACCION), 5));
         assertTrue(ticket.getSeguimientos().isEmpty());
         assertTrue(enCola.getSeguimientos().isEmpty());
+    }
+
+    @Test
+    void cierraElTicketConLaSolucionLaFechaYElSeguimientoDeCierre() {
+        AgenteSoporte agente = agente(5);
+        Ticket ticket = ticketAsignadoA(agente);
+        servicio.cerrar(9, "  Se corrigio el registro MX  ", 5);
+        assertEquals(EstadoTicket.CERRADO, ticket.getEstado());
+        assertEquals("Se corrigio el registro MX", ticket.getSolucion());
+        assertNotNull(ticket.getFechaCierre());
+        assertEquals(1, ticket.getSeguimientos().size());
+        assertEquals(TipoSeguimiento.CIERRE, ticket.getSeguimientos().get(0).getTipo());
+        assertEquals(agente.getCorreo(), ticket.getSeguimientos().get(0).getRegistradoPor());
+        verify(repositorioTicket).actualizar(ticket);
+    }
+
+    @Test
+    void cerrarExigeSolucionYNoSeCierraDosVeces() {
+        Ticket ticket = ticketAsignadoA(agente(5));
+        assertThrows(IllegalArgumentException.class, () -> servicio.cerrar(9, null));
+        assertThrows(IllegalArgumentException.class, () -> servicio.cerrar(9, "   "));
+        assertThrows(IllegalArgumentException.class, () -> servicio.cerrar(9, "a".repeat(2001)));
+        assertEquals(EstadoTicket.ASIGNADO, ticket.getEstado());
+        servicio.cerrar(9, "Resuelto");
+        assertThrows(IllegalStateException.class, () -> servicio.cerrar(9, "Otra solucion"));
+        assertThrows(IllegalStateException.class, () -> servicio.cerrar(9, "Otra solucion", 5));
+        assertEquals("Resuelto", ticket.getSolucion());
+        assertEquals(1, ticket.getSeguimientos().size());
+    }
+
+    @Test
+    void cerrarRechazaAlAgenteAjenoAlTicketSinAgenteOInexistente() {
+        Ticket ticket = ticketAsignadoA(agente(5));
+        assertThrows(IllegalStateException.class, () -> servicio.cerrar(9, "Resuelto", 6));
+        Ticket enCola = ticket();
+        when(repositorioTicket.buscarPorIdParaActualizar(10)).thenReturn(Optional.of(enCola));
+        assertThrows(IllegalStateException.class, () -> servicio.cerrar(10, "Resuelto", 5));
+        assertThrows(NoSuchElementException.class, () -> servicio.cerrar(99, "Resuelto", 5));
+        assertEquals(EstadoTicket.ASIGNADO, ticket.getEstado());
+        assertEquals(EstadoTicket.ABIERTO, enCola.getEstado());
     }
 }

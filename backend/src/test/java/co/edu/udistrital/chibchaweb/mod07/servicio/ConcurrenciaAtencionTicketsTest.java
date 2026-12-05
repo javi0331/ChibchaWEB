@@ -109,6 +109,34 @@ class ConcurrenciaAtencionTicketsTest {
         assertEquals(HILOS, ticket.getSeguimientos().size());
     }
 
+    @Test
+    void cierresSimultaneosSoloCierranUnaVez() throws Exception {
+        AgenteSoporte agente = agenteEnNivel("N1", "9450000");
+        int idTicket = radicarEnCorreo().getId();
+
+        int exitosos = 0;
+        int rechazados = 0;
+        for (Future<Void> resultado : this.<Void>lanzar(() -> {
+            servicioTicket.cerrar(idTicket, "Se corrigio el registro MX", agente.getId());
+            return null;
+        })) {
+            try {
+                resultado.get(60, TimeUnit.SECONDS);
+                exitosos++;
+            } catch (ExecutionException e) {
+                assertEquals(IllegalStateException.class, e.getCause().getClass());
+                rechazados++;
+            }
+        }
+
+        Ticket ticket = repositorioTicket.buscarPorId(idTicket).orElseThrow();
+        assertEquals(1, exitosos);
+        assertEquals(HILOS - 1, rechazados);
+        assertEquals(1, ticket.getSeguimientos().size());
+        assertEquals(TipoSeguimiento.CIERRE, ticket.getSeguimientos().get(0).getTipo());
+        assertNotNull(ticket.getFechaCierre());
+    }
+
     private <T> List<Future<T>> lanzar(Callable<T> tarea) throws Exception {
         ExecutorService hilos = Executors.newFixedThreadPool(HILOS);
         CountDownLatch salida = new CountDownLatch(1);

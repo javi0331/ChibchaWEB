@@ -102,6 +102,15 @@ public class ControladorTicket {
         return recargar(id);
     }
 
+    @RequierePermiso(CodigosPermiso.CERRAR_TICKET)
+    @PostMapping("/{id}/cierre")
+    public VistaTicket cerrar(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                              @PathVariable Integer id, @Valid @RequestBody DatosCierreTicket datos) {
+        Integer idAgente = exigirAgenteAsignado(cuenta, id);
+        servicioTicket.cerrar(id, datos.solucion(), idAgente);
+        return recargar(id);
+    }
+
     private Integer exigirAgenteAsignado(CuentaUsuario cuenta, Integer idTicket) {
         Ticket ticket = servicioTicket.buscarPorId(idTicket)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADO));

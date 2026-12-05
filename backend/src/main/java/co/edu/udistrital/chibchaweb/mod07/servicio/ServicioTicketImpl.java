@@ -1,5 +1,6 @@
 package co.edu.udistrital.chibchaweb.mod07.servicio;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod02.dominio.AgenteSoporte;
 import co.edu.udistrital.chibchaweb.mod07.dominio.CategoriaProblema;
 import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioCategoriaProblema;
@@ -81,6 +82,21 @@ public class ServicioTicketImpl implements ServicioTicket {
         Ticket ticket = buscarParaActualizar(idTicket);
         exigirAgenteAsignado(ticket, idAgenteSolicitante);
         ticket.agregarSeguimiento(seguimiento);
+        repositorioTicket.actualizar(ticket);
+    }
+
+    @Override
+    @Transactional
+    public void cerrar(Integer idTicket, String solucion) {
+        cerrar(idTicket, solucion, null);
+    }
+
+    @Override
+    @Transactional
+    public void cerrar(Integer idTicket, String solucion, Integer idAgenteSolicitante) {
+        Ticket ticket = buscarParaActualizar(idTicket);
+        exigirAgenteAsignado(ticket, idAgenteSolicitante);
+        ticket.cerrar(solucion, FechaHora.ahora());
         repositorioTicket.actualizar(ticket);
     }
 
