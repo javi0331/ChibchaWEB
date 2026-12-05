@@ -75,6 +75,10 @@ public abstract class TarjetaCredito extends MedioPago {
         return "**** " + numero.substring(numero.length() - 4);
     }
 
+    public String obtenerNumeroCompleto() {
+        return numero;
+    }
+
     protected Boolean tieneSoloDigitos() {
         if (numero == null || numero.isEmpty()) {
             return false;

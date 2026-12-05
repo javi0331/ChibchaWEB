@@ -73,6 +73,12 @@ public class ControladorCobro {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADA));
     }
 
+    @RequierePermiso(CodigosPermiso.COBRAR)
+    @PostMapping("/pagos/{referencia}/verificacion")
+    public VistaPago verificarPago(@PathVariable String referencia) {
+        return VistaPago.de(servicioCobro.actualizarPagoEnVerificacion(referencia));
+    }
+
     private record Alcance(boolean todos, Integer idPagador) {
     }
 

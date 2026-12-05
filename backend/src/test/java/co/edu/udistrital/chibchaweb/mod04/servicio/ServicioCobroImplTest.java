@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod04.servicio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.when;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Dinero;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
 import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Plataforma;
@@ -22,12 +24,17 @@ import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
 import co.edu.udistrital.chibchaweb.mod04.dominio.EstadoOrdenCobro;
+import co.edu.udistrital.chibchaweb.mod04.dominio.EstadoPago;
 import co.edu.udistrital.chibchaweb.mod04.dominio.LineaCobro;
 import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
+import co.edu.udistrital.chibchaweb.mod04.dominio.Pago;
 import co.edu.udistrital.chibchaweb.mod04.dominio.RepositorioOrdenCobro;
+import co.edu.udistrital.chibchaweb.mod04.integracion.PasarelaPago;
+import co.edu.udistrital.chibchaweb.mod04.integracion.RespuestaPasarela;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +47,7 @@ class ServicioCobroImplTest {
     private RepositorioOrdenCobro repositorio;
     private ServicioSitioWeb servicioSitioWeb;
     private ServicioDistribuidor servicioDistribuidor;
+    private PasarelaPago pasarela;
     private ServicioCobroImpl servicio;
     private List<OrdenCobro> guardadas;
     private List<SitioWeb> sitios;
@@ -58,7 +66,8 @@ class ServicioCobroImplTest {
         repositorio = mock(RepositorioOrdenCobro.class);
         servicioSitioWeb = mock(ServicioSitioWeb.class);
         servicioDistribuidor = mock(ServicioDistribuidor.class);
-        servicio = new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, 15, true);
+        pasarela = mock(PasarelaPago.class);
+        servicio = new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, pasarela, 15, true);
 
         when(repositorio.siguienteNumero()).thenAnswer(i -> String.format("OC-2026-%06d", siguiente++));
         when(repositorio.guardar(any())).thenAnswer(i -> {
@@ -249,7 +258,7 @@ class ServicioCobroImplTest {
 
     @Test
     void laTareaProgramadaGeneraSoloSiLaProgramacionEstaActiva() {
-        ServicioCobroImpl apagado = new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, 15, false);
+        ServicioCobroImpl apagado = new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, pasarela, 15, false);
         apagado.ejecutarCicloProgramado();
         verify(servicioSitioWeb, never()).listarPorCobrar(any());
         servicio.ejecutarCicloProgramado();
@@ -259,6 +268,103 @@ class ServicioCobroImplTest {
     @Test
     void elPlazoDePagoDebeSerPositivo() {
         assertThrows(IllegalArgumentException.class,
-                () -> new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, 0, true));
+                () -> new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, pasarela, 0, true));
+    }
+
+    private OrdenCobro ordenConIntento(String referencia) {
+        sitio(cliente(10), "tienda", trimestral, new Fecha(2026, 11, 1));
+        servicio.generarOrdenesDelCiclo(HOY);
+        OrdenCobro orden = ordenDe(10);
+        orden.registrarIntento(new Pago(orden.calcularTotal(), "VISA **** 1111", referencia, FechaHora.ahora()));
+        when(repositorio.buscarPorReferenciaPago(referencia)).thenReturn(Optional.of(orden));
+        return orden;
+    }
+
+    private static RespuestaPasarela aprobada() {
+        return new RespuestaPasarela(EstadoPago.APROBADO, "AUT000123", "00", "Transacción aprobada.");
+    }
+
+    private static RespuestaPasarela rechazada() {
+        return new RespuestaPasarela(EstadoPago.RECHAZADO, null, "51", "Fondos insuficientes.");
+    }
+
+    @Test
+    void registrarResultadoAprobadoPagaLaOrdenYAsignaComprobante() {
+        OrdenCobro orden = ordenConIntento("REF-1");
+
+        servicio.registrarResultado("REF-1", aprobada());
+
+        Pago pago = orden.buscarPago("REF-1");
+        assertEquals(EstadoPago.APROBADO, pago.getEstado());
+        assertEquals("AUT000123", pago.getCodigoAutorizacion());
+        assertEquals("00", pago.getCodigoRespuesta());
+        assertEquals(EstadoOrdenCobro.PAGADA, orden.getEstado());
+        assertEquals("CP-" + orden.getNumero().substring(3) + "-1", pago.getNumeroComprobante());
+        verify(repositorio).actualizar(orden);
+    }
+
+    @Test
+    void registrarResultadoRechazadoDejaLaOrdenPendiente() {
+        OrdenCobro orden = ordenConIntento("REF-2");
+
+        servicio.registrarResultado("REF-2", rechazada());
+
+        Pago pago = orden.buscarPago("REF-2");
+        assertEquals(EstadoPago.RECHAZADO, pago.getEstado());
+        assertEquals("51", pago.getCodigoRespuesta());
+        assertNull(pago.getNumeroComprobante());
+        assertEquals(EstadoOrdenCobro.PENDIENTE, orden.getEstado());
+    }
+
+    @Test
+    void unSegundoResultadoNoSobrescribeElPrimero() {
+        OrdenCobro orden = ordenConIntento("REF-3");
+        servicio.registrarResultado("REF-3", aprobada());
+        String comprobante = orden.buscarPago("REF-3").getNumeroComprobante();
+
+        servicio.registrarResultado("REF-3", rechazada());
+        servicio.registrarResultado("REF-3", new RespuestaPasarela(EstadoPago.APROBADO, "OTRO", "00", "x"));
+
+        Pago pago = orden.buscarPago("REF-3");
+        assertEquals(EstadoPago.APROBADO, pago.getEstado());
+        assertEquals("AUT000123", pago.getCodigoAutorizacion());
+        assertEquals(comprobante, pago.getNumeroComprobante());
+        verify(repositorio, times(1)).actualizar(orden);
+    }
+
+    @Test
+    void unaRespuestaNoDefinitivaNoCambiaElPago() {
+        OrdenCobro orden = ordenConIntento("REF-4");
+
+        servicio.registrarResultado("REF-4",
+                new RespuestaPasarela(EstadoPago.EN_VERIFICACION, null, "09", "En verificación."));
+
+        assertEquals(EstadoPago.EN_VERIFICACION, orden.buscarPago("REF-4").getEstado());
+        verify(repositorio, never()).actualizar(any());
+    }
+
+    @Test
+    void registrarResultadoValidaLosArgumentosYLaReferencia() {
+        when(repositorio.buscarPorReferenciaPago("NO-EXISTE")).thenReturn(Optional.empty());
+        assertThrows(NoSuchElementException.class, () -> servicio.registrarResultado("NO-EXISTE", aprobada()));
+        assertThrows(IllegalArgumentException.class, () -> servicio.registrarResultado(" ", aprobada()));
+        assertThrows(IllegalArgumentException.class, () -> servicio.registrarResultado("REF", null));
+    }
+
+    @Test
+    void actualizarPagoEnVerificacionConsultaLaPasarelaYRegistraElResultado() {
+        OrdenCobro orden = ordenConIntento("REF-5");
+        when(pasarela.consultarEstado("REF-5")).thenReturn(
+                new RespuestaPasarela(EstadoPago.EN_VERIFICACION, null, "09", "En verificación."),
+                aprobada());
+
+        assertEquals(EstadoPago.EN_VERIFICACION, servicio.actualizarPagoEnVerificacion("REF-5").getEstado());
+        assertEquals(EstadoOrdenCobro.PENDIENTE, orden.getEstado());
+        Pago resuelto = servicio.actualizarPagoEnVerificacion("REF-5");
+        assertEquals(EstadoPago.APROBADO, resuelto.getEstado());
+        assertEquals(EstadoOrdenCobro.PAGADA, orden.getEstado());
+
+        servicio.actualizarPagoEnVerificacion("REF-5");
+        verify(pasarela, times(2)).consultarEstado("REF-5");
     }
 }

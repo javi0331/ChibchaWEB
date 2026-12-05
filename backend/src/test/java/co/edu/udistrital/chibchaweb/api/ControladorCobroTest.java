@@ -190,4 +190,13 @@ class ControladorCobroTest extends BaseApiSolicitudes {
         mvc.perform(get(ORDENES + "/1")).andExpect(status().isUnauthorized());
         mvc.perform(post(CICLO).header("Authorization", "Bearer falso")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void verificarPagoRequiereCobrarYRespondeNoEncontradoSiNoExiste() throws Exception {
+        String ruta = "/api/pagos/REF-INEXISTENTE/verificacion";
+        mvc.perform(post(ruta)).andExpect(status().isUnauthorized());
+        mvc.perform(post(ruta).header("Authorization", "Bearer " + laura())).andExpect(status().isForbidden());
+        mvc.perform(post(ruta).header("Authorization", "Bearer " + administrador())).andExpect(status().isForbidden());
+        mvc.perform(post(ruta).header("Authorization", "Bearer " + financiero())).andExpect(status().isNotFound());
+    }
 }

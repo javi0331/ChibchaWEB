@@ -9,8 +9,12 @@ import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
 import co.edu.udistrital.chibchaweb.mod04.dominio.LineaCobro;
+import co.edu.udistrital.chibchaweb.mod04.dominio.EstadoPago;
 import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
+import co.edu.udistrital.chibchaweb.mod04.dominio.Pago;
 import co.edu.udistrital.chibchaweb.mod04.dominio.RepositorioOrdenCobro;
+import co.edu.udistrital.chibchaweb.mod04.integracion.PasarelaPago;
+import co.edu.udistrital.chibchaweb.mod04.integracion.RespuestaPasarela;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,22 +26,26 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 @Service
 public class ServicioCobroImpl implements ServicioCobro {
 
     private static final Logger REGISTRO = LoggerFactory.getLogger(ServicioCobroImpl.class);
+    private static final String PREFIJO_ORDEN = "OC-";
+    private static final String PREFIJO_COMPROBANTE = "CP-";
     private static final Periodo TODO_EL_TIEMPO = new Periodo(new Fecha(2000, 1, 1), new Fecha(9999, 12, 31));
 
     private final RepositorioOrdenCobro repositorioOrdenCobro;
     private final ServicioSitioWeb servicioSitioWeb;
     private final ServicioDistribuidor servicioDistribuidor;
+    private final PasarelaPago pasarelaPago;
     private final Integer diasPlazoPago;
     private final Boolean programacionActiva;
 
     public ServicioCobroImpl(RepositorioOrdenCobro repositorioOrdenCobro, ServicioSitioWeb servicioSitioWeb,
-                             ServicioDistribuidor servicioDistribuidor,
+                             ServicioDistribuidor servicioDistribuidor, PasarelaPago pasarelaPago,
                              @Value("${chibchaweb.cobro.dias-plazo-pago:15}") Integer diasPlazoPago,
                              @Value("${chibchaweb.cobro.programacion-activa:true}") Boolean programacionActiva) {
         if (diasPlazoPago == null || diasPlazoPago < 1) {
@@ -46,6 +54,7 @@ public class ServicioCobroImpl implements ServicioCobro {
         this.repositorioOrdenCobro = repositorioOrdenCobro;
         this.servicioSitioWeb = servicioSitioWeb;
         this.servicioDistribuidor = servicioDistribuidor;
+        this.pasarelaPago = pasarelaPago;
         this.diasPlazoPago = diasPlazoPago;
         this.programacionActiva = programacionActiva;
     }
@@ -139,6 +148,49 @@ public class ServicioCobroImpl implements ServicioCobro {
         return repositorioOrdenCobro.buscarPendientes().stream()
                 .filter(orden -> periodo == null || periodo.contiene(orden.getFechaGeneracion()))
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public void registrarResultado(String referenciaTransaccion, RespuestaPasarela respuesta) {
+        if (respuesta == null) {
+            throw new IllegalArgumentException("Indica la respuesta de la pasarela.");
+        }
+        OrdenCobro orden = ordenDelPago(referenciaTransaccion);
+        Pago pago = orden.buscarPago(referenciaTransaccion);
+        if (pago.getEstado() != EstadoPago.EN_VERIFICACION || !respuesta.esDefinitiva()) {
+            return;
+        }
+        orden.registrarResultado(referenciaTransaccion, respuesta.getEstado(), respuesta.getCodigoAutorizacion(),
+                respuesta.getCodigoRespuesta());
+        if (pago.estaAprobado()) {
+            pago.asignarComprobante(comprobanteDe(orden, pago));
+        }
+        repositorioOrdenCobro.actualizar(orden);
+    }
+
+    @Override
+    @Transactional
+    public Pago actualizarPagoEnVerificacion(String referenciaTransaccion) {
+        OrdenCobro orden = ordenDelPago(referenciaTransaccion);
+        Pago pago = orden.buscarPago(referenciaTransaccion);
+        if (pago.getEstado() == EstadoPago.EN_VERIFICACION) {
+            registrarResultado(referenciaTransaccion, pasarelaPago.consultarEstado(referenciaTransaccion));
+        }
+        return pago;
+    }
+
+    private OrdenCobro ordenDelPago(String referenciaTransaccion) {
+        if (referenciaTransaccion == null || referenciaTransaccion.isBlank()) {
+            throw new IllegalArgumentException("Indica la referencia de la transacción.");
+        }
+        return repositorioOrdenCobro.buscarPorReferenciaPago(referenciaTransaccion)
+                .orElseThrow(() -> new NoSuchElementException("No encontramos un pago con esa referencia."));
+    }
+
+    private static String comprobanteDe(OrdenCobro orden, Pago pago) {
+        return PREFIJO_COMPROBANTE + orden.getNumero().substring(PREFIJO_ORDEN.length()) + "-"
+                + (orden.getPagos().indexOf(pago) + 1);
     }
 
     private List<OrdenCobro> pendientes(Map<Integer, List<OrdenCobro>> cache, Integer idPagador) {
