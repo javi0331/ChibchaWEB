@@ -75,12 +75,11 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
         String clave = contrasenia == null ? "" : contrasenia;
         Optional<CuentaUsuario> encontrada = transaccionLectura.execute(
                 estado -> repositorioCuenta.buscarPorNombreUsuario(usuario));
-        if (encontrada.isPresent() && encontrada.get().getEstado() != EstadoCuenta.ACTIVA
-                && !bloqueoVencido(encontrada.get())) {
-            return Optional.empty();
-        }
         String hashCalculado = funcionHash.calcular(clave, encontrada.map(CuentaUsuario::getSal).orElse(salSenuelo));
         if (encontrada.isEmpty()) {
+            return Optional.empty();
+        }
+        if (encontrada.get().getEstado() != EstadoCuenta.ACTIVA && !bloqueoVencido(encontrada.get())) {
             return Optional.empty();
         }
         return transaccionEscritura.execute(estado -> abrirSesion(usuario, hashCalculado));
