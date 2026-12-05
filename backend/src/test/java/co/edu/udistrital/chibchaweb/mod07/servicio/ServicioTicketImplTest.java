@@ -1,0 +1,119 @@
+package co.edu.udistrital.chibchaweb.mod07.servicio;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod07.dominio.CategoriaProblema;
+import co.edu.udistrital.chibchaweb.mod07.dominio.EstadoTicket;
+import co.edu.udistrital.chibchaweb.mod07.dominio.Prioridad;
+import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioCategoriaProblema;
+import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioTicket;
+import co.edu.udistrital.chibchaweb.mod07.dominio.Ticket;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+
+class ServicioTicketImplTest {
+
+    private RepositorioTicket repositorioTicket;
+    private RepositorioCategoriaProblema repositorioCategoria;
+    private ServicioEnrutamiento servicioEnrutamiento;
+    private ServicioTicketImpl servicio;
+    private Cliente cliente;
+    private SitioWeb sitio;
+    private CategoriaProblema categoria;
+
+    @BeforeEach
+    void preparar() {
+        repositorioTicket = mock(RepositorioTicket.class);
+        repositorioCategoria = mock(RepositorioCategoriaProblema.class);
+        servicioEnrutamiento = mock(ServicioEnrutamiento.class);
+        servicio = new ServicioTicketImpl(repositorioTicket, repositorioCategoria, servicioEnrutamiento);
+        cliente = mock(Cliente.class);
+        when(cliente.estaActivo()).thenReturn(true);
+        sitio = mock(SitioWeb.class);
+        categoria = mock(CategoriaProblema.class);
+        when(categoria.getId()).thenReturn(4);
+        when(categoria.getActiva()).thenReturn(true);
+        when(categoria.getPrioridadSugerida()).thenReturn(Prioridad.MEDIA);
+        when(repositorioCategoria.buscarPorId(4)).thenReturn(Optional.of(categoria));
+        when(repositorioTicket.siguienteConsecutivo()).thenReturn("TK-2026-000007");
+        when(repositorioTicket.guardar(any())).thenAnswer(i -> i.getArgument(0));
+    }
+
+    private Ticket ticket() {
+        return new Ticket("TK-PENDIENTE", "El correo no envia mensajes desde ayer", cliente, sitio, categoria,
+                FechaHora.ahora());
+    }
+
+    @Test
+    void registraElTicketAbiertoConConsecutivoYLoClasificaYAsignaEnOrden() {
+        Ticket ticket = ticket();
+        Ticket asignado = mock(Ticket.class);
+        when(servicioEnrutamiento.asignar(any())).thenReturn(asignado);
+        Ticket resultado = servicio.registrar(ticket);
+        assertSame(asignado, resultado);
+        assertEquals("TK-2026-000007", ticket.getConsecutivo());
+        assertEquals(EstadoTicket.ABIERTO, ticket.getEstado());
+        assertEquals(Prioridad.MEDIA, ticket.getPrioridad());
+        InOrder orden = inOrder(repositorioTicket, servicioEnrutamiento);
+        orden.verify(repositorioTicket).guardar(ticket);
+        orden.verify(servicioEnrutamiento).clasificar(ticket.getId());
+        orden.verify(servicioEnrutamiento).asignar(ticket.getId());
+    }
+
+    @Test
+    void rechazaTicketNulo() {
+        assertThrows(IllegalArgumentException.class, () -> servicio.registrar(null));
+        verify(repositorioTicket, never()).guardar(any());
+    }
+
+    @Test
+    void rechazaClienteInactivo() {
+        when(cliente.estaActivo()).thenReturn(false);
+        assertThrows(IllegalStateException.class, () -> servicio.registrar(ticket()));
+        verify(repositorioTicket, never()).guardar(any());
+    }
+
+    @Test
+    void rechazaCategoriaInexistenteOInactiva() {
+        when(categoria.getActiva()).thenReturn(false);
+        assertThrows(IllegalArgumentException.class, () -> servicio.registrar(ticket()));
+        when(repositorioCategoria.buscarPorId(4)).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> servicio.registrar(ticket()));
+        verify(repositorioTicket, never()).guardar(any());
+        verify(servicioEnrutamiento, never()).clasificar(any());
+    }
+
+    @Test
+    void elTicketExigeDescripcionDeAlMenosDiezCaracteres() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new Ticket("TK-PENDIENTE", "corta", cliente, sitio, categoria, FechaHora.ahora()));
+    }
+
+    @Test
+    void listaSoloLasCategoriasActivas() {
+        when(repositorioCategoria.listarActivas()).thenReturn(List.of(categoria));
+        assertEquals(List.of(categoria), servicio.listarCategorias());
+    }
+
+    @Test
+    void buscaElTicketPorId() {
+        Ticket ticket = ticket();
+        when(repositorioTicket.buscarPorId(9)).thenReturn(Optional.of(ticket));
+        assertSame(ticket, servicio.buscarPorId(9).orElseThrow());
+        assertEquals(Optional.empty(), servicio.buscarPorId(10));
+    }
+}

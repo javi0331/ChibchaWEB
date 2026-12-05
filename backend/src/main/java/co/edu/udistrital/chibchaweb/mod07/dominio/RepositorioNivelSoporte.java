@@ -12,4 +12,6 @@ public interface RepositorioNivelSoporte {
     Optional<NivelSoporte> buscarPorId(Integer id);
 
     List<NivelSoporte> listarTodos();
+
+    List<NivelSoporte> listarTodosParaActualizar();
 }

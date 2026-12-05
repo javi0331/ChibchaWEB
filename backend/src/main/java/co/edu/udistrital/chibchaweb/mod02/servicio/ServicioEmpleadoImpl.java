@@ -69,6 +69,14 @@ public class ServicioEmpleadoImpl implements ServicioEmpleado {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<AgenteSoporte> buscarAgente(Integer idAgente) {
+        return repositorioEmpleado.buscarPorId(idAgente)
+                .filter(AgenteSoporte.class::isInstance)
+                .map(AgenteSoporte.class::cast);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Empleado> buscar(CriterioBusquedaEmpleado criterio) {
         if (criterio == null) {
             throw new IllegalArgumentException("El criterio de búsqueda es obligatorio.");

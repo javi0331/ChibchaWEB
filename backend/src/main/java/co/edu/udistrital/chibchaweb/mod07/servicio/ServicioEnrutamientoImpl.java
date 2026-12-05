@@ -1,0 +1,107 @@
+package co.edu.udistrital.chibchaweb.mod07.servicio;
+
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
+import co.edu.udistrital.chibchaweb.mod02.dominio.AgenteSoporte;
+import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioEmpleado;
+import co.edu.udistrital.chibchaweb.mod07.dominio.ConstructorCadenaSoporte;
+import co.edu.udistrital.chibchaweb.mod07.dominio.NivelSoporte;
+import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioNivelSoporte;
+import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioTicket;
+import co.edu.udistrital.chibchaweb.mod07.dominio.SeguimientoTicket;
+import co.edu.udistrital.chibchaweb.mod07.dominio.Ticket;
+import co.edu.udistrital.chibchaweb.mod07.dominio.TipoSeguimiento;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+
+@Service
+public class ServicioEnrutamientoImpl implements ServicioEnrutamiento {
+
+    private final RepositorioTicket repositorioTicket;
+    private final RepositorioNivelSoporte repositorioNivel;
+    private final ServicioEmpleado servicioEmpleado;
+    private final ConstructorCadenaSoporte constructorCadena;
+
+    public ServicioEnrutamientoImpl(RepositorioTicket repositorioTicket, RepositorioNivelSoporte repositorioNivel,
+                                    ServicioEmpleado servicioEmpleado, ConstructorCadenaSoporte constructorCadena) {
+        this.repositorioTicket = repositorioTicket;
+        this.repositorioNivel = repositorioNivel;
+        this.servicioEmpleado = servicioEmpleado;
+        this.constructorCadena = constructorCadena;
+    }
+
+    @Override
+    @Transactional
+    public Ticket clasificar(Integer idTicket) {
+        Ticket ticket = buscarTicket(idTicket);
+        if (ticket.getNivelActual() != null) {
+            throw new IllegalStateException("El ticket " + ticket.getConsecutivo() + " ya fue clasificado.");
+        }
+        List<NivelSoporte> niveles = repositorioNivel.listarTodos();
+        NivelSoporte primerNivel = constructorCadena.armar(niveles);
+        NivelSoporte nivelInicial = buscarEnCadena(primerNivel, ticket.getCategoria().getNivelInicial())
+                .orElseThrow(() -> new IllegalStateException("El nivel inicial de la categoría "
+                        + ticket.getCategoria().getNombre() + " no forma parte de la cadena de soporte."));
+        ticket.clasificar(nivelInicial, ticket.getCategoria().getPrioridadSugerida());
+        return repositorioTicket.actualizar(ticket);
+    }
+
+    @Override
+    @Transactional
+    public Ticket asignar(Integer idTicket) {
+        List<NivelSoporte> niveles = repositorioNivel.listarTodosParaActualizar();
+        Ticket ticket = buscarTicket(idTicket);
+        if (!ticket.estaAbierto()) {
+            throw new IllegalStateException("El ticket " + ticket.getConsecutivo() + " está cerrado.");
+        }
+        if (ticket.getAgenteAsignado() != null) {
+            throw new IllegalStateException("El ticket " + ticket.getConsecutivo() + " ya tiene un agente asignado.");
+        }
+        if (ticket.getNivelActual() == null) {
+            throw new IllegalStateException("El ticket " + ticket.getConsecutivo() + " aún no está clasificado.");
+        }
+        NivelSoporte primerNivel = constructorCadena.armar(niveles);
+        NivelSoporte nivelActual = buscarEnCadena(primerNivel, ticket.getNivelActual())
+                .orElseThrow(() -> new IllegalStateException("El nivel actual del ticket "
+                        + ticket.getConsecutivo() + " no forma parte de la cadena de soporte."));
+        Optional<NivelSoporte> nivelQueLoTomo = nivelActual.atender(ticket, repositorioTicket);
+        if (nivelQueLoTomo.isEmpty()) {
+            return ticket;
+        }
+        AgenteSoporte agente = ticket.getAgenteAsignado();
+        servicioEmpleado.buscarAgente(agente.getId())
+                .filter(AgenteSoporte::estaHabilitado)
+                .orElseThrow(() -> new IllegalStateException("El agente elegido ya no está habilitado."));
+        NivelSoporte nivel = nivelQueLoTomo.get();
+        if (!mismoNivel(nivel, nivelActual)) {
+            ticket.agregarSeguimiento(new SeguimientoTicket(TipoSeguimiento.ESCALAMIENTO,
+                    "Derivado del nivel " + nivelActual.getCodigo() + " al " + nivel.getCodigo()
+                            + " porque el primero no tenía un agente habilitado que pudiera atenderlo.",
+                    Ticket.REGISTRADO_POR_SISTEMA, FechaHora.ahora()));
+            ticket.clasificar(nivel, ticket.getPrioridad());
+        }
+        repositorioNivel.actualizar(nivel);
+        return repositorioTicket.actualizar(ticket);
+    }
+
+    private Ticket buscarTicket(Integer idTicket) {
+        return repositorioTicket.buscarPorId(idTicket)
+                .orElseThrow(() -> new NoSuchElementException("No existe el ticket " + idTicket + "."));
+    }
+
+    private Optional<NivelSoporte> buscarEnCadena(NivelSoporte primerNivel, NivelSoporte buscado) {
+        for (NivelSoporte nivel = primerNivel; nivel != null; nivel = nivel.getSiguiente()) {
+            if (mismoNivel(nivel, buscado)) {
+                return Optional.of(nivel);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private boolean mismoNivel(NivelSoporte a, NivelSoporte b) {
+        return a == b || (a.getId() != null && Objects.equals(a.getId(), b.getId()));
+    }
+}

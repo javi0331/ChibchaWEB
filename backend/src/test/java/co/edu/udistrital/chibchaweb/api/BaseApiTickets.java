@@ -1,0 +1,114 @@
+package co.edu.udistrital.chibchaweb.api;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import co.edu.udistrital.chibchaweb.mod02.dominio.AgenteSoporte;
+import co.edu.udistrital.chibchaweb.mod02.dominio.RepositorioEmpleado;
+import co.edu.udistrital.chibchaweb.mod07.dominio.NivelSoporte;
+import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioNivelSoporte;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
+
+abstract class BaseApiTickets extends BaseApiSolicitudes {
+
+    static final String RUTA_TICKETS = "/api/tickets";
+    private static final AtomicInteger CONSECUTIVO_AGENTE = new AtomicInteger(8100000);
+
+    @Autowired
+    private RepositorioNivelSoporte repositorioNivel;
+
+    @Autowired
+    private RepositorioEmpleado repositorioEmpleado;
+
+    @Autowired
+    private TransactionTemplate transaccion;
+
+    @BeforeEach
+    void vaciarNiveles() {
+        transaccion.executeWithoutResult(estado -> {
+            for (NivelSoporte nivel : repositorioNivel.listarTodos()) {
+                List.copyOf(nivel.getAgentes()).forEach(agente -> nivel.retirarAgente(agente.getId()));
+                repositorioNivel.actualizar(nivel);
+            }
+        });
+    }
+
+    protected int agenteEnNivel(String codigoNivel) throws Exception {
+        int numero = CONSECUTIVO_AGENTE.incrementAndGet();
+        Map<String, Object> cuerpo = new LinkedHashMap<>();
+        cuerpo.put("tipoDocumento", "CC");
+        cuerpo.put("numeroDocumento", String.valueOf(numero));
+        cuerpo.put("nombres", "Agente");
+        cuerpo.put("apellidos", "Numero" + numero);
+        cuerpo.put("correo", "agente" + numero + "@chibchaweb.co");
+        cuerpo.put("telefono", "+573001112233");
+        cuerpo.put("area", "Soporte");
+        cuerpo.put("especialidad", "DNS");
+        cuerpo.put("fechaIngreso", "2026-03-01");
+        cuerpo.put("contrasenia", CONTRASENIA);
+        String respuesta = mvc.perform(post("/api/empleados/agentes-soporte").contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + administrador())
+                        .content(json.writeValueAsString(cuerpo)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        int idAgente = json.readTree(respuesta).get("id").asInt();
+        transaccion.executeWithoutResult(estado -> {
+            AgenteSoporte agente = (AgenteSoporte) repositorioEmpleado.buscarPorId(idAgente).orElseThrow();
+            NivelSoporte nivel = repositorioNivel.listarTodos().stream()
+                    .filter(candidato -> candidato.getCodigo().equals(codigoNivel)).findFirst().orElseThrow();
+            nivel.agregarAgente(agente);
+            repositorioNivel.actualizar(nivel);
+        });
+        return idAgente;
+    }
+
+    protected void deshabilitar(int idAgente) {
+        transaccion.executeWithoutResult(estado -> {
+            AgenteSoporte agente = (AgenteSoporte) repositorioEmpleado.buscarPorId(idAgente).orElseThrow();
+            agente.deshabilitar();
+            repositorioEmpleado.actualizar(agente);
+        });
+    }
+
+    protected int idCategoria(String token, String nombre) throws Exception {
+        for (JsonNode categoria : leer(token, RUTA_TICKETS + "/categorias")) {
+            if (categoria.get("nombre").asText().equals(nombre)) {
+                return categoria.get("id").asInt();
+            }
+        }
+        throw new IllegalStateException("No existe la categoria " + nombre);
+    }
+
+    protected Map<String, Object> datosTicket(int idSitio, int idCategoria, String descripcion) {
+        Map<String, Object> cuerpo = new LinkedHashMap<>();
+        cuerpo.put("idSitioWeb", idSitio);
+        cuerpo.put("idCategoria", idCategoria);
+        cuerpo.put("descripcion", descripcion);
+        return cuerpo;
+    }
+
+    protected ResultActions radicar(String token, Map<String, Object> cuerpo) throws Exception {
+        var peticion = post(RUTA_TICKETS).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(cuerpo));
+        if (token != null) {
+            peticion = peticion.header("Authorization", "Bearer " + token);
+        }
+        return mvc.perform(peticion);
+    }
+
+    protected JsonNode radicarDeLaura(String categoria) throws Exception {
+        String token = laura();
+        String cuerpo = radicar(token, datosTicket(idSitioLaura(token), idCategoria(token, categoria),
+                "El servicio presenta fallas desde hace horas"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return json.readTree(cuerpo);
+    }
+}

@@ -1,0 +1,10 @@
+package co.edu.udistrital.chibchaweb.mod07.servicio;
+
+import co.edu.udistrital.chibchaweb.mod07.dominio.Ticket;
+
+public interface ServicioEnrutamiento {
+
+    Ticket clasificar(Integer idTicket);
+
+    Ticket asignar(Integer idTicket);
+}

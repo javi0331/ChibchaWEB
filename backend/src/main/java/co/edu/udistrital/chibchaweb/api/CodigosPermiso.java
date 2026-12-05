@@ -16,6 +16,8 @@ public final class CodigosPermiso {
     public static final String APROBAR_LIQUIDACION = "MOD06.APROBAR_LIQUIDACION";
     public static final String GIRAR_CHEQUE = "MOD06.GIRAR_CHEQUE";
     public static final String CONSULTAR_COMISIONES = "MOD06.CONSULTAR_COMISIONES";
+    public static final String RADICAR_TICKET = "MOD07.RADICAR_TICKET";
+    public static final String CONSULTAR_TICKETS = "MOD07.CONSULTAR_TICKETS";
 
     private CodigosPermiso() {
     }
