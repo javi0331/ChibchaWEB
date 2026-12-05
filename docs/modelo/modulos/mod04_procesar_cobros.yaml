@@ -6,55 +6,74 @@ clases:
 - n: ServicioCobro
   tipo: interfaz
   capa: servicio
-  desc: Ciclo de cobro - generación de órdenes, cargo a la tarjeta por la pasarela, registro del resultado y consulta del histórico. Los ciclos los dispara el sistema por tiempo (no hay actor temporizador).
+  desc: Ciclo de cobro - generación de órdenes, cargo a la tarjeta por la pasarela, registro del resultado y consulta del histórico. Los ciclos los dispara el sistema por tiempo.
   m: |
-    + generarOrdenesDelCiclo(fecha : Fecha) : Integer | Genera una orden por cada sitio por cobrar de los clientes directos y devuelve cuántas generó | CU-23
-    + cobrarOrden(idOrden : Integer) : Pago | Carga el total de la orden al medio de pago vigente del pagador mediante la pasarela y registra el resultado | CU-24, CU-25
-    + registrarResultado(referenciaTransaccion : String, respuesta : RespuestaPasarela) : void | Registra la confirmación tardía de un pago que quedó EN_VERIFICACION | CU-25
-    + cobrarDistribuidores(fecha : Fecha) : Integer | Genera y cobra una orden consolidada por distribuidor con los sitios de su cartera; devuelve cuántas cobró | CU-26
+    + generarOrdenesDelCiclo(fecha : Fecha) : Integer | Genera una orden por cada sitio por cobrar de los clientes directos y una orden consolidada por distribuidor con los sitios de su cartera; devuelve cuántas generó | CU-23
+    + cobrarPendientes(fecha : Fecha) : Integer | Cobra una por una las órdenes PENDIENTES; devuelve cuántas quedaron PAGADAS | CU-24
+    + cobrarOrden(idOrden : Integer) : Pago [0..1] | Registra el intento EN_VERIFICACION con una referencia única, envía el cargo a la tarjeta vigente del pagador por la pasarela y registra el resultado; vacío si el pagador no tiene tarjeta vigente | CU-24, CU-25
+    + registrarResultado(referenciaTransaccion : String, respuesta : RespuestaPasarela) : void | Guarda la respuesta de la pasarela en el pago; si fue aprobado, la orden pasa a PAGADA | CU-25
     + consultarHistorico(idContratante : Integer, periodo : Periodo) : Pago [0..*] | Pagos de un cliente o distribuidor en el periodo | CU-27, CU-18
-    + calcularTotalFacturado(idContratante : Integer, periodo : Periodo) : Dinero | Suma de las órdenes pagadas del contratante en el periodo; base de la comisión en MOD-06 | CU-33
+    + calcularTotalFacturado(idContratante : Integer, periodo : Periodo) : Dinero | Suma de los pagos APROBADOS de las órdenes del contratante en el periodo; base de la comisión en MOD-06 | CU-33
 - n: ServicioCobroImpl
   capa: servicio
-  ocultar: true
   realiza: ServicioCobro
-  desc: Clase realizadora de ServicioCobro. Obtiene sitios y distribuidores por las interfaces de MOD-01 y MOD-02 y cobra por la interfaz PasarelaPago, sin conocer a la pasarela concreta.
+  desc: Clase realizadora de ServicioCobro. Obtiene sitios y distribuidores por las interfaces de MOD-01 y MOD-02 y cobra por la interfaz PasarelaPago, sin conocer a la pasarela concreta (cliente del patrón Adaptador).
   a: |
-    - repositorioOrdenCobro : RepositorioOrdenCobro | Repositorio de órdenes de cobro | asoc
-    - pasarelaPago : PasarelaPago | Pasarela de pagos (adaptador) | asoc
+    - repositorioOrdenCobro : RepositorioOrdenCobro | Colección de órdenes de cobro del dominio | asoc
+    - pasarelaPago : PasarelaPago | Pasarela de pagos (la realiza el adaptador) | asoc
     - servicioSitioWeb : ServicioSitioWeb | Servicio de MOD-01 para listar los sitios por cobrar | asoc
-    - servicioDistribuidor : ServicioDistribuidor | Servicio de MOD-02 para saber quién es directo y armar los cobros consolidados | asoc
+    - servicioDistribuidor : ServicioDistribuidor | Servicio de MOD-02 para saber quién es directo y consolidar las órdenes de la cartera | asoc
+    - diasLimitePago : Integer = 10 | Días entre la generación de la orden y su fecha límite de pago
   m: |
     + ServicioCobroImpl(repositorioOrdenCobro : RepositorioOrdenCobro, pasarelaPago : PasarelaPago, servicioSitioWeb : ServicioSitioWeb, servicioDistribuidor : ServicioDistribuidor) | Recibe sus dependencias (inyección por constructor)
 - n: RestriccionBajaPorCobros
   capa: servicio
   realiza: RestriccionBajaCliente
-  desc: Impide la baja de un cliente con órdenes de cobro pendientes. Implementa la interfaz separada que define MOD-01.
+  desc: Impide la baja de un cliente con órdenes de cobro pendientes. Realiza la interfaz separada que define MOD-01.
   a: |
-    - repositorioOrdenCobro : RepositorioOrdenCobro | Repositorio de órdenes de cobro | asoc
+    - repositorioOrdenCobro : RepositorioOrdenCobro | Colección de órdenes de cobro | asoc
   m: |
     + RestriccionBajaPorCobros(repositorioOrdenCobro : RepositorioOrdenCobro) | Recibe su dependencia
+- n: RepositorioOrdenCobro
+  tipo: interfaz
+  capa: dominio
+  desc: Repositorio de la raíz OrdenCobro (con sus líneas y pagos), declarado en el dominio como interfaz separada. Lo realiza MapeadorOrdenCobro.
+  m: |
+    + guardar(orden : OrdenCobro) : OrdenCobro | Inserta una orden nueva con sus líneas
+    + actualizar(orden : OrdenCobro) : OrdenCobro | Guarda los cambios de estado y los pagos
+    + buscarPorId(id : Integer) : OrdenCobro [0..1] | Busca por identificador
+    + buscarPendientes() : OrdenCobro [0..*] | Órdenes en estado PENDIENTE, de la más antigua a la más reciente
+    + buscarPorReferenciaPago(referencia : String) : OrdenCobro [0..1] | Orden que contiene el pago con esa referencia
+    + buscarPendientesPorPagador(idContratante : Integer) : OrdenCobro [0..*] | Órdenes PENDIENTES del contratante
+    + buscarPorPagador(idContratante : Integer, periodo : Periodo) : OrdenCobro [0..*] | Órdenes del contratante generadas en el periodo
+    + siguienteNumero() : String | Siguiente consecutivo de orden, por ejemplo "OC-2026-000123"
+- n: MapeadorOrdenCobro
+  capa: persistencia
+  realiza: RepositorioOrdenCobro
+  desc: Mapeador de datos que realiza RepositorioOrdenCobro. Traslada una OrdenCobro con sus líneas y sus pagos entre los objetos y las tablas orden_cobro, linea_cobro y pago.
+  m: |
+    + MapeadorOrdenCobro() | Crea el mapeador
 - n: PasarelaPago
   tipo: interfaz
-  capa: repositorio
-  desc: Gateway (Fowler) hacia la pasarela de pagos. El dominio y los servicios dependen de ella y no del proveedor; cambiar de pasarela es agregar otro adaptador (RNF-13).
+  capa: integracion
+  desc: Puerta de enlace (Gateway, Fowler, 2003) hacia la pasarela de pagos. Los servicios dependen de ella y no del proveedor; cambiar de pasarela es agregar otro adaptador (RNF-13).
   m: |
     + cargar(tarjeta : TarjetaCredito, monto : Dinero, referencia : String) : RespuestaPasarela | Solicita el cargo a la tarjeta; la referencia es única por intento para no cobrar dos veces | CU-24
     + consultarEstado(referencia : String) : RespuestaPasarela | Consulta el estado de una transacción EN_VERIFICACION | CU-25
 - n: AdaptadorPasarelaPago
-  capa: repositorio
+  capa: integracion
   realiza: PasarelaPago
-  desc: Implementación del Gateway que traduce PasarelaPago a la API del proveedor de pagos, sobre TLS 1.2 o superior (RNF-02).
+  desc: Adaptador (patrón Adaptador) que traduce PasarelaPago a las operaciones de ApiPasarelaPagos, sobre TLS 1.2 o superior (RNF-02). Negociación, punto 1 - en el prototipo la API es un simulador.
   a: |
     - urlServicio : String | URL HTTPS de la API del proveedor
     - identificadorComercio : String | Código de comercio de ChibchaWEB ante el proveedor; la credencial se lee de la configuración, no del código
-    - apiExterna : ApiPasarelaPagos | Cliente de la API del proveedor (clase adaptada) | asoc
+    - apiExterna : ApiPasarelaPagos | API de la pasarela, la clase adaptada | asoc
   m: |
     + AdaptadorPasarelaPago(urlServicio : String, identificadorComercio : String, apiExterna : ApiPasarelaPagos) | Configura el adaptador
+    - traducirRespuesta(codigoRespuesta : String, codigoAutorizacion : String [0..1], mensaje : String) : RespuestaPasarela | Convierte la respuesta del proveedor al estado APROBADO, RECHAZADO o EN_VERIFICACION | CU-25
 - n: RespuestaPasarela
-  tipo: datatype
-  capa: repositorio
-  desc: Resultado de una transacción devuelto por la pasarela, ya traducido a los tipos de ChibchaWEB.
+  capa: integracion
+  desc: Resultado de una transacción devuelto por la pasarela, ya traducido a los tipos de ChibchaWEB. Es una clase (no un tipo de dato) porque lo crea el adaptador y lo interpreta el servicio con su propio comportamiento.
   a: |
     - estado : EstadoPago | {EN_VERIFICACION, APROBADO, RECHAZADO}
     - codigoAutorizacion : String [0..1] | Código de autorización; solo si fue aprobada
@@ -63,18 +82,14 @@ clases:
   m: |
     + RespuestaPasarela(estado : EstadoPago, codigoAutorizacion : String [0..1], codigoRespuesta : String, mensaje : String) | Crea la respuesta
     + esAprobada() : Boolean | Indica si estado = APROBADO | CU-25
-- n: RepositorioOrdenCobro
-  tipo: interfaz
-  capa: repositorio
-  desc: Repositorio de la raíz OrdenCobro; persiste también sus líneas y pagos. En contingencia se envuelve con RepositorioOrdenCobroProxy.
+    + esDefinitiva() : Boolean | Indica si estado es APROBADO o RECHAZADO | CU-25
+- n: ApiPasarelaPagos
+  capa: externo
+  st: external
+  desc: API del proveedor de pagos (sistema externo). En el prototipo la reemplaza un simulador con las mismas operaciones (negociación, punto 1).
   m: |
-    + guardar(orden : OrdenCobro) : OrdenCobro | Inserta una orden nueva con sus líneas
-    + actualizar(orden : OrdenCobro) : OrdenCobro | Guarda los cambios de estado y los pagos
-    + buscarPorId(id : Integer) : OrdenCobro [0..1] | Busca por identificador
-    + buscarPorReferenciaPago(referencia : String) : OrdenCobro [0..1] | Orden que contiene el pago con esa referencia
-    + buscarPendientesPorPagador(idContratante : Integer) : OrdenCobro [0..*] | Órdenes en estado PENDIENTE del contratante
-    + buscarPorPagador(idContratante : Integer, periodo : Periodo) : OrdenCobro [0..*] | Órdenes del contratante generadas en el periodo
-    + siguienteNumero() : String | Siguiente consecutivo de orden, por ejemplo "OC-2026-000123"
+    + autorizarCargo(numeroTarjeta : String, mesVencimiento : Integer, anioVencimiento : Integer, monto : Real, moneda : String, referencia : String, comercio : String) : String | Autoriza o niega el cargo y devuelve la respuesta del proveedor (código de respuesta, código de autorización y mensaje) | CU-24
+    + consultarTransaccion(referencia : String, comercio : String) : String | Devuelve el estado actual de una transacción | CU-25
 - n: OrdenCobro
   capa: dominio
   desc: Obligación de pago de un contratante por uno o varios periodos de hospedaje. Es distinta del pago - una orden puede tener varios intentos de pago.
@@ -89,11 +104,11 @@ clases:
     - pagos : Pago [0..*] | Intentos de pago de la orden (composición) | asoc
   m: |
     + OrdenCobro(numero : String, pagador : Contratante, fechaGeneracion : Fecha, fechaLimitePago : Fecha, linea : LineaCobro) | Crea la orden PENDIENTE con su primera línea | CU-23
-    + agregarLinea(linea : LineaCobro) : void | Agrega un concepto; solo mientras esté PENDIENTE | CU-26
-    + retirarLinea(idLinea : Integer) : void | Retira un concepto; no puede quedar sin líneas | CU-23
+    + agregarLinea(linea : LineaCobro) : void | Agrega un concepto; solo mientras esté PENDIENTE (orden consolidada de un distribuidor) | CU-23
     + calcularTotal() : Dinero | Suma el valor de las líneas | CU-23, CU-24
-    + registrarPago(pago : Pago) : void | Agrega el intento de pago; si está aprobado, la orden pasa a PAGADA | CU-25
-    + estaPendiente() : Boolean | Indica si estado = PENDIENTE | CU-05, CU-24
+    + registrarIntento(pago : Pago) : void | Agrega un intento de pago EN_VERIFICACION | CU-24
+    + registrarResultado(referencia : String, estado : EstadoPago, codigoAutorizacion : String [0..1], codigoRespuesta : String) : void | Guarda el resultado en el pago de esa referencia; si fue aprobado, la orden pasa a PAGADA | CU-25
+    + estaPendiente() : Boolean | Indica si estado = PENDIENTE | CU-08, CU-24
     + anular() : void | Pasa a ANULADA si no tiene pagos aprobados | CU-23
 - n: LineaCobro
   capa: dominio
@@ -102,7 +117,7 @@ clases:
     - id : Integer | Identificador; entero > 0
     - concepto : String | Descripción, por ejemplo "Chibcha-Oro trimestral - tienda.com"
     - periodo : Periodo | Periodo de servicio que se cobra
-    - valor : Dinero | Valor del concepto; tomado de la tarifa vigente; monto > 0
+    - valor : Dinero | Valor del concepto; tomado de la tarifa vigente; monto >= 0
     - sitioWeb : SitioWeb | Sitio web cobrado | asoc
   m: |
     + LineaCobro(sitioWeb : SitioWeb, periodo : Periodo, valor : Dinero, concepto : String) | Crea la línea | CU-23
@@ -123,7 +138,7 @@ clases:
     + Pago(monto : Dinero, descripcionMedioPago : String, referenciaTransaccion : String, fechaHora : FechaHora) | Crea el intento EN_VERIFICACION | CU-24
     + registrarResultado(estado : EstadoPago, codigoAutorizacion : String [0..1], codigoRespuesta : String) : void | Guarda la respuesta de la pasarela | CU-25
     + asignarComprobante(numeroComprobante : String) : void | Asigna el número de comprobante a un pago APROBADO | CU-25
-    + estaAprobado() : Boolean | Indica si estado = APROBADO | CU-25
+    + estaAprobado() : Boolean | Indica si estado = APROBADO | CU-25, CU-33
 - n: EstadoOrdenCobro
   tipo: enumeracion
   capa: dominio
@@ -142,40 +157,54 @@ clases:
     RECHAZADO | Cargo negado (fondos, tarjeta vencida, etc.)
 - n: RestriccionBajaCliente
   tipo: referencia
-  st: interface
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: ServicioSitioWeb
   tipo: referencia
-  st: interface
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: Contratante
   tipo: referencia
-  st: abstract
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: SitioWeb
   tipo: referencia
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: ServicioDistribuidor
   tipo: referencia
-  st: interface
-  ref: MOD-02 Gestionar Empleados y Distribuidores
-- n: ApiPasarelaPagos
-  tipo: referencia
-  st: external
-  ref: 'Sistema externo: pasarela de pagos'
+  ref: MOD-02
 rel: |
   ServicioCobroImpl .up.|> ServicioCobro
   RestriccionBajaPorCobros .up.|> RestriccionBajaCliente
   AdaptadorPasarelaPago .up.|> PasarelaPago
+  MapeadorOrdenCobro .up.|> RepositorioOrdenCobro
   ServicioCobroImpl --> [pasarelaPago 1] PasarelaPago
   ServicioCobroImpl --> [repositorioOrdenCobro 1] RepositorioOrdenCobro
   ServicioCobroImpl --> [servicioSitioWeb 1] ServicioSitioWeb
   ServicioCobroImpl --> [servicioDistribuidor 1] ServicioDistribuidor
   RestriccionBajaPorCobros --> [repositorioOrdenCobro 1] RepositorioOrdenCobro
-  AdaptadorPasarelaPago -right-> [apiExterna 1] ApiPasarelaPagos
+  AdaptadorPasarelaPago --> [apiExterna 1] ApiPasarelaPagos
   PasarelaPago ..> RespuestaPasarela : <<use>>
-  RepositorioOrdenCobro --> OrdenCobro : gestiona persistencia de
+  AdaptadorPasarelaPago ..> RespuestaPasarela : <<use>>
+  RepositorioOrdenCobro ..> OrdenCobro : <<use>>
+  MapeadorOrdenCobro ..> OrdenCobro : <<use>>
   OrdenCobro [ordenes 0..*] --> [pagador 1] Contratante
   OrdenCobro [orden 1] *--> [lineas 1..*] LineaCobro
   OrdenCobro [orden 1] *--> [pagos 0..*] Pago
   LineaCobro [lineas 0..*] --> [sitioWeb 1] SitioWeb
+vistas:
+- sufijo: 1
+  titulo: Servicios, repositorio e integración (Adaptador)
+  clases: [ServicioCobro, ServicioCobroImpl, RestriccionBajaPorCobros, RepositorioOrdenCobro, PasarelaPago, AdaptadorPasarelaPago, RespuestaPasarela, ApiPasarelaPagos]
+- sufijo: 2
+  titulo: Órdenes y pagos
+  clases: [OrdenCobro, LineaCobro, Pago, EstadoOrdenCobro, EstadoPago]
+- sufijo: 3
+  titulo: Mapeo objeto-relacional
+  clases: [MapeadorOrdenCobro]
+notas:
+- clase: MapeadorOrdenCobro
+  vistas: [3]
+  texto: |
+    Tabla orden_cobro: Foreign Key Mapping (id_pagador a contratante).
+    Tablas linea_cobro y pago: Dependent Mapping (id_orden).
+    linea_cobro: Foreign Key Mapping (id_sitio_web).
+    Dinero y Periodo: Embedded Value (valor, valor_moneda;
+    periodo_inicio, periodo_fin).

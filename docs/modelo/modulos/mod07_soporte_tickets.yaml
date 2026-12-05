@@ -11,7 +11,7 @@ clases:
     + registrar(ticket : Ticket) : Ticket | Persiste el ticket ABIERTO con su consecutivo y pide a ServicioEnrutamiento clasificarlo y asignarlo | CU-38
     + registrarSeguimiento(idTicket : Integer, seguimiento : SeguimientoTicket) : void | Agrega una acción o comunicación a la bitácora del ticket | CU-42
     + cerrar(idTicket : Integer, solucion : String) : void | Registra la solución confirmada y cierra el ticket | CU-43
-    + consultar(criterio : CriterioBusquedaTicket) : Ticket [0..*] | Tickets que cumplen el criterio; la usa también MOD-03 | CU-44, CU-18, CU-20
+    + consultar(criterio : CriterioBusquedaTicket) : Ticket [0..*] | Tickets que cumplen el criterio; la usa también MOD-03 | CU-44, CU-18
     + listarCategorias() : CategoriaProblema [0..*] | Categorías activas para el formulario de registro | CU-38
 - n: ServicioEnrutamiento
   tipo: interfaz
@@ -19,83 +19,103 @@ clases:
   desc: Enrutamiento por niveles de servicio. Se separa de ServicioTicket por responsabilidad única - todo lo que depende de la cadena de niveles está aquí.
   m: |
     + clasificar(idTicket : Integer) : Ticket | Fija el nivel inicial y la prioridad del ticket según su categoría | CU-39
-    + asignar(idTicket : Integer) : Ticket | Entrega el ticket a la cadena de niveles, desde su nivel actual, para que lo tome un agente habilitado | CU-40
+    + asignar(idTicket : Integer) : Ticket | Entrega el ticket a la cadena de niveles, desde su nivel actual, para que lo tome el agente habilitado con menos tickets abiertos | CU-40
     + escalar(idTicket : Integer, motivo : String) : Ticket | Pasa el ticket al siguiente nivel de la cadena registrando el motivo, y lo reasigna | CU-41
     + asignarNivelAgente(idAgente : Integer, idNivel : Integer) : void | Mueve al agente al nivel indicado (lo retira del anterior) | CU-12
-    + listarNiveles() : NivelSoporte [0..*] | Niveles de la cadena con sus agentes; la usa MOD-03 | CU-19, CU-20
+    + buscarNivelDeAgente(idAgente : Integer) : NivelSoporte [0..1] | Nivel en el que atiende el agente; la usa MOD-03 | CU-18
 - n: ServicioTicketImpl
   capa: servicio
-  ocultar: true
   realiza: ServicioTicket
   desc: Clase realizadora de ServicioTicket.
   a: |
-    - repositorioTicket : RepositorioTicket | Repositorio de tickets | asoc
-    - repositorioCategoria : RepositorioCategoriaProblema | Repositorio de categorías | asoc
+    - repositorioTicket : RepositorioTicket | Colección de tickets del dominio | asoc
+    - repositorioCategoria : RepositorioCategoriaProblema | Colección de categorías del dominio | asoc
     - servicioEnrutamiento : ServicioEnrutamiento | Servicio de enrutamiento del mismo módulo | asoc
   m: |
     + ServicioTicketImpl(repositorioTicket : RepositorioTicket, repositorioCategoria : RepositorioCategoriaProblema, servicioEnrutamiento : ServicioEnrutamiento) | Recibe sus dependencias (inyección por constructor)
 - n: ServicioEnrutamientoImpl
   capa: servicio
-  ocultar: true
   realiza: ServicioEnrutamiento
-  desc: Clase realizadora de ServicioEnrutamiento. Es el cliente de la Cadena de Responsabilidad - solo entrega el ticket al primer eslabón.
+  desc: Clase realizadora de ServicioEnrutamiento. Es el cliente de la Cadena de Responsabilidad - pide al constructor la cadena armada y solo le entrega el ticket al nivel en que está.
   a: |
-    - repositorioTicket : RepositorioTicket | Repositorio de tickets | asoc
-    - repositorioNivel : RepositorioNivelSoporte | Repositorio de niveles | asoc
+    - repositorioTicket : RepositorioTicket | Colección de tickets del dominio | asoc
+    - repositorioNivel : RepositorioNivelSoporte | Colección de niveles del dominio | asoc
     - servicioEmpleado : ServicioEmpleado | Servicio de MOD-02 para cargar al agente | asoc
+    - constructorCadena : ConstructorCadenaSoporte | Arma la cadena de niveles al iniciar | asoc
+    - primerNivel : NivelSoporte | Primer eslabón de la cadena armada | asoc
   m: |
-    + ServicioEnrutamientoImpl(repositorioTicket : RepositorioTicket, repositorioNivel : RepositorioNivelSoporte, servicioEmpleado : ServicioEmpleado) | Recibe sus dependencias (inyección por constructor)
+    + ServicioEnrutamientoImpl(repositorioTicket : RepositorioTicket, repositorioNivel : RepositorioNivelSoporte, servicioEmpleado : ServicioEmpleado, constructorCadena : ConstructorCadenaSoporte) | Recibe sus dependencias y pide al constructor la cadena armada con los niveles guardados
 - n: RestriccionBajaPorTickets
   capa: servicio
   realiza: RestriccionBajaCliente
-  desc: Impide la baja de un cliente con tickets abiertos. Implementa la interfaz separada que define MOD-01.
+  desc: Impide la baja de un cliente con tickets abiertos. Realiza la interfaz separada que define MOD-01.
   a: |
-    - repositorioTicket : RepositorioTicket | Repositorio de tickets | asoc
+    - repositorioTicket : RepositorioTicket | Colección de tickets | asoc
   m: |
     + RestriccionBajaPorTickets(repositorioTicket : RepositorioTicket) | Recibe su dependencia
 - n: RepositorioTicket
   tipo: interfaz
-  capa: repositorio
-  desc: Repositorio de la raíz Ticket; persiste también sus seguimientos.
+  capa: dominio
+  desc: Repositorio de la raíz Ticket (con sus seguimientos), declarado en el dominio como interfaz separada. Lo realiza MapeadorTicket.
   m: |
     + guardar(ticket : Ticket) : Ticket | Inserta un ticket nuevo
     + actualizar(ticket : Ticket) : Ticket | Guarda cambios de estado, nivel, agente y seguimientos
     + buscarPorId(id : Integer) : Ticket [0..1] | Busca por identificador
     + buscarPorCriterio(criterio : CriterioBusquedaTicket) : Ticket [0..*] | Ejecuta el objeto de consulta
     + contarAbiertosPorContratante(idContratante : Integer) : Integer | Tickets no cerrados del contratante
+    + contarAbiertosPorAgente(idAgente : Integer) : Integer | Tickets no cerrados asignados al agente
     + siguienteConsecutivo() : String | Siguiente consecutivo, por ejemplo "TK-2026-004512"
 - n: RepositorioNivelSoporte
   tipo: interfaz
-  capa: repositorio
-  desc: Repositorio de la jerarquía NivelSoporte con sus agentes y su enlace al siguiente nivel.
+  capa: dominio
+  desc: Repositorio de la jerarquía NivelSoporte con sus agentes y su enlace al siguiente nivel, declarado en el dominio como interfaz separada. Lo realiza MapeadorNivelSoporte.
   m: |
     + guardar(nivel : NivelSoporte) : NivelSoporte | Inserta un nivel nuevo (RNF-13)
     + actualizar(nivel : NivelSoporte) : NivelSoporte | Guarda cambios de agentes o del siguiente nivel
     + buscarPorId(id : Integer) : NivelSoporte [0..1] | Busca por identificador
-    + listarTodos() : NivelSoporte [0..*] | Niveles en el orden de la cadena
+    + listarTodos() : NivelSoporte [0..*] | Todos los niveles con sus agentes y el id de su siguiente nivel
 - n: RepositorioCategoriaProblema
   tipo: interfaz
-  capa: repositorio
-  desc: Repositorio de la raíz CategoriaProblema.
+  capa: dominio
+  desc: Repositorio de la raíz CategoriaProblema, declarado en el dominio como interfaz separada. Lo realiza MapeadorCategoriaProblema.
   m: |
     + guardar(categoria : CategoriaProblema) : CategoriaProblema | Inserta una categoría
     + actualizar(categoria : CategoriaProblema) : CategoriaProblema | Guarda cambios de una categoría
     + buscarPorId(id : Integer) : CategoriaProblema [0..1] | Busca por identificador
     + listarActivas() : CategoriaProblema [0..*] | Categorías con activa = true
 - n: CriterioBusquedaTicket
-  capa: repositorio
+  capa: dominio
   desc: Objeto de consulta con los filtros de la consulta de tickets (RF-40). No persistente.
   a: |
     - consecutivo : String [0..1] | Consecutivo exacto
     - idContratante : Integer [0..1] | Cliente o distribuidor que reportó
     - idAgente : Integer [0..1] | Agente asignado o que lo atendió
     - estado : EstadoTicket [0..1] | Estado del ticket
+    - codigoNivel : String [0..1] | Nivel del ticket - N1, N2 o N3
     - periodo : Periodo [0..1] | Rango de fechas de apertura
     - pagina : Integer = 1 | Número de página; entero >= 1
     - tamanioPagina : Integer = 20 | Registros por página (RNF-05)
   m: |
     + CriterioBusquedaTicket(pagina : Integer) | Crea un criterio sin filtros
     + estaVacio() : Boolean | Indica si no se fijó ningún filtro | CU-44
+- n: MapeadorTicket
+  capa: persistencia
+  realiza: RepositorioTicket
+  desc: Mapeador de datos que realiza RepositorioTicket con las tablas ticket y seguimiento_ticket.
+  m: |
+    + MapeadorTicket() | Crea el mapeador
+- n: MapeadorNivelSoporte
+  capa: persistencia
+  realiza: RepositorioNivelSoporte
+  desc: Mapeador de datos que realiza RepositorioNivelSoporte con la tabla nivel_soporte; crea NivelBasico, NivelIntermedio o NivelEspecializado según la columna tipo.
+  m: |
+    + MapeadorNivelSoporte() | Crea el mapeador
+- n: MapeadorCategoriaProblema
+  capa: persistencia
+  realiza: RepositorioCategoriaProblema
+  desc: Mapeador de datos que realiza RepositorioCategoriaProblema con la tabla categoria_problema.
+  m: |
+    + MapeadorCategoriaProblema() | Crea el mapeador
 - n: Ticket
   capa: dominio
   desc: Novedad reportada por un cliente o un distribuidor sobre un sitio web, que se enruta por niveles de servicio hasta su solución.
@@ -112,7 +132,7 @@ clases:
     - sitioAfectado : SitioWeb | Sitio con la novedad | asoc
     - categoria : CategoriaProblema | Tipo de problema reportado | asoc
     - nivelActual : NivelSoporte [0..1] | Nivel que lo atiende; vacío hasta clasificar | asoc
-    - agenteAsignado : AgenteSoporte [0..1] | Agente que lo atiende | asoc
+    - agenteAsignado : AgenteSoporte [0..1] | Agente que lo atiende; vacío mientras está en la cola del nivel | asoc
     - seguimientos : SeguimientoTicket [0..*] | Bitácora del ticket en orden cronológico ({ordered}, composición) | asoc
   m: |
     + Ticket(consecutivo : String, descripcion : String, reportadoPor : Contratante, sitioAfectado : SitioWeb, categoria : CategoriaProblema, fechaApertura : FechaHora) | Crea el ticket ABIERTO | CU-38
@@ -120,9 +140,8 @@ clases:
     + asignarAgente(agente : AgenteSoporte) : void | Fija el agente; pasa a ASIGNADO | CU-40
     + escalar(nivel : NivelSoporte, motivo : String, fecha : FechaHora) : void | Cambia de nivel, libera al agente, agrega un seguimiento ESCALAMIENTO con el motivo y pasa a ESCALADO | CU-41
     + agregarSeguimiento(seguimiento : SeguimientoTicket) : void | Agrega una entrada al final de la bitácora | CU-42
-    + registrarSolucion(solucion : String) : void | Guarda la solución propuesta; pasa a RESUELTO | CU-43
-    + cerrar(fecha : FechaHora) : void | Cierra un ticket RESUELTO cuya solución fue confirmada; pasa a CERRADO | CU-43
-    + estaAbierto() : Boolean | Verdadero si estado es distinto de CERRADO | CU-05
+    + cerrar(solucion : String, fecha : FechaHora) : void | Guarda la solución confirmada, agrega un seguimiento CIERRE y pasa a CERRADO | CU-43
+    + estaAbierto() : Boolean | Verdadero si estado es distinto de CERRADO | CU-08, CU-40
 - n: SeguimientoTicket
   capa: dominio
   desc: Entrada de la bitácora de un ticket (acción, comunicación, escalamiento o cierre).
@@ -145,28 +164,34 @@ clases:
     - activa : Boolean | true si se puede elegir
     - nivelInicial : NivelSoporte | Nivel al que entra el ticket | asoc
   m: |
-    + CategoriaProblema(nombre : String, descripcion : String, prioridadSugerida : Prioridad, nivelInicial : NivelSoporte) | Crea la categoría activa
-    + cambiarNivelInicial(nivel : NivelSoporte) : void | Cambia el nivel de entrada
-    + desactivar() : void | activa = false
+    + CategoriaProblema(nombre : String, descripcion : String, prioridadSugerida : Prioridad, nivelInicial : NivelSoporte) | Crea la categoría activa | CU-39
+    + cambiarNivelInicial(nivel : NivelSoporte) : void | Cambia el nivel de entrada | CU-39
+    + desactivar() : void | activa = false | CU-38
+- n: ConstructorCadenaSoporte
+  capa: dominio
+  desc: Configura la Cadena de Responsabilidad - enlaza los niveles guardados en el orden N1, N2, N3 siguiendo el siguiente nivel de cada uno y devuelve el primer eslabón. Agregar un nivel es guardar uno nuevo con su enlace; el constructor no cambia (RNF-13).
+  m: |
+    + ConstructorCadenaSoporte() | Crea el constructor
+    + armar(niveles : NivelSoporte [1..*]) : NivelSoporte | Llama establecerSiguiente() en cada nivel según el enlace guardado y devuelve el nivel que no es siguiente de ningún otro | CU-40, CU-41
 - n: NivelSoporte
   tipo: abstracta
   capa: dominio
   desc: Eslabón de la Cadena de Responsabilidad de soporte. atender() es fijo - si el nivel puede atender el ticket y tiene un agente habilitado, se lo asigna; si no, lo pasa al siguiente. Para un nivel nuevo basta con agregar una subclase y enlazarla (RNF-13).
   a: |
     - id : Integer | Identificador; entero > 0
-    - codigo : String | Código del nivel, único: N1, N2, N3
+    - codigo : String | Código del nivel, único - N1, N2, N3
     - nombre : String | Nombre del nivel
-    - indiceRotacion : Integer | Posición del último agente asignado, para repartir por turnos; entero >= 0
+    - indiceRotacion : Integer | Posición del último agente asignado; desempata entre agentes con la misma cantidad de tickets abiertos; entero >= 0
     - siguiente : NivelSoporte [0..1] | Siguiente eslabón; vacío en el último nivel | asoc
     - agentes : AgenteSoporte [0..*] | Agentes que atienden en este nivel | asoc
   m: |
     # NivelSoporte(codigo : String, nombre : String) | Inicializa el nivel; protegido porque la clase es abstracta
-    + establecerSiguiente(siguiente : NivelSoporte) : void | Enlaza el siguiente eslabón de la cadena
+    + establecerSiguiente(siguiente : NivelSoporte) : void | Enlaza el siguiente eslabón de la cadena | CU-40
     + agregarAgente(agente : AgenteSoporte) : void | Agrega un agente al nivel | CU-12
     + retirarAgente(idAgente : Integer) : void | Retira un agente del nivel | CU-12
-    + atender(ticket : Ticket) : NivelSoporte [0..1] {leaf} | Manejo de la cadena - si puedeAtender y hay agente, ticket.asignarAgente y devuelve este nivel; si no, delega en siguiente; devuelve vacío si nadie lo tomó (queda en cola) | CU-40, CU-41
+    + atender(ticket : Ticket, repositorioTicket : RepositorioTicket) : NivelSoporte [0..1] {leaf} | Manejo de la cadena - si puedeAtender y hay agente, ticket.asignarAgente y devuelve este nivel; si no, delega en siguiente; devuelve vacío si nadie lo tomó (queda en la cola) | CU-40, CU-41
     {abstract} # puedeAtender(ticket : Ticket) : Boolean | Regla propia de cada nivel | CU-40
-    # seleccionarAgente() : AgenteSoporte [0..1] | Siguiente agente habilitado según indiceRotacion | CU-40
+    # seleccionarAgente(repositorioTicket : RepositorioTicket) : AgenteSoporte [0..1] | Agente habilitado con menos tickets abiertos; en empate, el siguiente según indiceRotacion | CU-40
 - n: NivelBasico
   capa: dominio
   hereda: NivelSoporte
@@ -202,7 +227,7 @@ clases:
   capa: dominio
   desc: Estado del ticket.
   lit: |
-    ABIERTO | Registrado, sin agente
+    ABIERTO | Registrado, sin agente (en la cola de su nivel)
     ASIGNADO | Lo atiende un agente
     ESCALADO | Pasó al siguiente nivel y espera agente
     RESUELTO | Tiene solución, espera confirmación
@@ -218,37 +243,44 @@ clases:
     CIERRE | Registro del cierre
 - n: RestriccionBajaCliente
   tipo: referencia
-  st: interface
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: Contratante
   tipo: referencia
-  st: abstract
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: SitioWeb
   tipo: referencia
-  ref: MOD-01 Gestionar Clientes
+  ref: MOD-01
 - n: ServicioEmpleado
   tipo: referencia
-  st: interface
-  ref: MOD-02 Gestionar Empleados y Distribuidores
+  ref: MOD-02
 - n: AgenteSoporte
   tipo: referencia
-  ref: MOD-02 Gestionar Empleados y Distribuidores
+  ref: MOD-02
 rel: |
   ServicioTicketImpl .up.|> ServicioTicket
   ServicioEnrutamientoImpl .up.|> ServicioEnrutamiento
   RestriccionBajaPorTickets .up.|> RestriccionBajaCliente
-  ServicioTicketImpl -right-> [servicioEnrutamiento 1] ServicioEnrutamiento
+  MapeadorTicket .up.|> RepositorioTicket
+  MapeadorNivelSoporte .up.|> RepositorioNivelSoporte
+  MapeadorCategoriaProblema .up.|> RepositorioCategoriaProblema
+  ServicioTicketImpl --> [servicioEnrutamiento 1] ServicioEnrutamiento
   ServicioTicketImpl --> [repositorioTicket 1] RepositorioTicket
   ServicioTicketImpl --> [repositorioCategoria 1] RepositorioCategoriaProblema
   ServicioEnrutamientoImpl --> [repositorioTicket 1] RepositorioTicket
   ServicioEnrutamientoImpl --> [repositorioNivel 1] RepositorioNivelSoporte
-  ServicioEnrutamientoImpl -right-> [servicioEmpleado 1] ServicioEmpleado
+  ServicioEnrutamientoImpl --> [servicioEmpleado 1] ServicioEmpleado
+  ServicioEnrutamientoImpl --> [constructorCadena 1] ConstructorCadenaSoporte
+  ServicioEnrutamientoImpl --> [primerNivel 1] NivelSoporte
   RestriccionBajaPorTickets --> [repositorioTicket 1] RepositorioTicket
+  ConstructorCadenaSoporte ..> NivelSoporte : <<use>>
   RepositorioTicket ..> CriterioBusquedaTicket : <<use>>
-  RepositorioTicket --> Ticket : gestiona persistencia de
-  RepositorioNivelSoporte --> NivelSoporte : gestiona persistencia de
-  RepositorioCategoriaProblema --> CategoriaProblema : gestiona persistencia de
+  RepositorioTicket ..> Ticket : <<use>>
+  RepositorioNivelSoporte ..> NivelSoporte : <<use>>
+  RepositorioCategoriaProblema ..> CategoriaProblema : <<use>>
+  NivelSoporte ..> RepositorioTicket : <<use>>
+  MapeadorTicket ..> Ticket : <<use>>
+  MapeadorNivelSoporte ..> NivelSoporte : <<use>>
+  MapeadorCategoriaProblema ..> CategoriaProblema : <<use>>
   Ticket [ticket 1] *--> [seguimientos 0..*] SeguimientoTicket : {ordered}
   Ticket [tickets 0..*] --> [categoria 1] CategoriaProblema
   Ticket [tickets 0..*] --> [nivelActual 0..1] NivelSoporte
@@ -258,8 +290,45 @@ rel: |
   CategoriaProblema [categorias 0..*] --> [nivelInicial 1] NivelSoporte
   NivelSoporte [anterior 0..1] --> [siguiente 0..1] NivelSoporte
   NivelSoporte [nivel 0..1] --> [agentes 0..*] AgenteSoporte
-  NivelSoporte <|-- NivelBasico
+  NivelSoporte <|-- NivelBasico : {incomplete, disjoint}
   NivelSoporte <|-- NivelIntermedio : {incomplete, disjoint}
-  NivelSoporte <|-- NivelEspecializado
-  NivelBasico -[hidden]right- NivelIntermedio
-  NivelIntermedio -[hidden]right- NivelEspecializado
+  NivelSoporte <|-- NivelEspecializado : {incomplete, disjoint}
+vistas:
+- sufijo: 1
+  titulo: Servicios y repositorios
+  clases: [ServicioTicket, ServicioEnrutamiento, ServicioTicketImpl, ServicioEnrutamientoImpl, RestriccionBajaPorTickets, RepositorioTicket, RepositorioNivelSoporte, RepositorioCategoriaProblema, CriterioBusquedaTicket]
+- sufijo: 2
+  titulo: Tickets
+  clases: [Ticket, SeguimientoTicket, CategoriaProblema, Prioridad, EstadoTicket, TipoSeguimiento]
+- sufijo: 3
+  titulo: Patrón Cadena de Responsabilidad
+  clases: [ServicioEnrutamientoImpl, ConstructorCadenaSoporte, NivelSoporte, NivelBasico, NivelIntermedio, NivelEspecializado]
+- sufijo: 4
+  titulo: Mapeo objeto-relacional
+  clases: [MapeadorTicket, MapeadorNivelSoporte, MapeadorCategoriaProblema]
+notas:
+- clase: NivelSoporte
+  vistas: [3]
+  texto: |
+    Cliente: ServicioEnrutamientoImpl (asignar, escalar).
+    Configura la cadena: ConstructorCadenaSoporte.
+    Manejador: NivelSoporte.atender() {leaf}.
+    Manejadores concretos: N1 -> N2 -> N3.
+- clase: MapeadorTicket
+  vistas: [4]
+  texto: |
+    Tabla ticket: Foreign Key Mapping (id_reportado_por,
+    id_sitio_afectado, id_categoria, id_nivel_actual,
+    id_agente_asignado). Tabla seguimiento_ticket:
+    Dependent Mapping (id_ticket), ordenada por fecha_hora.
+- clase: MapeadorNivelSoporte
+  vistas: [4]
+  texto: |
+    Tabla nivel_soporte: Single Table Inheritance (columna
+    tipo = BASICO | INTERMEDIO | ESPECIALIZADO).
+    siguiente: Foreign Key Mapping a la misma tabla (id_siguiente).
+    agentes: id_nivel en agente_soporte.
+- clase: MapeadorCategoriaProblema
+  vistas: [4]
+  texto: |
+    Tabla categoria_problema: Foreign Key Mapping (id_nivel_inicial).
