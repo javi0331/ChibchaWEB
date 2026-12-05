@@ -12,4 +12,6 @@ public interface RepositorioSitioWeb {
     Optional<SitioWeb> buscarPorId(Integer id);
 
     List<SitioWeb> buscarPorCliente(Integer idCliente);
+
+    List<SitioWeb> buscarPorCobrar(Fecha fecha);
 }

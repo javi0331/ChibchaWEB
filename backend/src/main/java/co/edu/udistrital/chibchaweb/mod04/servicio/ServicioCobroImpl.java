@@ -1,0 +1,182 @@
+package co.edu.udistrital.chibchaweb.mod04.servicio;
+
+import co.edu.udistrital.chibchaweb.mod01.dominio.Dinero;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioSitioWeb;
+import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
+import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
+import co.edu.udistrital.chibchaweb.mod04.dominio.LineaCobro;
+import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
+import co.edu.udistrital.chibchaweb.mod04.dominio.RepositorioOrdenCobro;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@Service
+public class ServicioCobroImpl implements ServicioCobro {
+
+    private static final Logger REGISTRO = LoggerFactory.getLogger(ServicioCobroImpl.class);
+    private static final Periodo TODO_EL_TIEMPO = new Periodo(new Fecha(2000, 1, 1), new Fecha(9999, 12, 31));
+
+    private final RepositorioOrdenCobro repositorioOrdenCobro;
+    private final ServicioSitioWeb servicioSitioWeb;
+    private final ServicioDistribuidor servicioDistribuidor;
+    private final Integer diasPlazoPago;
+    private final Boolean programacionActiva;
+
+    public ServicioCobroImpl(RepositorioOrdenCobro repositorioOrdenCobro, ServicioSitioWeb servicioSitioWeb,
+                             ServicioDistribuidor servicioDistribuidor,
+                             @Value("${chibchaweb.cobro.dias-plazo-pago:15}") Integer diasPlazoPago,
+                             @Value("${chibchaweb.cobro.programacion-activa:true}") Boolean programacionActiva) {
+        if (diasPlazoPago == null || diasPlazoPago < 1) {
+            throw new IllegalArgumentException("El plazo de pago debe ser un entero mayor o igual a 1 día.");
+        }
+        this.repositorioOrdenCobro = repositorioOrdenCobro;
+        this.servicioSitioWeb = servicioSitioWeb;
+        this.servicioDistribuidor = servicioDistribuidor;
+        this.diasPlazoPago = diasPlazoPago;
+        this.programacionActiva = programacionActiva;
+    }
+
+    @Scheduled(cron = "${chibchaweb.cobro.cron-ciclo:0 0 2 * * *}", zone = "America/Bogota")
+    @Transactional
+    public void ejecutarCicloProgramado() {
+        if (!programacionActiva) {
+            return;
+        }
+        Integer generadas = generarOrdenesDelCiclo(FechaHora.ahora().getFecha());
+        REGISTRO.info("Ciclo de cobro programado: {} órdenes generadas.", generadas);
+    }
+
+    @Override
+    @Transactional
+    public Integer generarOrdenesDelCiclo(Fecha fecha) {
+        if (fecha == null) {
+            throw new IllegalArgumentException("Indica la fecha del ciclo de cobro.");
+        }
+        Fecha fechaLimite = sumarDias(fecha, diasPlazoPago);
+        Map<Integer, List<OrdenCobro>> pendientesPorPagador = new LinkedHashMap<>();
+        Map<Integer, Distribuidor> distribuidores = new LinkedHashMap<>();
+        Map<Integer, List<SitioWeb>> carteras = new LinkedHashMap<>();
+        List<SitioWeb> directos = new ArrayList<>();
+        for (SitioWeb sitio : servicioSitioWeb.listarPorCobrar(fecha)) {
+            Optional<Distribuidor> distribuidor = servicioDistribuidor.buscarPorCliente(sitio.getTitular().getId());
+            if (distribuidor.isEmpty()) {
+                directos.add(sitio);
+            } else if (distribuidor.get().estaActivo()) {
+                Integer idDistribuidor = distribuidor.get().getId();
+                distribuidores.putIfAbsent(idDistribuidor, distribuidor.get());
+                carteras.computeIfAbsent(idDistribuidor, id -> new ArrayList<>()).add(sitio);
+            }
+        }
+        int generadas = 0;
+        for (SitioWeb sitio : directos) {
+            Periodo periodo = periodoDe(sitio);
+            Integer idPagador = sitio.getTitular().getId();
+            if (yaFacturado(pendientes(pendientesPorPagador, idPagador), sitio, periodo)) {
+                continue;
+            }
+            OrdenCobro orden = new OrdenCobro(repositorioOrdenCobro.siguienteNumero(), sitio.getTitular(), fecha,
+                    fechaLimite, lineaDe(sitio, periodo));
+            repositorioOrdenCobro.guardar(orden);
+            servicioSitioWeb.registrarCobroGenerado(sitio.getId());
+            generadas++;
+        }
+        for (Map.Entry<Integer, List<SitioWeb>> cartera : carteras.entrySet()) {
+            Distribuidor distribuidor = distribuidores.get(cartera.getKey());
+            OrdenCobro orden = null;
+            List<SitioWeb> facturados = new ArrayList<>();
+            for (SitioWeb sitio : cartera.getValue()) {
+                Periodo periodo = periodoDe(sitio);
+                if (yaFacturado(pendientes(pendientesPorPagador, distribuidor.getId()), sitio, periodo)) {
+                    continue;
+                }
+                LineaCobro linea = lineaDe(sitio, periodo);
+                if (orden == null) {
+                    orden = new OrdenCobro(repositorioOrdenCobro.siguienteNumero(), distribuidor, fecha, fechaLimite,
+                            linea);
+                } else {
+                    orden.agregarLinea(linea);
+                }
+                facturados.add(sitio);
+            }
+            if (orden != null) {
+                repositorioOrdenCobro.guardar(orden);
+                facturados.forEach(sitio -> servicioSitioWeb.registrarCobroGenerado(sitio.getId()));
+                generadas++;
+            }
+        }
+        return generadas;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<OrdenCobro> buscarOrdenPorId(Integer idOrden) {
+        if (idOrden == null) {
+            throw new IllegalArgumentException("Indica la orden de cobro.");
+        }
+        return repositorioOrdenCobro.buscarPorId(idOrden);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrdenCobro> consultarOrdenes(Integer idPagador, Periodo periodo) {
+        if (idPagador != null) {
+            return repositorioOrdenCobro.buscarPorPagador(idPagador, periodo == null ? TODO_EL_TIEMPO : periodo);
+        }
+        return repositorioOrdenCobro.buscarPendientes().stream()
+                .filter(orden -> periodo == null || periodo.contiene(orden.getFechaGeneracion()))
+                .toList();
+    }
+
+    private List<OrdenCobro> pendientes(Map<Integer, List<OrdenCobro>> cache, Integer idPagador) {
+        return cache.computeIfAbsent(idPagador, repositorioOrdenCobro::buscarPendientesPorPagador);
+    }
+
+    private static boolean yaFacturado(List<OrdenCobro> pendientes, SitioWeb sitio, Periodo periodo) {
+        return pendientes.stream()
+                .flatMap(orden -> orden.getLineas().stream())
+                .anyMatch(linea -> linea.getSitioWeb().getId().equals(sitio.getId())
+                        && linea.getPeriodo().getInicio().equals(periodo.getInicio()));
+    }
+
+    private static Periodo periodoDe(SitioWeb sitio) {
+        Fecha inicio = sitio.getFechaProximoCobro();
+        LocalDate fin = aLocal(inicio.sumarMeses(sitio.getPlan().getMesesPeriodo())).minusDays(1);
+        return new Periodo(inicio, deLocal(fin));
+    }
+
+    private static LineaCobro lineaDe(SitioWeb sitio, Periodo periodo) {
+        Dinero valor = sitio.calcularValorPeriodo();
+        String concepto = "Hosting " + sitio.getPaquete().getNombre() + " plan " + sitio.getPlan().getNombre()
+                + " - " + sitio.getNombre();
+        if (concepto.length() > LineaCobro.CONCEPTO_MAXIMO) {
+            concepto = concepto.substring(0, LineaCobro.CONCEPTO_MAXIMO);
+        }
+        return new LineaCobro(sitio, periodo, valor, concepto);
+    }
+
+    private static Fecha sumarDias(Fecha fecha, int dias) {
+        return deLocal(aLocal(fecha).plusDays(dias));
+    }
+
+    private static LocalDate aLocal(Fecha fecha) {
+        return LocalDate.of(fecha.getAnio(), fecha.getMes(), fecha.getDia());
+    }
+
+    private static Fecha deLocal(LocalDate fecha) {
+        return new Fecha(fecha.getYear(), fecha.getMonthValue(), fecha.getDayOfMonth());
+    }
+}

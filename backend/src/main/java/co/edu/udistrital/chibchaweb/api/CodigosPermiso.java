@@ -7,6 +7,8 @@ public final class CodigosPermiso {
     public static final String GESTIONAR_EMPLEADOS = "MOD02.GESTIONAR_EMPLEADOS";
     public static final String GESTIONAR_DISTRIBUIDORES = "MOD02.GESTIONAR_DISTRIBUIDORES";
     public static final String ASOCIAR_CLIENTES = "MOD02.ASOCIAR_CLIENTES";
+    public static final String COBRAR = "MOD04.COBRAR";
+    public static final String CONSULTAR_PAGOS = "MOD04.CONSULTAR_PAGOS";
     public static final String SOLICITAR_DOMINIO = "MOD05.SOLICITAR_DOMINIO";
     public static final String ENVIAR_SOLICITUD = "MOD05.ENVIAR_SOLICITUD";
     public static final String GESTIONAR_REGISTRADORES = "MOD05.GESTIONAR_REGISTRADORES";

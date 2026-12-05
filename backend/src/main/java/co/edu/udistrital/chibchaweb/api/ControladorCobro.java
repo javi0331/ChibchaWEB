@@ -1,0 +1,110 @@
+package co.edu.udistrital.chibchaweb.api;
+
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
+import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
+import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
+import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioAutenticacion;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api")
+public class ControladorCobro {
+
+    private static final String MENSAJE_NO_ENCONTRADA = "No encontramos esa orden de cobro.";
+
+    private final ServicioCobro servicioCobro;
+    private final ServicioAutenticacion servicioAutenticacion;
+
+    public ControladorCobro(ServicioCobro servicioCobro, ServicioAutenticacion servicioAutenticacion) {
+        this.servicioCobro = servicioCobro;
+        this.servicioAutenticacion = servicioAutenticacion;
+    }
+
+    @RequierePermiso(CodigosPermiso.COBRAR)
+    @PostMapping("/cobros/ciclo")
+    public RespuestaCicloCobro generarCiclo(@RequestParam(required = false) String fecha) {
+        Fecha fechaCiclo = fecha == null || fecha.isBlank() ? FechaHora.ahora().getFecha() : convertirFecha(fecha);
+        return new RespuestaCicloCobro(fechaCiclo.toString(), servicioCobro.generarOrdenesDelCiclo(fechaCiclo));
+    }
+
+    @RequierePermiso({CodigosPermiso.CONSULTAR_PAGOS, CodigosPermiso.COBRAR})
+    @GetMapping("/ordenes-cobro")
+    public List<VistaOrdenCobro> consultar(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String sesion,
+                                           @RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                                           @RequestParam(required = false) Integer idPagador,
+                                           @RequestParam(required = false) String desde,
+                                           @RequestParam(required = false) String hasta) {
+        Alcance alcance = alcanceDe(sesion, cuenta);
+        Integer pagador = idPagador;
+        if (!alcance.todos()) {
+            if (idPagador != null && !idPagador.equals(alcance.idPagador())) {
+                return List.of();
+            }
+            pagador = alcance.idPagador();
+        }
+        return servicioCobro.consultarOrdenes(pagador, periodo(desde, hasta)).stream()
+                .map(VistaOrdenCobro::de)
+                .toList();
+    }
+
+    @RequierePermiso({CodigosPermiso.CONSULTAR_PAGOS, CodigosPermiso.COBRAR})
+    @GetMapping("/ordenes-cobro/{id}")
+    public VistaOrdenCobro consultarUna(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String sesion,
+                                        @RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                                        @PathVariable Integer id) {
+        Alcance alcance = alcanceDe(sesion, cuenta);
+        return servicioCobro.buscarOrdenPorId(id)
+                .filter(orden -> alcance.todos() || orden.getPagador().getId().equals(alcance.idPagador()))
+                .map(VistaOrdenCobro::de)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADA));
+    }
+
+    private record Alcance(boolean todos, Integer idPagador) {
+    }
+
+    private Alcance alcanceDe(String sesion, CuentaUsuario cuenta) {
+        if (servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.COBRAR)) {
+            return new Alcance(true, null);
+        }
+        if (servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.CONSULTAR_PAGOS)
+                && cuenta.getTipoTitular() == TipoTitular.CONTRATANTE) {
+            return new Alcance(false, cuenta.getIdTitular());
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tu rol no puede consultar órdenes de cobro.");
+    }
+
+    private static Periodo periodo(String desde, String hasta) {
+        boolean sinDesde = desde == null || desde.isBlank();
+        boolean sinHasta = hasta == null || hasta.isBlank();
+        if (sinDesde && sinHasta) {
+            return null;
+        }
+        if (sinDesde || sinHasta) {
+            throw new IllegalArgumentException("Indica las dos fechas del periodo, desde y hasta.");
+        }
+        return new Periodo(convertirFecha(desde), convertirFecha(hasta));
+    }
+
+    private static Fecha convertirFecha(String texto) {
+        try {
+            LocalDate fecha = LocalDate.parse(texto.trim());
+            return new Fecha(fecha.getYear(), fecha.getMonthValue(), fecha.getDayOfMonth());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Las fechas deben tener el formato AAAA-MM-DD.");
+        }
+    }
+}

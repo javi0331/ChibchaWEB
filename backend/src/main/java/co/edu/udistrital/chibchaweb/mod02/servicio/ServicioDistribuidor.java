@@ -17,4 +17,8 @@ public interface ServicioDistribuidor {
     Optional<Distribuidor> buscarPorId(Integer idDistribuidor);
 
     List<Distribuidor> buscar(CriterioBusquedaDistribuidor criterio);
+
+    Optional<Distribuidor> buscarPorCliente(Integer idCliente);
+
+    List<Distribuidor> listarActivos();
 }

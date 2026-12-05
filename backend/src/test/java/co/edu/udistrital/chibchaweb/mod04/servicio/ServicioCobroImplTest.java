@@ -1,0 +1,264 @@
+package co.edu.udistrital.chibchaweb.mod04.servicio;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Dinero;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
+import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
+import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Plataforma;
+import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioSitioWeb;
+import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
+import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
+import co.edu.udistrital.chibchaweb.mod04.dominio.EstadoOrdenCobro;
+import co.edu.udistrital.chibchaweb.mod04.dominio.LineaCobro;
+import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
+import co.edu.udistrital.chibchaweb.mod04.dominio.RepositorioOrdenCobro;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+class ServicioCobroImplTest {
+
+    private static final Fecha HOY = new Fecha(2026, 12, 5);
+
+    private RepositorioOrdenCobro repositorio;
+    private ServicioSitioWeb servicioSitioWeb;
+    private ServicioDistribuidor servicioDistribuidor;
+    private ServicioCobroImpl servicio;
+    private List<OrdenCobro> guardadas;
+    private List<SitioWeb> sitios;
+    private PlanPago trimestral;
+    private PlanPago anual;
+    private PaqueteHosting oro;
+    private int siguiente;
+    private int siguienteIdSitio;
+
+    @BeforeEach
+    void preparar() {
+        guardadas = new ArrayList<>();
+        sitios = new ArrayList<>();
+        siguiente = 1;
+        siguienteIdSitio = 1;
+        repositorio = mock(RepositorioOrdenCobro.class);
+        servicioSitioWeb = mock(ServicioSitioWeb.class);
+        servicioDistribuidor = mock(ServicioDistribuidor.class);
+        servicio = new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, 15, true);
+
+        when(repositorio.siguienteNumero()).thenAnswer(i -> String.format("OC-2026-%06d", siguiente++));
+        when(repositorio.guardar(any())).thenAnswer(i -> {
+            OrdenCobro orden = i.getArgument(0);
+            guardadas.add(orden);
+            return orden;
+        });
+        when(repositorio.buscarPendientesPorPagador(anyInt())).thenAnswer(i -> guardadas.stream()
+                .filter(o -> o.getPagador().getId().equals(i.getArgument(0)) && o.estaPendiente()).toList());
+        when(servicioSitioWeb.listarPorCobrar(any())).thenAnswer(i -> sitios.stream()
+                .filter(s -> s.estaPorCobrar(i.getArgument(0))).toList());
+        org.mockito.Mockito.doAnswer(i -> {
+            sitios.stream().filter(s -> s.getId().equals(i.getArgument(0))).findFirst().orElseThrow()
+                    .avanzarFechaProximoCobro();
+            return null;
+        }).when(servicioSitioWeb).registrarCobroGenerado(anyInt());
+        when(servicioDistribuidor.buscarPorCliente(anyInt())).thenReturn(Optional.empty());
+
+        trimestral = new PlanPago("Trimestral", 3);
+        anual = new PlanPago("Anual", 12);
+        oro = new PaqueteHosting("Chibcha-Oro", "Hospedaje para pequenos negocios");
+        oro.fijarTarifa(trimestral, new Dinero(new BigDecimal("139900"), "COP"), new Fecha(2026, 1, 1));
+        oro.fijarTarifa(anual, new Dinero(new BigDecimal("499900.50"), "COP"), new Fecha(2026, 1, 1));
+    }
+
+    private Cliente cliente(int id) {
+        Cliente cliente = mock(Cliente.class);
+        when(cliente.getId()).thenReturn(id);
+        return cliente;
+    }
+
+    private SitioWeb sitio(Cliente titular, String nombre, PlanPago plan, Fecha proximoCobro) {
+        SitioWeb sitio = new SitioWeb(nombre, Plataforma.UNIX, oro, plan, proximoCobro);
+        ReflectionTestUtils.setField(sitio, "id", siguienteIdSitio++);
+        sitio.setTitular(titular);
+        sitios.add(sitio);
+        return sitio;
+    }
+
+    private Distribuidor distribuidor(int id, boolean activo, Cliente... cartera) {
+        Distribuidor distribuidor = mock(Distribuidor.class);
+        when(distribuidor.getId()).thenReturn(id);
+        when(distribuidor.estaActivo()).thenReturn(activo);
+        for (Cliente cliente : cartera) {
+            when(servicioDistribuidor.buscarPorCliente(cliente.getId())).thenReturn(Optional.of(distribuidor));
+        }
+        return distribuidor;
+    }
+
+    private OrdenCobro ordenDe(int idPagador) {
+        return guardadas.stream().filter(o -> o.getPagador().getId() == idPagador).findFirst().orElseThrow();
+    }
+
+    @Test
+    void generaUnaOrdenPorSitioDirectoYUnaConsolidadaPorDistribuidor() {
+        Cliente directoA = cliente(10);
+        Cliente directoB = cliente(11);
+        Cliente carteraC = cliente(20);
+        Cliente carteraD = cliente(21);
+        distribuidor(100, true, carteraC, carteraD);
+        sitio(directoA, "tienda-a", trimestral, new Fecha(2026, 11, 1));
+        sitio(directoA, "blog-a", anual, new Fecha(2026, 12, 5));
+        sitio(directoB, "tienda-b", trimestral, new Fecha(2026, 10, 1));
+        sitio(carteraC, "sitio-c1", trimestral, new Fecha(2026, 9, 1));
+        sitio(carteraC, "sitio-c2", anual, new Fecha(2026, 9, 1));
+        sitio(carteraD, "sitio-d1", trimestral, new Fecha(2026, 12, 5));
+        sitio(carteraD, "futuro", trimestral, new Fecha(2027, 1, 1));
+
+        Integer generadas = servicio.generarOrdenesDelCiclo(HOY);
+
+        assertEquals(4, generadas);
+        assertEquals(4, guardadas.size());
+        assertEquals(2, guardadas.stream().filter(o -> o.getPagador().getId() == 10).count());
+        assertEquals(1, ordenDe(11).getLineas().size());
+        OrdenCobro consolidada = ordenDe(100);
+        assertEquals(3, consolidada.getLineas().size());
+        BigDecimal suma = consolidada.getLineas().stream().map(l -> l.getValor().getMonto())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertEquals(new BigDecimal("779700.50"), suma);
+        assertEquals(suma, consolidada.calcularTotal().getMonto());
+        assertEquals(EstadoOrdenCobro.PENDIENTE, consolidada.getEstado());
+        assertEquals(guardadas.size(), guardadas.stream().map(OrdenCobro::getNumero).distinct().count());
+        verify(servicioSitioWeb, times(6)).registrarCobroGenerado(anyInt());
+    }
+
+    @Test
+    void laLineaCubreElPeriodoDelPlanYLaOrdenTienePlazo() {
+        sitio(cliente(10), "tienda", trimestral, new Fecha(2026, 11, 1));
+        sitio(cliente(11), "anual", anual, new Fecha(2026, 9, 1));
+
+        servicio.generarOrdenesDelCiclo(HOY);
+
+        LineaCobro trimestre = ordenDe(10).getLineas().get(0);
+        assertEquals(new Fecha(2026, 11, 1), trimestre.getPeriodo().getInicio());
+        assertEquals(new Fecha(2027, 1, 31), trimestre.getPeriodo().getFin());
+        assertEquals(new BigDecimal("139900.00"), trimestre.getValor().getMonto());
+        LineaCobro anio = ordenDe(11).getLineas().get(0);
+        assertEquals(new Fecha(2026, 9, 1), anio.getPeriodo().getInicio());
+        assertEquals(new Fecha(2027, 8, 31), anio.getPeriodo().getFin());
+        assertEquals(HOY, ordenDe(10).getFechaGeneracion());
+        assertEquals(new Fecha(2026, 12, 20), ordenDe(10).getFechaLimitePago());
+    }
+
+    @Test
+    void repetirElMismoCicloNoDuplicaOrdenes() {
+        Cliente directo = cliente(10);
+        Cliente carteraC = cliente(20);
+        distribuidor(100, true, carteraC);
+        sitio(directo, "tienda", trimestral, new Fecha(2026, 11, 1));
+        sitio(carteraC, "sitio-c", anual, new Fecha(2026, 9, 1));
+
+        assertEquals(2, servicio.generarOrdenesDelCiclo(HOY));
+        assertEquals(0, servicio.generarOrdenesDelCiclo(HOY));
+
+        assertEquals(2, guardadas.size());
+        verify(servicioSitioWeb, times(2)).registrarCobroGenerado(anyInt());
+    }
+
+    @Test
+    void noGeneraSiYaHayOrdenPendienteDelMismoSitioYPeriodo() {
+        Cliente directo = cliente(10);
+        Cliente carteraC = cliente(20);
+        distribuidor(100, true, carteraC);
+        SitioWeb propio = sitio(directo, "tienda", trimestral, new Fecha(2026, 11, 1));
+        SitioWeb deCartera = sitio(carteraC, "sitio-c", anual, new Fecha(2026, 9, 1));
+        assertEquals(2, servicio.generarOrdenesDelCiclo(HOY));
+        ReflectionTestUtils.setField(propio, "fechaProximoCobro", new Fecha(2026, 11, 1));
+        ReflectionTestUtils.setField(deCartera, "fechaProximoCobro", new Fecha(2026, 9, 1));
+
+        assertEquals(0, servicio.generarOrdenesDelCiclo(HOY));
+
+        assertEquals(2, guardadas.size());
+        verify(servicioSitioWeb, times(2)).registrarCobroGenerado(anyInt());
+    }
+
+    @Test
+    void unaOrdenAnuladaPermiteGenerarDeNuevoElMismoPeriodo() {
+        SitioWeb propio = sitio(cliente(10), "tienda", trimestral, new Fecha(2026, 11, 1));
+        servicio.generarOrdenesDelCiclo(HOY);
+        guardadas.get(0).anular();
+        ReflectionTestUtils.setField(propio, "fechaProximoCobro", new Fecha(2026, 11, 1));
+
+        assertEquals(1, servicio.generarOrdenesDelCiclo(HOY));
+
+        assertEquals(2, guardadas.size());
+    }
+
+    @Test
+    void siUnSitioDeCarteraYaEstaFacturadoLaConsolidadaSoloLlevaLosDemas() {
+        Cliente carteraC = cliente(20);
+        distribuidor(100, true, carteraC);
+        SitioWeb facturado = sitio(carteraC, "ya-facturado", trimestral, new Fecha(2026, 11, 1));
+        servicio.generarOrdenesDelCiclo(HOY);
+        ReflectionTestUtils.setField(facturado, "fechaProximoCobro", new Fecha(2026, 11, 1));
+        sitio(carteraC, "nuevo", trimestral, new Fecha(2026, 12, 1));
+
+        assertEquals(1, servicio.generarOrdenesDelCiclo(HOY));
+
+        assertEquals(2, guardadas.size());
+        assertEquals(1, guardadas.get(1).getLineas().size());
+        assertEquals("nuevo", guardadas.get(1).getLineas().get(0).getSitioWeb().getNombre());
+    }
+
+    @Test
+    void losSitiosDeUnDistribuidorInactivoNoSeCobranNiAvanzan() {
+        Cliente carteraC = cliente(20);
+        distribuidor(100, false, carteraC);
+        SitioWeb sitio = sitio(carteraC, "sitio-c", trimestral, new Fecha(2026, 11, 1));
+
+        assertEquals(0, servicio.generarOrdenesDelCiclo(HOY));
+
+        assertTrue(guardadas.isEmpty());
+        assertEquals(new Fecha(2026, 11, 1), sitio.getFechaProximoCobro());
+        verify(servicioSitioWeb, never()).registrarCobroGenerado(anyInt());
+    }
+
+    @Test
+    void sinSitiosPorCobrarNoGeneraNada() {
+        sitio(cliente(10), "futuro", trimestral, new Fecha(2027, 3, 1));
+        assertEquals(0, servicio.generarOrdenesDelCiclo(HOY));
+        assertTrue(guardadas.isEmpty());
+    }
+
+    @Test
+    void laFechaDelCicloEsObligatoria() {
+        assertThrows(IllegalArgumentException.class, () -> servicio.generarOrdenesDelCiclo(null));
+    }
+
+    @Test
+    void laTareaProgramadaGeneraSoloSiLaProgramacionEstaActiva() {
+        ServicioCobroImpl apagado = new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, 15, false);
+        apagado.ejecutarCicloProgramado();
+        verify(servicioSitioWeb, never()).listarPorCobrar(any());
+        servicio.ejecutarCicloProgramado();
+        verify(servicioSitioWeb, times(1)).listarPorCobrar(any());
+    }
+
+    @Test
+    void elPlazoDePagoDebeSerPositivo() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, 0, true));
+    }
+}

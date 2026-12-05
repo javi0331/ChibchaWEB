@@ -1,5 +1,6 @@
 package co.edu.udistrital.chibchaweb.mod01.persistencia;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import org.springframework.stereotype.Repository;
@@ -33,5 +34,10 @@ public class MapeadorSitioWeb implements RepositorioSitioWeb {
     @Override
     public List<SitioWeb> buscarPorCliente(Integer idCliente) {
         return sitioWebJpa.buscarPorCliente(idCliente);
+    }
+
+    @Override
+    public List<SitioWeb> buscarPorCobrar(Fecha fecha) {
+        return sitioWebJpa.buscarPorCobrar(fecha);
     }
 }

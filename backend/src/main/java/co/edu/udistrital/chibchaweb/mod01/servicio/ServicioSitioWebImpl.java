@@ -2,6 +2,7 @@ package co.edu.udistrital.chibchaweb.mod01.servicio;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.PaqueteHosting;
 import co.edu.udistrital.chibchaweb.mod01.dominio.PlanPago;
@@ -141,5 +142,26 @@ public class ServicioSitioWebImpl implements ServicioSitioWeb {
     @Transactional(readOnly = true)
     public List<SitioWeb> buscarPorCliente(Integer idCliente) {
         return repositorioSitioWeb.buscarPorCliente(idCliente);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SitioWeb> listarPorCobrar(Fecha fecha) {
+        if (fecha == null) {
+            throw new IllegalArgumentException("Indica la fecha del ciclo de cobro.");
+        }
+        return repositorioSitioWeb.buscarPorCobrar(fecha);
+    }
+
+    @Override
+    @Transactional
+    public void registrarCobroGenerado(Integer idSitioWeb) {
+        SitioWeb sitioWeb = repositorioSitioWeb.buscarPorId(idSitioWeb)
+                .orElseThrow(() -> new NoSuchElementException("El sitio web no existe."));
+        if (sitioWeb.getEstado() != EstadoSitioWeb.ACTIVO) {
+            throw new IllegalStateException("Solo un sitio activo avanza su fecha de próximo cobro.");
+        }
+        sitioWeb.avanzarFechaProximoCobro();
+        repositorioSitioWeb.actualizar(sitioWeb);
     }
 }

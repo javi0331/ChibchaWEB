@@ -122,6 +122,21 @@ public class ServicioDistribuidorImpl implements ServicioDistribuidor {
         return repositorioDistribuidor.buscarPorCriterio(criterio);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Distribuidor> buscarPorCliente(Integer idCliente) {
+        if (idCliente == null) {
+            throw new IllegalArgumentException("Indica el cliente.");
+        }
+        return repositorioDistribuidor.buscarPorCliente(idCliente);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Distribuidor> listarActivos() {
+        return repositorioDistribuidor.listarActivos();
+    }
+
     private Distribuidor obtener(Integer idDistribuidor) {
         if (idDistribuidor == null) {
             throw new IllegalArgumentException("Indica el distribuidor.");
