@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings xmlns="http://www.hibernate.org/xsd/orm/mapping"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="http://www.hibernate.org/xsd/orm/mapping https://hibernate.org/xsd/orm/mapping/mapping-3.1.0.xsd"
+                 version="3.1">
+    <package>co.edu.udistrital.chibchaweb.mod06.dominio</package>
+
+    <entity class="LiquidacionComision" access="FIELD">
+        <table name="liquidacion_comision"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="numero" optional="false">
+                <column name="numero" nullable="false" unique="true" length="12"/>
+            </basic>
+            <basic name="periodoInicio" optional="false">
+                <column name="periodo_inicio" nullable="false"/>
+            </basic>
+            <basic name="periodoFin" optional="false">
+                <column name="periodo_fin" nullable="false"/>
+            </basic>
+            <basic name="numeroDominios" optional="false">
+                <column name="numero_dominios" nullable="false"/>
+            </basic>
+            <basic name="categoriaAplicada">
+                <column name="categoria_aplicada" length="7"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="tasaAplicada">
+                <column name="tasa_aplicada" precision="5" scale="4"/>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="13"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="fechaGeneracion" optional="false">
+                <column name="fecha_generacion" nullable="false"/>
+            </basic>
+            <basic name="fechaAprobacion">
+                <column name="fecha_aprobacion"/>
+            </basic>
+            <many-to-one name="distribuidor" optional="false">
+                <join-column name="id_distribuidor" nullable="false"/>
+            </many-to-one>
+            <many-to-one name="aprobador">
+                <join-column name="id_aprobador"/>
+            </many-to-one>
+            <one-to-one name="cheque" mapped-by="liquidacion" orphan-removal="true">
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-one>
+            <embedded name="baseComision">
+                <attribute-override name="monto">
+                    <column name="base_comision" nullable="false" precision="14" scale="2"/>
+                </attribute-override>
+                <attribute-override name="codigoMoneda">
+                    <column name="base_comision_moneda" nullable="false" length="3"/>
+                </attribute-override>
+            </embedded>
+            <embedded name="valorComision">
+                <attribute-override name="monto">
+                    <column name="valor_comision" precision="14" scale="2"/>
+                </attribute-override>
+                <attribute-override name="codigoMoneda">
+                    <column name="valor_comision_moneda" length="3"/>
+                </attribute-override>
+            </embedded>
+        </attributes>
+    </entity>
+
+    <entity class="Cheque" access="FIELD">
+        <table name="cheque"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="consecutivo" optional="false">
+                <column name="consecutivo" nullable="false" unique="true" length="20"/>
+            </basic>
+            <basic name="beneficiario" optional="false">
+                <column name="beneficiario" nullable="false" length="120"/>
+            </basic>
+            <basic name="fechaGiro" optional="false">
+                <column name="fecha_giro" nullable="false"/>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="9"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="fechaEstado" optional="false">
+                <column name="fecha_estado" nullable="false"/>
+            </basic>
+            <one-to-one name="liquidacion" optional="false">
+                <join-column name="id_liquidacion" nullable="false" unique="true"/>
+            </one-to-one>
+            <embedded name="valor">
+                <attribute-override name="monto">
+                    <column name="valor" nullable="false" precision="14" scale="2"/>
+                </attribute-override>
+                <attribute-override name="codigoMoneda">
+                    <column name="valor_moneda" nullable="false" length="3"/>
+                </attribute-override>
+            </embedded>
+        </attributes>
+    </entity>
+</entity-mappings>
