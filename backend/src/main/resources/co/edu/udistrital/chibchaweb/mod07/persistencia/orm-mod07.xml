@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings xmlns="http://www.hibernate.org/xsd/orm/mapping"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="http://www.hibernate.org/xsd/orm/mapping https://hibernate.org/xsd/orm/mapping/mapping-3.1.0.xsd"
+                 version="3.1">
+    <package>co.edu.udistrital.chibchaweb.mod07.dominio</package>
+
+    <entity class="NivelSoporte" access="FIELD">
+        <table name="nivel_soporte"/>
+        <inheritance strategy="SINGLE_TABLE"/>
+        <discriminator-column name="tipo" length="13" discriminator-type="STRING"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="codigo" optional="false">
+                <column name="codigo" nullable="false" unique="true" length="5"/>
+            </basic>
+            <basic name="nombre" optional="false">
+                <column name="nombre" nullable="false" length="60"/>
+            </basic>
+            <basic name="indiceRotacion" optional="false">
+                <column name="indice_rotacion" nullable="false"/>
+            </basic>
+            <many-to-one name="siguiente">
+                <join-column name="id_siguiente" unique="true"/>
+            </many-to-one>
+            <one-to-many name="agentes" fetch="EAGER">
+                <order-by>id</order-by>
+                <join-column name="id_nivel"/>
+            </one-to-many>
+        </attributes>
+    </entity>
+
+    <entity class="NivelBasico" access="FIELD">
+        <discriminator-value>BASICO</discriminator-value>
+    </entity>
+
+    <entity class="NivelIntermedio" access="FIELD">
+        <discriminator-value>INTERMEDIO</discriminator-value>
+    </entity>
+
+    <entity class="NivelEspecializado" access="FIELD">
+        <discriminator-value>ESPECIALIZADO</discriminator-value>
+    </entity>
+
+    <entity class="CategoriaProblema" access="FIELD">
+        <table name="categoria_problema"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="nombre" optional="false">
+                <column name="nombre" nullable="false" unique="true" length="60"/>
+            </basic>
+            <basic name="descripcion" optional="false">
+                <column name="descripcion" nullable="false" length="300"/>
+            </basic>
+            <basic name="prioridadSugerida" optional="false">
+                <column name="prioridad_sugerida" nullable="false" length="7"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="activa" optional="false">
+                <column name="activa" nullable="false"/>
+            </basic>
+            <many-to-one name="nivelInicial" optional="false">
+                <join-column name="id_nivel_inicial" nullable="false"/>
+            </many-to-one>
+        </attributes>
+    </entity>
+
+    <entity class="Ticket" access="FIELD">
+        <table name="ticket"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="consecutivo" optional="false">
+                <column name="consecutivo" nullable="false" unique="true" length="14"/>
+            </basic>
+            <basic name="descripcion" optional="false">
+                <column name="descripcion" nullable="false" length="2000"/>
+            </basic>
+            <basic name="prioridad" optional="false">
+                <column name="prioridad" nullable="false" length="7"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="8"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="fechaApertura" optional="false">
+                <column name="fecha_apertura" nullable="false"/>
+            </basic>
+            <basic name="fechaCierre">
+                <column name="fecha_cierre"/>
+            </basic>
+            <basic name="solucion">
+                <column name="solucion" length="2000"/>
+            </basic>
+            <many-to-one name="reportadoPor" optional="false">
+                <join-column name="id_reportado_por" nullable="false"/>
+            </many-to-one>
+            <many-to-one name="sitioAfectado" optional="false">
+                <join-column name="id_sitio_afectado" nullable="false"/>
+            </many-to-one>
+            <many-to-one name="categoria" optional="false">
+                <join-column name="id_categoria" nullable="false"/>
+            </many-to-one>
+            <many-to-one name="nivelActual">
+                <join-column name="id_nivel_actual"/>
+            </many-to-one>
+            <many-to-one name="agenteAsignado">
+                <join-column name="id_agente_asignado"/>
+            </many-to-one>
+            <one-to-many name="seguimientos" mapped-by="ticket" orphan-removal="true">
+                <order-by>id</order-by>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
+        </attributes>
+    </entity>
+
+    <entity class="SeguimientoTicket" access="FIELD">
+        <table name="seguimiento_ticket"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="fechaHora" optional="false">
+                <column name="fecha_hora" nullable="false"/>
+            </basic>
+            <basic name="tipo" optional="false">
+                <column name="tipo" nullable="false" length="12"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="descripcion" optional="false">
+                <column name="descripcion" nullable="false" length="2000"/>
+            </basic>
+            <basic name="registradoPor" optional="false">
+                <column name="registrado_por" nullable="false" length="254"/>
+            </basic>
+            <many-to-one name="ticket" optional="false">
+                <join-column name="id_ticket" nullable="false"/>
+            </many-to-one>
+        </attributes>
+    </entity>
+</entity-mappings>

@@ -27,6 +27,13 @@ import co.edu.udistrital.chibchaweb.mod05.dominio.TipoContacto;
 import co.edu.udistrital.chibchaweb.mod05.dominio.TipoSolicitud;
 import co.edu.udistrital.chibchaweb.mod05.dominio.RepositorioRegistrador;
 import co.edu.udistrital.chibchaweb.mod05.dominio.RepositorioSolicitudDominio;
+import co.edu.udistrital.chibchaweb.mod07.dominio.CategoriaProblema;
+import co.edu.udistrital.chibchaweb.mod07.dominio.NivelBasico;
+import co.edu.udistrital.chibchaweb.mod07.dominio.NivelEspecializado;
+import co.edu.udistrital.chibchaweb.mod07.dominio.NivelIntermedio;
+import co.edu.udistrital.chibchaweb.mod07.dominio.Prioridad;
+import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioCategoriaProblema;
+import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioNivelSoporte;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Permiso;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
@@ -65,6 +72,8 @@ public class CargadorDatosSemilla implements ApplicationRunner {
     private final RepositorioSitioWeb repositorioSitioWeb;
     private final RepositorioRegistrador repositorioRegistrador;
     private final RepositorioSolicitudDominio repositorioSolicitud;
+    private final RepositorioNivelSoporte repositorioNivel;
+    private final RepositorioCategoriaProblema repositorioCategoria;
     private final FuncionHash funcionHash;
     private final EntityManager entityManager;
 
@@ -73,7 +82,8 @@ public class CargadorDatosSemilla implements ApplicationRunner {
                                 RepositorioDistribuidor repositorioDistribuidor,
                                 RepositorioPaqueteHosting repositorioPaquete, RepositorioPlanPago repositorioPlan,
                                 RepositorioSitioWeb repositorioSitioWeb, RepositorioRegistrador repositorioRegistrador,
-                                RepositorioSolicitudDominio repositorioSolicitud, FuncionHash funcionHash,
+                                RepositorioSolicitudDominio repositorioSolicitud, RepositorioNivelSoporte repositorioNivel,
+                                RepositorioCategoriaProblema repositorioCategoria, FuncionHash funcionHash,
                                 EntityManager entityManager) {
         this.repositorioRol = repositorioRol;
         this.repositorioCuenta = repositorioCuenta;
@@ -85,6 +95,8 @@ public class CargadorDatosSemilla implements ApplicationRunner {
         this.repositorioSitioWeb = repositorioSitioWeb;
         this.repositorioRegistrador = repositorioRegistrador;
         this.repositorioSolicitud = repositorioSolicitud;
+        this.repositorioNivel = repositorioNivel;
+        this.repositorioCategoria = repositorioCategoria;
         this.funcionHash = funcionHash;
         this.entityManager = entityManager;
     }
@@ -99,6 +111,34 @@ public class CargadorDatosSemilla implements ApplicationRunner {
         }
         cargarDistribuidores();
         cargarDemoCobro();
+        cargarSoporte();
+    }
+
+    private void cargarSoporte() {
+        if (!repositorioNivel.listarTodos().isEmpty()) {
+            return;
+        }
+        NivelEspecializado n3 = new NivelEspecializado();
+        repositorioNivel.guardar(n3);
+        NivelIntermedio n2 = new NivelIntermedio();
+        n2.establecerSiguiente(n3);
+        repositorioNivel.guardar(n2);
+        NivelBasico n1 = new NivelBasico();
+        n1.establecerSiguiente(n2);
+        repositorioNivel.guardar(n1);
+        repositorioCategoria.guardar(new CategoriaProblema("Correo",
+                "Cuentas de correo que no envían o no reciben mensajes.", Prioridad.MEDIA, n1));
+        repositorioCategoria.guardar(new CategoriaProblema("Facturación y pagos",
+                "Dudas sobre cobros, órdenes y comprobantes.", Prioridad.BAJA, n1));
+        repositorioCategoria.guardar(new CategoriaProblema("DNS y dominios",
+                "El dominio no apunta al sitio o no resuelve.", Prioridad.ALTA, n2));
+        repositorioCategoria.guardar(new CategoriaProblema("Base de datos",
+                "Errores de conexión o lentitud en la base de datos del sitio.", Prioridad.ALTA, n2));
+        repositorioCategoria.guardar(new CategoriaProblema("Sitio caído",
+                "El sitio no responde para ningún visitante.", Prioridad.CRITICA, n3));
+        repositorioCategoria.guardar(new CategoriaProblema("Seguridad",
+                "Sitio comprometido, malware o accesos no autorizados.", Prioridad.CRITICA, n3));
+        LOG.info("Datos semilla de soporte cargados: 3 niveles (N1, N2, N3) y 6 categorías de problema.");
     }
 
     private void cargarDemoCobro() {
