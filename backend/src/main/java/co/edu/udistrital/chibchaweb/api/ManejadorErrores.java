@@ -2,6 +2,8 @@ package co.edu.udistrital.chibchaweb.api;
 
 import co.edu.udistrital.chibchaweb.mod01.persistencia.ExcepcionConfiguracionCifrado;
 import co.edu.udistrital.chibchaweb.mod05.integracion.ExcepcionPasarelaRegistrador;
+import co.edu.udistrital.chibchaweb.mod09.dominio.BaseDatosNoDisponible;
+import co.edu.udistrital.chibchaweb.mod09.dominio.OperacionPendienteSincronizacion;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ExcepcionAutenticacion;
 import java.util.NoSuchElementException;
 import org.slf4j.Logger;
@@ -83,6 +85,16 @@ public class ManejadorErrores {
     @ExceptionHandler(ExcepcionPasarelaRegistrador.class)
     public ResponseEntity<RespuestaError> pasarela(ExcepcionPasarelaRegistrador e) {
         return responder(HttpStatus.BAD_GATEWAY, e.getMessage());
+    }
+
+    @ExceptionHandler(OperacionPendienteSincronizacion.class)
+    public ResponseEntity<RespuestaOperacionPendiente> operacionPendiente(OperacionPendienteSincronizacion e) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(RespuestaOperacionPendiente.de(e.getIdOperacion()));
+    }
+
+    @ExceptionHandler(BaseDatosNoDisponible.class)
+    public ResponseEntity<RespuestaError> baseNoDisponible(BaseDatosNoDisponible e) {
+        return responder(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
     }
 
     @ExceptionHandler(UnsupportedOperationException.class)
