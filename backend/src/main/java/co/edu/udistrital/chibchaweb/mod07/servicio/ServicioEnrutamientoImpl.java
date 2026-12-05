@@ -87,6 +87,32 @@ public class ServicioEnrutamientoImpl implements ServicioEnrutamiento {
         return repositorioTicket.actualizar(ticket);
     }
 
+    @Override
+    @Transactional
+    public void asignarNivelAgente(Integer idAgente, Integer idNivel) {
+        if (idAgente == null || idNivel == null) {
+            throw new IllegalArgumentException("Indica el agente y el nivel de soporte.");
+        }
+        List<NivelSoporte> niveles = repositorioNivel.listarTodosParaActualizar();
+        AgenteSoporte agente = servicioEmpleado.buscarAgente(idAgente)
+                .orElseThrow(() -> new NoSuchElementException("No existe el agente de soporte " + idAgente + "."));
+        if (!agente.estaActivo()) {
+            throw new IllegalStateException("El agente de soporte no está activo.");
+        }
+        NivelSoporte destino = niveles.stream().filter(nivel -> Objects.equals(nivel.getId(), idNivel)).findFirst()
+                .orElseThrow(() -> new NoSuchElementException("No existe el nivel de soporte " + idNivel + "."));
+        Optional<NivelSoporte> origen = niveles.stream()
+                .filter(nivel -> nivel.getAgentes().stream().anyMatch(miembro -> Objects.equals(miembro.getId(), idAgente)))
+                .findFirst();
+        if (origen.isPresent() && mismoNivel(origen.get(), destino)) {
+            throw new IllegalStateException("El agente ya pertenece al nivel " + destino.getCodigo() + ".");
+        }
+        origen.ifPresent(nivel -> nivel.retirarAgente(idAgente));
+        destino.agregarAgente(agente);
+        origen.ifPresent(repositorioNivel::actualizar);
+        repositorioNivel.actualizar(destino);
+    }
+
     private Ticket buscarTicket(Integer idTicket) {
         return repositorioTicket.buscarPorId(idTicket)
                 .orElseThrow(() -> new NoSuchElementException("No existe el ticket " + idTicket + "."));

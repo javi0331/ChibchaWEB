@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,7 @@ abstract class BaseApiTickets extends BaseApiSolicitudes {
 
     static final String RUTA_TICKETS = "/api/tickets";
     private static final AtomicInteger CONSECUTIVO_AGENTE = new AtomicInteger(8100000);
+    private static final Map<Integer, String> CORREOS_AGENTES = new ConcurrentHashMap<>();
 
     @Autowired
     private RepositorioNivelSoporte repositorioNivel;
@@ -43,6 +45,18 @@ abstract class BaseApiTickets extends BaseApiSolicitudes {
     }
 
     protected int agenteEnNivel(String codigoNivel) throws Exception {
+        int idAgente = crearAgente();
+        transaccion.executeWithoutResult(estado -> {
+            AgenteSoporte agente = (AgenteSoporte) repositorioEmpleado.buscarPorId(idAgente).orElseThrow();
+            NivelSoporte nivel = repositorioNivel.listarTodos().stream()
+                    .filter(candidato -> candidato.getCodigo().equals(codigoNivel)).findFirst().orElseThrow();
+            nivel.agregarAgente(agente);
+            repositorioNivel.actualizar(nivel);
+        });
+        return idAgente;
+    }
+
+    protected int crearAgente() throws Exception {
         int numero = CONSECUTIVO_AGENTE.incrementAndGet();
         Map<String, Object> cuerpo = new LinkedHashMap<>();
         cuerpo.put("tipoDocumento", "CC");
@@ -60,14 +74,23 @@ abstract class BaseApiTickets extends BaseApiSolicitudes {
                         .content(json.writeValueAsString(cuerpo)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         int idAgente = json.readTree(respuesta).get("id").asInt();
-        transaccion.executeWithoutResult(estado -> {
-            AgenteSoporte agente = (AgenteSoporte) repositorioEmpleado.buscarPorId(idAgente).orElseThrow();
-            NivelSoporte nivel = repositorioNivel.listarTodos().stream()
-                    .filter(candidato -> candidato.getCodigo().equals(codigoNivel)).findFirst().orElseThrow();
-            nivel.agregarAgente(agente);
-            repositorioNivel.actualizar(nivel);
-        });
+        CORREOS_AGENTES.put(idAgente, "agente" + numero + "@chibchaweb.co");
         return idAgente;
+    }
+
+    protected String tokenAgente(int idAgente) throws Exception {
+        return entrar(CORREOS_AGENTES.get(idAgente), CONTRASENIA);
+    }
+
+    protected int idNivel(String codigoNivel) {
+        return transaccion.execute(estado -> repositorioNivel.listarTodos().stream()
+                .filter(nivel -> nivel.getCodigo().equals(codigoNivel)).findFirst().orElseThrow().getId());
+    }
+
+    protected List<Integer> agentesDelNivel(String codigoNivel) {
+        return transaccion.execute(estado -> repositorioNivel.listarTodos().stream()
+                .filter(nivel -> nivel.getCodigo().equals(codigoNivel)).findFirst().orElseThrow()
+                .getAgentes().stream().map(AgenteSoporte::getId).toList());
     }
 
     protected void deshabilitar(int idAgente) {

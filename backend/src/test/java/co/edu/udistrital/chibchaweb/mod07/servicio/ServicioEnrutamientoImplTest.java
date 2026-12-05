@@ -224,4 +224,46 @@ class ServicioEnrutamientoImplTest {
         servicio.clasificar(1);
         assertThrows(IllegalStateException.class, () -> servicio.asignar(1));
     }
+
+    @Test
+    void mueveAlAgenteDeUnNivelAOtroYLoRetiraDelAnterior() {
+        AgenteSoporte agente = agente(n1);
+        servicio.asignarNivelAgente(agente.getId(), n2.getId());
+        assertTrue(n1.getAgentes().isEmpty());
+        assertEquals(List.of(agente), n2.getAgentes());
+        verify(repositorioNivel).actualizar(n1);
+        verify(repositorioNivel).actualizar(n2);
+        verify(repositorioNivel).listarTodosParaActualizar();
+    }
+
+    @Test
+    void ubicaAlAgenteQueNoTeniaNivel() {
+        AgenteSoporte sinNivel = new AgenteSoporte(TipoDocumento.CC, "7990000", "Sara", "Rojas",
+                "sinnivel@chibchaweb.co", "+573001112233", "Soporte", new Fecha(2026, 3, 1), "DNS");
+        ReflectionTestUtils.setField(sinNivel, "id", 900);
+        when(servicioEmpleado.buscarAgente(900)).thenReturn(Optional.of(sinNivel));
+        servicio.asignarNivelAgente(900, n3.getId());
+        assertEquals(List.of(sinNivel), n3.getAgentes());
+        verify(repositorioNivel).actualizar(n3);
+        verify(repositorioNivel, never()).actualizar(n1);
+    }
+
+    @Test
+    void noMueveAlAgenteAlMismoNivelNiConDatosInexistentesONulos() {
+        AgenteSoporte agente = agente(n1);
+        assertThrows(IllegalStateException.class, () -> servicio.asignarNivelAgente(agente.getId(), n1.getId()));
+        assertThrows(NoSuchElementException.class, () -> servicio.asignarNivelAgente(agente.getId(), 99));
+        assertThrows(NoSuchElementException.class, () -> servicio.asignarNivelAgente(99999, n2.getId()));
+        assertThrows(IllegalArgumentException.class, () -> servicio.asignarNivelAgente(null, n2.getId()));
+        assertThrows(IllegalArgumentException.class, () -> servicio.asignarNivelAgente(agente.getId(), null));
+        assertEquals(List.of(agente), n1.getAgentes());
+    }
+
+    @Test
+    void noUbicaEnUnNivelAUnAgenteInactivo() {
+        AgenteSoporte agente = agente(n1);
+        agente.inactivar();
+        assertThrows(IllegalStateException.class, () -> servicio.asignarNivelAgente(agente.getId(), n2.getId()));
+        assertEquals(List.of(agente), n1.getAgentes());
+    }
 }

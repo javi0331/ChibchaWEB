@@ -7,4 +7,6 @@ public interface ServicioEnrutamiento {
     Ticket clasificar(Integer idTicket);
 
     Ticket asignar(Integer idTicket);
+
+    void asignarNivelAgente(Integer idAgente, Integer idNivel);
 }
