@@ -134,4 +134,94 @@ class ServicioEnrutamientoImplTest {
         ticket(1, Prioridad.MEDIA, ajeno);
         assertThrows(IllegalStateException.class, () -> servicio.clasificar(1));
     }
+
+    @Test
+    void asignaAlAgenteHabilitadoDelNivelDelTicket() {
+        AgenteSoporte agente = agente(n1);
+        Ticket ticket = radicarYAsignar(1, Prioridad.MEDIA, n1);
+        assertSame(agente, ticket.getAgenteAsignado());
+        assertEquals(EstadoTicket.ASIGNADO, ticket.getEstado());
+        assertSame(n1, ticket.getNivelActual());
+        assertTrue(ticket.getSeguimientos().isEmpty());
+        verify(repositorioNivel).actualizar(n1);
+        verify(repositorioNivel).listarTodosParaActualizar();
+    }
+
+    @Test
+    void laRotacionRecorreLosAgentesYVuelveAlInicio() {
+        AgenteSoporte a = agente(n1);
+        AgenteSoporte b = agente(n1);
+        AgenteSoporte c = agente(n1);
+        List<AgenteSoporte> esperados = List.of(b, c, a, b, c, a, b);
+        for (int i = 0; i < esperados.size(); i++) {
+            Ticket ticket = radicarYAsignar(i + 1, Prioridad.BAJA, n1);
+            assertSame(esperados.get(i), ticket.getAgenteAsignado(), "ticket " + (i + 1));
+        }
+        assertEquals(1, n1.getIndiceRotacion());
+    }
+
+    @Test
+    void conCargasDistintasGanaElAgenteConMenosTicketsAbiertos() {
+        AgenteSoporte a = agente(n1);
+        AgenteSoporte b = agente(n1);
+        abiertosPorAgente.put(a.getId(), 3);
+        Ticket ticket = radicarYAsignar(1, Prioridad.BAJA, n1);
+        assertSame(b, ticket.getAgenteAsignado());
+    }
+
+    @Test
+    void sinAgentesHabilitadosElTicketQuedaClasificadoYEnCola() {
+        AgenteSoporte deshabilitado = agente(n1);
+        deshabilitado.deshabilitar();
+        Ticket ticket = radicarYAsignar(1, Prioridad.MEDIA, n1);
+        assertNull(ticket.getAgenteAsignado());
+        assertEquals(EstadoTicket.ABIERTO, ticket.getEstado());
+        assertSame(n1, ticket.getNivelActual());
+        assertTrue(ticket.getSeguimientos().isEmpty());
+        verify(repositorioNivel, never()).actualizar(any());
+    }
+
+    @Test
+    void siElNivelNoTieneAgentesLoTomaElSiguienteYQuedaEnLaBitacora() {
+        AgenteSoporte especialista = agente(n3);
+        Ticket ticket = radicarYAsignar(1, Prioridad.MEDIA, n1);
+        assertSame(especialista, ticket.getAgenteAsignado());
+        assertSame(n3, ticket.getNivelActual());
+        assertEquals(1, ticket.getSeguimientos().size());
+        assertEquals(TipoSeguimiento.ESCALAMIENTO, ticket.getSeguimientos().get(0).getTipo());
+        assertEquals(Ticket.REGISTRADO_POR_SISTEMA, ticket.getSeguimientos().get(0).getRegistradoPor());
+        verify(repositorioNivel).actualizar(n3);
+    }
+
+    @Test
+    void unTicketCriticoSaltaLosNivelesQueNoPuedenAtenderlo() {
+        agente(n1);
+        agente(n2);
+        AgenteSoporte especialista = agente(n3);
+        Ticket ticket = radicarYAsignar(1, Prioridad.CRITICA, n2);
+        assertSame(especialista, ticket.getAgenteAsignado());
+        assertSame(n3, ticket.getNivelActual());
+    }
+
+    @Test
+    void noAsignaTicketsCerradosYaAsignadosONoClasificados() {
+        agente(n1);
+        Ticket sinClasificar = ticket(1, Prioridad.MEDIA, n1);
+        assertThrows(IllegalStateException.class, () -> servicio.asignar(1));
+        servicio.clasificar(1);
+        servicio.asignar(1);
+        assertThrows(IllegalStateException.class, () -> servicio.asignar(1));
+        sinClasificar.cerrar("Resuelto por telefono", FechaHora.ahora());
+        assertThrows(IllegalStateException.class, () -> servicio.asignar(1));
+        assertThrows(NoSuchElementException.class, () -> servicio.asignar(99));
+    }
+
+    @Test
+    void noAsignaSiMod02YaNoDaAlAgenteComoHabilitado() {
+        agente(n1);
+        when(servicioEmpleado.buscarAgente(anyInt())).thenReturn(Optional.empty());
+        ticket(1, Prioridad.MEDIA, n1);
+        servicio.clasificar(1);
+        assertThrows(IllegalStateException.class, () -> servicio.asignar(1));
+    }
 }
