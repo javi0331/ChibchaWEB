@@ -26,6 +26,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -39,6 +40,7 @@ import java.util.UUID;
 public class ServicioCobroImpl implements ServicioCobro {
 
     private static final Logger REGISTRO = LoggerFactory.getLogger(ServicioCobroImpl.class);
+    private static final String MONEDA_BASE = "COP";
     private static final String PREFIJO_ORDEN = "OC-";
     private static final String PREFIJO_COMPROBANTE = "CP-";
     private static final String PREFIJO_REFERENCIA = "PG-";
@@ -271,6 +273,18 @@ public class ServicioCobroImpl implements ServicioCobro {
                 .sorted((a, b) -> b.getFechaHora().esAnterior(a.getFechaHora()) ? -1
                         : a.getFechaHora().esAnterior(b.getFechaHora()) ? 1 : 0)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Dinero calcularTotalFacturado(Integer idContratante, Periodo periodo) {
+        if (periodo == null) {
+            throw new IllegalArgumentException("Indica el periodo a totalizar.");
+        }
+        return consultarHistorico(idContratante, periodo).stream()
+                .filter(Pago::estaAprobado)
+                .map(Pago::getMonto)
+                .reduce(new Dinero(BigDecimal.ZERO, MONEDA_BASE), Dinero::sumar);
     }
 
     @Override

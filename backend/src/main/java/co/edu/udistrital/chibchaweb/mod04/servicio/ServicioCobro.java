@@ -1,5 +1,6 @@
 package co.edu.udistrital.chibchaweb.mod04.servicio;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.Dinero;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
 import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
@@ -21,6 +22,8 @@ public interface ServicioCobro {
     List<OrdenCobro> consultarOrdenes(Integer idPagador, Periodo periodo);
 
     List<Pago> consultarHistorico(Integer idContratante, Periodo periodo);
+
+    Dinero calcularTotalFacturado(Integer idContratante, Periodo periodo);
 
     void registrarResultado(String referenciaTransaccion, RespuestaPasarela respuesta);
 
