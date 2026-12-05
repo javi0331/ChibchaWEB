@@ -12,6 +12,8 @@ public final class CodigosPermiso {
     public static final String SOLICITAR_DOMINIO = "MOD05.SOLICITAR_DOMINIO";
     public static final String ENVIAR_SOLICITUD = "MOD05.ENVIAR_SOLICITUD";
     public static final String GESTIONAR_REGISTRADORES = "MOD05.GESTIONAR_REGISTRADORES";
+    public static final String CALCULAR_COMISIONES = "MOD06.CALCULAR_COMISIONES";
+    public static final String CONSULTAR_COMISIONES = "MOD06.CONSULTAR_COMISIONES";
 
     private CodigosPermiso() {
     }

@@ -18,11 +18,16 @@ import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
 import co.edu.udistrital.chibchaweb.mod06.dominio.EstadoLiquidacion;
 import co.edu.udistrital.chibchaweb.mod06.dominio.LiquidacionComision;
 import co.edu.udistrital.chibchaweb.mod06.dominio.RepositorioLiquidacionComision;
+import co.edu.udistrital.chibchaweb.mod06.dominio.PoliticaComisionBasica;
+import co.edu.udistrital.chibchaweb.mod06.dominio.PoliticaComisionPremium;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class ServicioComisionContabilizarTest {
 
@@ -39,7 +44,9 @@ class ServicioComisionContabilizarTest {
         repositorio = mock(RepositorioLiquidacionComision.class);
         servicioDistribuidor = mock(ServicioDistribuidor.class);
         servicioCobro = mock(ServicioCobro.class);
-        servicio = new ServicioComisionImpl(repositorio, servicioDistribuidor, servicioCobro);
+        servicio = new ServicioComisionImpl(repositorio, servicioDistribuidor, servicioCobro,
+                List.of(new PoliticaComisionBasica(), new PoliticaComisionPremium()),
+                new TransactionTemplate(mock(PlatformTransactionManager.class)), false);
         distribuidor = mock(Distribuidor.class);
         when(distribuidor.getTotalDominiosActivos()).thenReturn(134);
         when(servicioDistribuidor.buscarPorId(3)).thenReturn(Optional.of(distribuidor));

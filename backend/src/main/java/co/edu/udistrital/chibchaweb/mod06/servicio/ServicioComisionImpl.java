@@ -1,29 +1,113 @@
 package co.edu.udistrital.chibchaweb.mod06.servicio;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Dinero;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
+import co.edu.udistrital.chibchaweb.mod02.dominio.CategoriaDistribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
 import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
+import co.edu.udistrital.chibchaweb.mod06.dominio.EstadoLiquidacion;
 import co.edu.udistrital.chibchaweb.mod06.dominio.LiquidacionComision;
+import co.edu.udistrital.chibchaweb.mod06.dominio.PoliticaComision;
 import co.edu.udistrital.chibchaweb.mod06.dominio.RepositorioLiquidacionComision;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 
 @Service
 public class ServicioComisionImpl implements ServicioComision {
 
+    private static final Logger REGISTRO = LoggerFactory.getLogger(ServicioComisionImpl.class);
+
     private final RepositorioLiquidacionComision repositorioLiquidacion;
     private final ServicioDistribuidor servicioDistribuidor;
     private final ServicioCobro servicioCobro;
+    private final Map<CategoriaDistribuidor, PoliticaComision> politicas = new EnumMap<>(CategoriaDistribuidor.class);
+    private final TransactionTemplate transaccion;
+    private final Boolean programacionActiva;
 
     public ServicioComisionImpl(RepositorioLiquidacionComision repositorioLiquidacion,
-                                ServicioDistribuidor servicioDistribuidor, ServicioCobro servicioCobro) {
+                                ServicioDistribuidor servicioDistribuidor, ServicioCobro servicioCobro,
+                                List<PoliticaComision> politicas, TransactionTemplate transaccion,
+                                @Value("${chibchaweb.comision.programacion-activa:true}") Boolean programacionActiva) {
+        if (politicas == null || politicas.isEmpty()) {
+            throw new IllegalArgumentException("Se requiere al menos una política de comisión.");
+        }
+        for (PoliticaComision politica : politicas) {
+            if (this.politicas.put(politica.obtenerCategoria(), politica) != null) {
+                throw new IllegalArgumentException("Hay dos políticas de comisión para la categoría "
+                        + politica.obtenerCategoria() + ".");
+            }
+        }
         this.repositorioLiquidacion = repositorioLiquidacion;
         this.servicioDistribuidor = servicioDistribuidor;
         this.servicioCobro = servicioCobro;
+        this.transaccion = transaccion;
+        this.programacionActiva = programacionActiva;
+    }
+
+    @Scheduled(cron = "${chibchaweb.comision.cron-calculo:0 0 3 1 * *}", zone = "America/Bogota")
+    public void ejecutarCalculoProgramado() {
+        if (!programacionActiva) {
+            return;
+        }
+        Integer calculadas = calcularComisiones(mesAnterior(FechaHora.ahora().getFecha()));
+        REGISTRO.info("Cálculo de comisiones programado: {} liquidaciones calculadas.", calculadas);
+    }
+
+    static Periodo mesAnterior(Fecha hoy) {
+        LocalDate primero = LocalDate.of(hoy.getAnio(), hoy.getMes(), 1).minusMonths(1);
+        LocalDate ultimo = primero.withDayOfMonth(primero.lengthOfMonth());
+        return new Periodo(new Fecha(primero.getYear(), primero.getMonthValue(), primero.getDayOfMonth()),
+                new Fecha(ultimo.getYear(), ultimo.getMonthValue(), ultimo.getDayOfMonth()));
+    }
+
+    @Override
+    public Integer calcularComisiones(Periodo periodo) {
+        if (periodo == null) {
+            throw new IllegalArgumentException("Indica el periodo a liquidar.");
+        }
+        List<Integer> idsActivos = servicioDistribuidor.listarActivos().stream().map(Distribuidor::getId).toList();
+        int calculadas = 0;
+        for (Integer id : idsActivos) {
+            try {
+                if (Boolean.TRUE.equals(transaccion.execute(estado -> calcularDe(id, periodo)))) {
+                    calculadas++;
+                }
+            } catch (RuntimeException e) {
+                REGISTRO.warn("No se pudo calcular la comisión del distribuidor con id {}: {}.", id,
+                        e.getClass().getSimpleName());
+            }
+        }
+        return calculadas;
+    }
+
+    private Boolean calcularDe(Integer idDistribuidor, Periodo periodo) {
+        if (repositorioLiquidacion.existeParaPeriodo(idDistribuidor, periodo)) {
+            return false;
+        }
+        LiquidacionComision liquidacion = contabilizarBase(idDistribuidor, periodo);
+        CategoriaDistribuidor categoria = liquidacion.getDistribuidor().getCategoria();
+        PoliticaComision politica = politicas.get(categoria);
+        if (politica == null) {
+            throw new IllegalStateException("No hay una política de comisión para la categoría " + categoria + ".");
+        }
+        liquidacion.calcular(politica);
+        repositorioLiquidacion.actualizar(liquidacion);
+        return true;
     }
 
     @Override
@@ -44,5 +128,24 @@ public class ServicioComisionImpl implements ServicioComision {
         LiquidacionComision liquidacion = new LiquidacionComision(repositorioLiquidacion.siguienteNumero(),
                 distribuidor, periodo, distribuidor.getTotalDominiosActivos(), base, FechaHora.ahora().getFecha());
         return repositorioLiquidacion.guardar(liquidacion);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LiquidacionComision> consultarLiquidaciones(Integer idDistribuidor, EstadoLiquidacion estado) {
+        List<LiquidacionComision> encontradas = new ArrayList<>();
+        if (idDistribuidor != null) {
+            repositorioLiquidacion.buscarPorDistribuidor(idDistribuidor).stream()
+                    .filter(liquidacion -> estado == null || liquidacion.getEstado() == estado)
+                    .forEach(encontradas::add);
+        } else if (estado != null) {
+            encontradas.addAll(repositorioLiquidacion.buscarPorEstado(estado));
+        } else {
+            for (EstadoLiquidacion cada : EstadoLiquidacion.values()) {
+                encontradas.addAll(repositorioLiquidacion.buscarPorEstado(cada));
+            }
+        }
+        encontradas.sort(Comparator.comparing(LiquidacionComision::getId).reversed());
+        return encontradas;
     }
 }
