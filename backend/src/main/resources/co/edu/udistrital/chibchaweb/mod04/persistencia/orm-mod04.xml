@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings xmlns="http://www.hibernate.org/xsd/orm/mapping"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="http://www.hibernate.org/xsd/orm/mapping https://hibernate.org/xsd/orm/mapping/mapping-3.1.0.xsd"
+                 version="3.1">
+    <package>co.edu.udistrital.chibchaweb.mod04.dominio</package>
+
+    <entity class="OrdenCobro" access="FIELD">
+        <table name="orden_cobro"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="numero" optional="false">
+                <column name="numero" nullable="false" unique="true" length="14"/>
+            </basic>
+            <basic name="fechaGeneracion" optional="false">
+                <column name="fecha_generacion" nullable="false"/>
+            </basic>
+            <basic name="fechaLimitePago" optional="false">
+                <column name="fecha_limite_pago" nullable="false"/>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="9"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <many-to-one name="pagador" optional="false">
+                <join-column name="id_pagador" nullable="false"/>
+            </many-to-one>
+            <one-to-many name="lineas" mapped-by="orden" fetch="EAGER" orphan-removal="true">
+                <order-by>id</order-by>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
+            <one-to-many name="pagos" mapped-by="orden" orphan-removal="true">
+                <order-by>id</order-by>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
+        </attributes>
+    </entity>
+
+    <entity class="LineaCobro" access="FIELD">
+        <table name="linea_cobro"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="concepto" optional="false">
+                <column name="concepto" nullable="false" length="150"/>
+            </basic>
+            <basic name="periodoInicio" optional="false">
+                <column name="periodo_inicio" nullable="false"/>
+            </basic>
+            <basic name="periodoFin" optional="false">
+                <column name="periodo_fin" nullable="false"/>
+            </basic>
+            <many-to-one name="sitioWeb" optional="false">
+                <join-column name="id_sitio_web" nullable="false"/>
+            </many-to-one>
+            <many-to-one name="orden" optional="false">
+                <join-column name="id_orden" nullable="false"/>
+            </many-to-one>
+            <embedded name="valor">
+                <attribute-override name="monto">
+                    <column name="valor" nullable="false" precision="14" scale="2"/>
+                </attribute-override>
+                <attribute-override name="codigoMoneda">
+                    <column name="valor_moneda" nullable="false" length="3"/>
+                </attribute-override>
+            </embedded>
+        </attributes>
+    </entity>
+
+    <entity class="Pago" access="FIELD">
+        <table name="pago"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="fechaHora" optional="false">
+                <column name="fecha_hora" nullable="false"/>
+            </basic>
+            <basic name="referenciaTransaccion" optional="false">
+                <column name="referencia_transaccion" nullable="false" unique="true" length="64"/>
+            </basic>
+            <basic name="descripcionMedioPago" optional="false">
+                <column name="descripcion_medio_pago" nullable="false" length="40"/>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="15"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="codigoAutorizacion">
+                <column name="codigo_autorizacion" length="20"/>
+            </basic>
+            <basic name="codigoRespuesta">
+                <column name="codigo_respuesta" length="10"/>
+            </basic>
+            <basic name="numeroComprobante">
+                <column name="numero_comprobante" length="30"/>
+            </basic>
+            <many-to-one name="orden" optional="false">
+                <join-column name="id_orden" nullable="false"/>
+            </many-to-one>
+            <embedded name="monto">
+                <attribute-override name="monto">
+                    <column name="monto" nullable="false" precision="14" scale="2"/>
+                </attribute-override>
+                <attribute-override name="codigoMoneda">
+                    <column name="monto_moneda" nullable="false" length="3"/>
+                </attribute-override>
+            </embedded>
+        </attributes>
+    </entity>
+</entity-mappings>
