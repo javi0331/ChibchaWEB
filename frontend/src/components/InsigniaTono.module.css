@@ -1,0 +1,34 @@
+.insignia {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.neutro {
+  background: var(--neutro-fondo);
+  color: var(--texto-suave);
+}
+
+.info {
+  background: var(--primario-suave);
+  color: var(--primario);
+}
+
+.alerta {
+  background: var(--alerta-fondo);
+  color: var(--alerta);
+}
+
+.exito {
+  background: var(--exito-fondo);
+  color: var(--exito);
+}
+
+.error {
+  background: var(--error-fondo);
+  color: var(--error);
+}

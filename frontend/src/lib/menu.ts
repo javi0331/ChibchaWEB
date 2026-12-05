@@ -20,9 +20,11 @@ const DOMINIOS_BANDEJA: OpcionMenu = { ...DOMINIOS_SOLICITUD, ruta: "/dominios/b
 const MI_PERFIL: OpcionMenu = { clave: "perfil", etiqueta: "Mi perfil", icono: "usuario" };
 const PERFIL_CLIENTE: OpcionMenu = { ...MI_PERFIL, ruta: "/perfil" };
 const SITIOS_CLIENTE: OpcionMenu = { clave: "sitios", etiqueta: "Mis sitios web", icono: "capas", ruta: "/sitios" };
-const PAGOS: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta" };
+const PAGOS: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta", ruta: "/cobros" };
+const PAGOS_DISTRIBUIDOR: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta" };
+const COBROS: OpcionMenu = { clave: "cobros", etiqueta: "Cobros", icono: "tarjeta", ruta: "/cobros" };
 const SOPORTE: OpcionMenu = { clave: "soporte", etiqueta: "Soporte", icono: "soporte" };
-const COMISIONES: OpcionMenu = { clave: "comisiones", etiqueta: "Comisiones", icono: "cheque" };
+const COMISIONES: OpcionMenu = { clave: "comisiones", etiqueta: "Comisiones", icono: "cheque", ruta: "/comisiones" };
 const CLIENTES: OpcionMenu = { clave: "clientes", etiqueta: "Clientes", icono: "usuarios" };
 const DISTRIBUIDORES: OpcionMenu = {
   clave: "distribuidores",
@@ -48,14 +50,14 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
   DISTRIBUIDOR: [
     INICIO,
     { clave: "cartera", etiqueta: "Mi cartera", icono: "usuarios" },
-    PAGOS,
+    PAGOS_DISTRIBUIDOR,
     COMISIONES,
     SOPORTE,
   ],
   EMPLEADO: OPCIONES_EMPLEADO,
   RESPONSABLE_FINANCIERO: [
     ...OPCIONES_EMPLEADO,
-    { clave: "cobros", etiqueta: "Cobros", icono: "tarjeta" },
+    COBROS,
     COMISIONES,
   ],
   ADMINISTRADOR: [
@@ -89,6 +91,8 @@ const MIGAS: Record<string, string[]> = {
   "/dominios/bandeja": ["Dominios", "Bandeja de solicitudes"],
   "/distribuidores": ["Distribuidores"],
   "/empleados": ["Empleados"],
+  "/cobros": ["Cobros"],
+  "/comisiones": ["Comisiones"],
 };
 
 export function migasDeRuta(ruta: string): string[] {
