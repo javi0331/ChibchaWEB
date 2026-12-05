@@ -78,8 +78,12 @@ abstract class BaseApiTickets extends BaseApiSolicitudes {
         return idAgente;
     }
 
+    protected String correoAgente(int idAgente) {
+        return CORREOS_AGENTES.get(idAgente);
+    }
+
     protected String tokenAgente(int idAgente) throws Exception {
-        return entrar(CORREOS_AGENTES.get(idAgente), CONTRASENIA);
+        return entrar(correoAgente(idAgente), CONTRASENIA);
     }
 
     protected int idNivel(String codigoNivel) {

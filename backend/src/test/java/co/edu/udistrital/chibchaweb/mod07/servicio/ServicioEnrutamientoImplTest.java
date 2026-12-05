@@ -95,6 +95,7 @@ class ServicioEnrutamientoImplTest {
                 mock(Cliente.class), mock(SitioWeb.class), categoria, FechaHora.ahora());
         ReflectionTestUtils.setField(ticket, "id", id);
         when(repositorioTicket.buscarPorId(id)).thenReturn(Optional.of(ticket));
+        when(repositorioTicket.buscarPorIdParaActualizar(id)).thenReturn(Optional.of(ticket));
         return ticket;
     }
 
@@ -265,5 +266,62 @@ class ServicioEnrutamientoImplTest {
         agente.inactivar();
         assertThrows(IllegalStateException.class, () -> servicio.asignarNivelAgente(agente.getId(), n2.getId()));
         assertEquals(List.of(agente), n1.getAgentes());
+    }
+
+    @Test
+    void escalaAlSiguienteNivelReasignaConRotacionYDejaElMotivoEnLaBitacora() {
+        AgenteSoporte origen = agente(n1);
+        AgenteSoporte a = agente(n2);
+        AgenteSoporte b = agente(n2);
+        Ticket primero = radicarYAsignar(1, Prioridad.MEDIA, n1);
+        Ticket segundo = radicarYAsignar(2, Prioridad.MEDIA, n1);
+        assertSame(origen, primero.getAgenteAsignado());
+        servicio.escalar(1, "Necesita un especialista", origen.getId());
+        servicio.escalar(2, "Necesita un especialista", origen.getId());
+        assertSame(n2, primero.getNivelActual());
+        assertSame(b, primero.getAgenteAsignado());
+        assertSame(a, segundo.getAgenteAsignado());
+        assertEquals(EstadoTicket.ASIGNADO, primero.getEstado());
+        assertEquals(1, primero.getSeguimientos().size());
+        assertEquals(TipoSeguimiento.ESCALAMIENTO, primero.getSeguimientos().get(0).getTipo());
+        assertEquals("Necesita un especialista", primero.getSeguimientos().get(0).getDescripcion());
+        assertEquals(origen.getCorreo(), primero.getSeguimientos().get(0).getRegistradoPor());
+        verify(repositorioNivel, org.mockito.Mockito.atLeastOnce()).actualizar(n2);
+    }
+
+    @Test
+    void sinAgentesEnElSiguienteNivelDejaAlTicketEscaladoEnCola() {
+        AgenteSoporte origen = agente(n1);
+        Ticket ticket = radicarYAsignar(1, Prioridad.MEDIA, n1);
+        servicio.escalar(1, "Sin especialista cerca");
+        assertSame(n2, ticket.getNivelActual());
+        assertNull(ticket.getAgenteAsignado());
+        assertEquals(EstadoTicket.ESCALADO, ticket.getEstado());
+        assertEquals(origen.getCorreo(), ticket.getSeguimientos().get(0).getRegistradoPor());
+    }
+
+    @Test
+    void noEscalaDesdeElUltimoNivelNiTicketsCerradosNoClasificadosOAjenos() {
+        AgenteSoporte especialista = agente(n3);
+        Ticket critico = radicarYAsignar(1, Prioridad.CRITICA, n3);
+        assertThrows(IllegalStateException.class, () -> servicio.escalar(1, "Ya no hay mas niveles"));
+        assertTrue(critico.getSeguimientos().isEmpty());
+        assertSame(especialista, critico.getAgenteAsignado());
+
+        agente(n1);
+        Ticket sinClasificar = ticket(2, Prioridad.MEDIA, n1);
+        assertThrows(IllegalStateException.class, () -> servicio.escalar(2, "Aun sin clasificar"));
+        assertTrue(sinClasificar.getSeguimientos().isEmpty());
+
+        Ticket cerrado = radicarYAsignar(3, Prioridad.MEDIA, n1);
+        cerrado.cerrar("Resuelto", FechaHora.ahora());
+        assertThrows(IllegalStateException.class, () -> servicio.escalar(3, "Ya esta cerrado"));
+
+        Ticket ajeno = radicarYAsignar(4, Prioridad.MEDIA, n1);
+        assertThrows(IllegalStateException.class, () -> servicio.escalar(4, "Otro agente", 98765));
+        assertSame(n1, ajeno.getNivelActual());
+        assertThrows(NoSuchElementException.class, () -> servicio.escalar(99, "No existe"));
+        assertThrows(IllegalArgumentException.class, () -> servicio.escalar(4, "  "));
+        assertSame(n1, ajeno.getNivelActual());
     }
 }

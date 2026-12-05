@@ -6,6 +6,7 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod07.dominio.CategoriaProblema;
 import co.edu.udistrital.chibchaweb.mod07.dominio.Ticket;
+import co.edu.udistrital.chibchaweb.mod07.servicio.ServicioEnrutamiento;
 import co.edu.udistrital.chibchaweb.mod07.servicio.ServicioTicket;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
@@ -28,15 +29,18 @@ public class ControladorTicket {
 
     private static final String PROVISIONAL = "TK-PENDIENTE";
     private static final String MENSAJE_NO_ENCONTRADO = "No encontramos ese ticket.";
+    private static final String MENSAJE_SOLO_AGENTE_ASIGNADO = "Solo el agente asignado al ticket puede hacerlo.";
     private static final String MENSAJE_SOLO_CLIENTES = "Solo los clientes pueden registrar tickets de soporte.";
 
     private final ServicioTicket servicioTicket;
+    private final ServicioEnrutamiento servicioEnrutamiento;
     private final ServicioSitioWeb servicioSitioWeb;
     private final ResolutorTitular resolutorTitular;
 
-    public ControladorTicket(ServicioTicket servicioTicket, ServicioSitioWeb servicioSitioWeb,
-                             ResolutorTitular resolutorTitular) {
+    public ControladorTicket(ServicioTicket servicioTicket, ServicioEnrutamiento servicioEnrutamiento,
+                             ServicioSitioWeb servicioSitioWeb, ResolutorTitular resolutorTitular) {
         this.servicioTicket = servicioTicket;
+        this.servicioEnrutamiento = servicioEnrutamiento;
         this.servicioSitioWeb = servicioSitioWeb;
         this.resolutorTitular = resolutorTitular;
     }
@@ -73,6 +77,31 @@ public class ControladorTicket {
         return servicioTicket.buscarPorId(id)
                 .filter(ticket -> puedeVer(cuenta, ticket))
                 .map(VistaTicket::de)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADO));
+    }
+
+    @RequierePermiso(CodigosPermiso.ESCALAR_TICKET)
+    @PostMapping("/{id}/escalamiento")
+    public VistaTicket escalar(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                               @PathVariable Integer id, @Valid @RequestBody DatosEscalamiento datos) {
+        Integer idAgente = exigirAgenteAsignado(cuenta, id);
+        servicioEnrutamiento.escalar(id, datos.motivo(), idAgente);
+        return recargar(id);
+    }
+
+    private Integer exigirAgenteAsignado(CuentaUsuario cuenta, Integer idTicket) {
+        Ticket ticket = servicioTicket.buscarPorId(idTicket)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADO));
+        boolean esElAgente = cuenta.getTipoTitular() == TipoTitular.EMPLEADO && ticket.getAgenteAsignado() != null
+                && ticket.getAgenteAsignado().getId().equals(cuenta.getIdTitular());
+        if (!esElAgente) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, MENSAJE_SOLO_AGENTE_ASIGNADO);
+        }
+        return cuenta.getIdTitular();
+    }
+
+    private VistaTicket recargar(Integer idTicket) {
+        return servicioTicket.buscarPorId(idTicket).map(VistaTicket::de)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADO));
     }
 

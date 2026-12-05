@@ -45,6 +45,11 @@ public class MapeadorTicket implements RepositorioTicket {
     }
 
     @Override
+    public Optional<Ticket> buscarPorIdParaActualizar(Integer id) {
+        return ticketJpa.buscarPorIdParaActualizar(id);
+    }
+
+    @Override
     public List<Ticket> buscarPorCriterio(CriterioBusquedaTicket criterio) {
         FechaHora desde = INICIO_SIN_LIMITE;
         FechaHora hasta = FIN_SIN_LIMITE;

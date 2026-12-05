@@ -9,4 +9,8 @@ public interface ServicioEnrutamiento {
     Ticket asignar(Integer idTicket);
 
     void asignarNivelAgente(Integer idAgente, Integer idNivel);
+
+    Ticket escalar(Integer idTicket, String motivo);
+
+    Ticket escalar(Integer idTicket, String motivo, Integer idAgenteSolicitante);
 }

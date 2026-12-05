@@ -58,6 +58,11 @@ class Mod07DominioTest {
         }
 
         @Override
+        public java.util.Optional<Ticket> buscarPorIdParaActualizar(Integer id) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
         public List<Ticket> buscarPorCriterio(CriterioBusquedaTicket criterio) {
             return List.of();
         }

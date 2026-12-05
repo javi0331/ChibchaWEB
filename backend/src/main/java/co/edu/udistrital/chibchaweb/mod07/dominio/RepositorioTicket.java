@@ -11,6 +11,8 @@ public interface RepositorioTicket {
 
     Optional<Ticket> buscarPorId(Integer id);
 
+    Optional<Ticket> buscarPorIdParaActualizar(Integer id);
+
     List<Ticket> buscarPorCriterio(CriterioBusquedaTicket criterio);
 
     Integer contarAbiertosPorContratante(Integer idContratante);

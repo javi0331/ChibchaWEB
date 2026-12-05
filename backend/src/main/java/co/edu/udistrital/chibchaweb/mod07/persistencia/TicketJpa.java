@@ -3,7 +3,9 @@ package co.edu.udistrital.chibchaweb.mod07.persistencia;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod07.dominio.EstadoTicket;
 import co.edu.udistrital.chibchaweb.mod07.dominio.Ticket;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -16,6 +18,10 @@ public interface TicketJpa extends Repository<Ticket, Integer> {
 
     @Query("select distinct t from Ticket t left join fetch t.seguimientos where t.id = :id")
     Optional<Ticket> buscarPorId(@Param("id") Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from Ticket t where t.id = :id")
+    Optional<Ticket> buscarPorIdParaActualizar(@Param("id") Integer id);
 
     @Query("""
             select t from Ticket t
