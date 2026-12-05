@@ -115,12 +115,17 @@ class ServicioComisionCalculoTest {
     }
 
     @Test
-    void unaBaseEnCeroDaUnaComisionEnCero() {
-        activos(distribuidor(1, CategoriaDistribuidor.BASICO, "0"));
+    void unaBaseEnCeroNoGeneraLiquidacionNiSeCuenta() {
+        activos(distribuidor(1, CategoriaDistribuidor.BASICO, "0"),
+                distribuidor(2, CategoriaDistribuidor.BASICO, "0.00"),
+                distribuidor(3, CategoriaDistribuidor.BASICO, "1000"));
 
         assertEquals(1, servicio.calcularComisiones(OCTUBRE));
 
-        assertEquals(new BigDecimal("0.00"), guardadas.get(0).getValorComision().getMonto());
+        assertEquals(1, guardadas.size());
+        assertEquals(3, guardadas.get(0).getDistribuidor().getId());
+        verify(repositorio, never()).actualizar(org.mockito.ArgumentMatchers.argThat(
+                l -> l.getDistribuidor().getId() != 3));
     }
 
     @Test

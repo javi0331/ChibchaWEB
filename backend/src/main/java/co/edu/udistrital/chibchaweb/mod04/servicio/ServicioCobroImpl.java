@@ -33,8 +33,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Comparator;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 public class ServicioCobroImpl implements ServicioCobro {
@@ -53,8 +55,12 @@ public class ServicioCobroImpl implements ServicioCobro {
     private final TransactionTemplate transaccion;
     private final Integer diasPlazoPago;
     private final Boolean programacionActiva;
+    private final ReentrantLock cerrojoCiclo = new ReentrantLock();
 
     private record IntentoCobro(Pago pago, TarjetaCredito tarjeta, Dinero monto, boolean nuevo) {
+    }
+
+    private record OrdenPorCobrar(Integer id, String referenciaEnVerificacion) {
     }
 
     public ServicioCobroImpl(RepositorioOrdenCobro repositorioOrdenCobro, ServicioSitioWeb servicioSitioWeb,
@@ -75,21 +81,38 @@ public class ServicioCobroImpl implements ServicioCobro {
     }
 
     @Scheduled(cron = "${chibchaweb.cobro.cron-ciclo:0 0 2 * * *}", zone = "America/Bogota")
-    @Transactional
     public void ejecutarCicloProgramado() {
         if (!programacionActiva) {
             return;
         }
-        Integer generadas = generarOrdenesDelCiclo(FechaHora.ahora().getFecha());
-        REGISTRO.info("Ciclo de cobro programado: {} órdenes generadas.", generadas);
+        Optional<Integer> generadas = intentarCiclo(FechaHora.ahora().getFecha());
+        if (generadas.isPresent()) {
+            REGISTRO.info("Ciclo de cobro programado: {} órdenes generadas.", generadas.get());
+        } else {
+            REGISTRO.warn("Ciclo de cobro programado omitido: ya hay otro ciclo en curso.");
+        }
     }
 
     @Override
-    @Transactional
     public Integer generarOrdenesDelCiclo(Fecha fecha) {
         if (fecha == null) {
             throw new IllegalArgumentException("Indica la fecha del ciclo de cobro.");
         }
+        return intentarCiclo(fecha).orElseThrow(() -> new IllegalStateException("Ya hay un ciclo de cobro en curso."));
+    }
+
+    private Optional<Integer> intentarCiclo(Fecha fecha) {
+        if (!cerrojoCiclo.tryLock()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(transaccion.execute(estado -> generarOrdenes(fecha)));
+        } finally {
+            cerrojoCiclo.unlock();
+        }
+    }
+
+    private Integer generarOrdenes(Fecha fecha) {
         Fecha fechaLimite = sumarDias(fecha, diasPlazoPago);
         Map<Integer, List<OrdenCobro>> pendientesPorPagador = new LinkedHashMap<>();
         Map<Integer, Distribuidor> distribuidores = new LinkedHashMap<>();
@@ -159,19 +182,21 @@ public class ServicioCobroImpl implements ServicioCobro {
         if (fecha == null) {
             throw new IllegalArgumentException("Indica la fecha del cobro.");
         }
-        List<Integer> ids = transaccion.execute(estado -> repositorioOrdenCobro.buscarPendientes().stream()
+        List<OrdenPorCobrar> porCobrar = transaccion.execute(estado -> repositorioOrdenCobro.buscarPendientes().stream()
                 .filter(orden -> !fecha.esAnterior(orden.getFechaGeneracion()))
-                .map(OrdenCobro::getId)
+                .map(orden -> new OrdenPorCobrar(orden.getId(), referenciaEnVerificacion(orden)))
                 .toList());
         int pagadas = 0;
-        for (Integer id : ids) {
+        for (OrdenPorCobrar orden : porCobrar) {
             try {
-                Optional<Pago> pago = cobrarOrden(id);
+                Optional<Pago> pago = orden.referenciaEnVerificacion() == null
+                        ? cobrarOrden(orden.id())
+                        : Optional.of(actualizarPagoEnVerificacion(orden.referenciaEnVerificacion()));
                 if (pago.isPresent() && pago.get().estaAprobado()) {
                     pagadas++;
                 }
             } catch (RuntimeException e) {
-                REGISTRO.warn("No se pudo cobrar la orden con id {}: {}.", id, e.getClass().getSimpleName());
+                REGISTRO.warn("No se pudo cobrar la orden con id {}: {}.", orden.id(), e.getClass().getSimpleName());
             }
         }
         return pagadas;
@@ -213,9 +238,7 @@ public class ServicioCobroImpl implements ServicioCobro {
         if (!orden.estaPendiente()) {
             return Optional.empty();
         }
-        Optional<Pago> enVerificacion = orden.getPagos().stream()
-                .filter(pago -> pago.getEstado() == EstadoPago.EN_VERIFICACION)
-                .findFirst();
+        Optional<Pago> enVerificacion = pagoEnVerificacion(orden);
         if (enVerificacion.isPresent()) {
             return Optional.of(new IntentoCobro(enVerificacion.get(), null, null, false));
         }
@@ -231,6 +254,16 @@ public class ServicioCobroImpl implements ServicioCobro {
         orden.registrarIntento(pago);
         repositorioOrdenCobro.actualizar(orden);
         return Optional.of(new IntentoCobro(pago, tarjeta.get(), monto, true));
+    }
+
+    private static Optional<Pago> pagoEnVerificacion(OrdenCobro orden) {
+        return orden.getPagos().stream()
+                .filter(pago -> pago.getEstado() == EstadoPago.EN_VERIFICACION)
+                .findFirst();
+    }
+
+    private static String referenciaEnVerificacion(OrdenCobro orden) {
+        return pagoEnVerificacion(orden).map(Pago::getReferenciaTransaccion).orElse(null);
     }
 
     private static String descripcionDe(TarjetaCredito tarjeta) {
@@ -270,9 +303,12 @@ public class ServicioCobroImpl implements ServicioCobro {
         return repositorioOrdenCobro.buscarPorPagador(idContratante, TODO_EL_TIEMPO).stream()
                 .flatMap(orden -> orden.getPagos().stream())
                 .filter(pago -> consulta.contiene(pago.getFechaHora().getFecha()))
-                .sorted((a, b) -> b.getFechaHora().esAnterior(a.getFechaHora()) ? -1
-                        : a.getFechaHora().esAnterior(b.getFechaHora()) ? 1 : 0)
+                .sorted(Comparator.comparing(Pago::getFechaHora, ServicioCobroImpl::compararFechaHora).reversed())
                 .toList();
+    }
+
+    private static int compararFechaHora(FechaHora a, FechaHora b) {
+        return a.esAnterior(b) ? -1 : b.esAnterior(a) ? 1 : 0;
     }
 
     @Override
@@ -307,14 +343,17 @@ public class ServicioCobroImpl implements ServicioCobro {
     }
 
     @Override
-    @Transactional
     public Pago actualizarPagoEnVerificacion(String referenciaTransaccion) {
-        OrdenCobro orden = ordenDelPago(referenciaTransaccion);
-        Pago pago = orden.buscarPago(referenciaTransaccion);
-        if (pago.getEstado() == EstadoPago.EN_VERIFICACION) {
-            registrarResultado(referenciaTransaccion, pasarelaPago.consultarEstado(referenciaTransaccion));
-        }
-        return pago;
+        Integer idOrden = transaccion.execute(estado -> ordenDelPago(referenciaTransaccion).getId());
+        return transaccion.execute(estado -> {
+            OrdenCobro orden = repositorioOrdenCobro.buscarPorIdParaActualizar(idOrden)
+                    .orElseThrow(() -> new NoSuchElementException("No encontramos un pago con esa referencia."));
+            Pago pago = orden.buscarPago(referenciaTransaccion);
+            if (pago.getEstado() == EstadoPago.EN_VERIFICACION) {
+                registrarResultado(referenciaTransaccion, pasarelaPago.consultarEstado(referenciaTransaccion));
+            }
+            return pago;
+        });
     }
 
     private OrdenCobro ordenDelPago(String referenciaTransaccion) {

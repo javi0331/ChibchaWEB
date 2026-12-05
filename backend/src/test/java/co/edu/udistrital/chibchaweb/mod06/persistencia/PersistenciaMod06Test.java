@@ -101,6 +101,38 @@ class PersistenciaMod06Test {
     }
 
     @Test
+    void existeParaPeriodoRechazaPeriodosSolapadosDeLiquidacionesNoAnuladas() {
+        Distribuidor distribuidor = distribuidorSemilla();
+        LiquidacionComision noviembre = repositorio.guardar(nueva(distribuidor,
+                new Periodo(new Fecha(2032, 11, 1), new Fecha(2032, 11, 30)), "1000"));
+        entityManager.flush();
+
+        assertTrue(repositorio.existeParaPeriodo(distribuidor.getId(),
+                new Periodo(new Fecha(2032, 11, 2), new Fecha(2032, 12, 31))));
+        assertTrue(repositorio.existeParaPeriodo(distribuidor.getId(),
+                new Periodo(new Fecha(2032, 10, 15), new Fecha(2032, 11, 1))));
+        assertTrue(repositorio.existeParaPeriodo(distribuidor.getId(),
+                new Periodo(new Fecha(2032, 11, 30), new Fecha(2032, 11, 30))));
+        assertTrue(repositorio.existeParaPeriodo(distribuidor.getId(),
+                new Periodo(new Fecha(2032, 10, 1), new Fecha(2032, 12, 31))));
+        assertFalse(repositorio.existeParaPeriodo(distribuidor.getId(),
+                new Periodo(new Fecha(2032, 12, 1), new Fecha(2032, 12, 31))));
+        assertFalse(repositorio.existeParaPeriodo(distribuidor.getId(),
+                new Periodo(new Fecha(2032, 10, 1), new Fecha(2032, 10, 31))));
+        assertFalse(repositorio.existeParaPeriodo(distribuidor.getId() + 1000,
+                new Periodo(new Fecha(2032, 11, 2), new Fecha(2032, 12, 31))));
+
+        noviembre.anular();
+        repositorio.actualizar(noviembre);
+        entityManager.flush();
+
+        assertFalse(repositorio.existeParaPeriodo(distribuidor.getId(),
+                new Periodo(new Fecha(2032, 11, 2), new Fecha(2032, 12, 31))));
+        assertTrue(repositorio.existeParaPeriodo(distribuidor.getId(),
+                new Periodo(new Fecha(2032, 11, 1), new Fecha(2032, 11, 15))));
+    }
+
+    @Test
     void losConsecutivosAvanzanSinSaltos() {
         int anio = LocalDate.now(ZoneId.of("America/Bogota")).getYear();
         String numero = repositorio.siguienteNumero();

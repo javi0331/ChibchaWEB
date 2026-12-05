@@ -117,7 +117,8 @@ class FachadaComisionesChequesTest extends BaseApiComisiones {
 
         cobrarYCalcular(financiero, distribuidor);
         int idLiquidacion = idLiquidacionDe(financiero, idDistribuidor);
-        JsonNode propia = leer(distribuidor, LIQUIDACIONES).get(0);
+        assertEquals(0, leer(distribuidor, LIQUIDACIONES).size());
+        JsonNode propia = leer(financiero, LIQUIDACIONES + "?idDistribuidor=" + idDistribuidor).get(0);
         assertEquals("CALCULADA", propia.get("estado").asText());
         assertEquals(0, new java.math.BigDecimal("13990.00").compareTo(propia.get("valorComision").decimalValue()));
         assertTrue(ids(leer(financiero, "/api/comisiones/calculadas")).contains(idLiquidacion));

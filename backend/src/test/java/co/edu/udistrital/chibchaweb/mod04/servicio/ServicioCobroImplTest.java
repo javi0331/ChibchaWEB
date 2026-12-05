@@ -36,6 +36,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -272,6 +275,40 @@ class ServicioCobroImplTest {
     }
 
     @Test
+    void unSegundoCicloSimultaneoSeRechazaYElProgramadoSeOmite() throws Exception {
+        sitio(cliente(10), "tienda", trimestral, new Fecha(2026, 11, 1));
+        CountDownLatch dentro = new CountDownLatch(1);
+        CountDownLatch liberar = new CountDownLatch(1);
+        org.mockito.Mockito.doAnswer(i -> {
+            dentro.countDown();
+            liberar.await(10, TimeUnit.SECONDS);
+            return List.of();
+        }).when(servicioSitioWeb).listarPorCobrar(any());
+        AtomicReference<Throwable> fallo = new AtomicReference<>();
+        Thread primero = new Thread(() -> {
+            try {
+                servicio.generarOrdenesDelCiclo(HOY);
+            } catch (Throwable e) {
+                fallo.set(e);
+            }
+        });
+        primero.start();
+        assertTrue(dentro.await(10, TimeUnit.SECONDS));
+
+        IllegalStateException rechazo = assertThrows(IllegalStateException.class,
+                () -> servicio.generarOrdenesDelCiclo(HOY));
+        assertEquals("Ya hay un ciclo de cobro en curso.", rechazo.getMessage());
+        servicio.ejecutarCicloProgramado();
+        verify(servicioSitioWeb, times(1)).listarPorCobrar(any());
+
+        liberar.countDown();
+        primero.join(10000);
+        assertNull(fallo.get());
+        assertEquals(0, servicio.generarOrdenesDelCiclo(HOY));
+    }
+
+
+    @Test
     void elPlazoDePagoDebeSerPositivo() {
         assertThrows(IllegalArgumentException.class,
                 () -> new ServicioCobroImpl(repositorio, servicioSitioWeb, servicioDistribuidor, pasarela, plantilla(), 0, true));
@@ -282,7 +319,9 @@ class ServicioCobroImplTest {
         servicio.generarOrdenesDelCiclo(HOY);
         OrdenCobro orden = ordenDe(10);
         orden.registrarIntento(new Pago(orden.calcularTotal(), "VISA **** 1111", referencia, FechaHora.ahora()));
+        ReflectionTestUtils.setField(orden, "id", 77);
         when(repositorio.buscarPorReferenciaPago(referencia)).thenReturn(Optional.of(orden));
+        when(repositorio.buscarPorIdParaActualizar(77)).thenReturn(Optional.of(orden));
         return orden;
     }
 
@@ -372,5 +411,17 @@ class ServicioCobroImplTest {
 
         servicio.actualizarPagoEnVerificacion("REF-5");
         verify(pasarela, times(2)).consultarEstado("REF-5");
+    }
+
+    @Test
+    void actualizarPagoEnVerificacionBloqueaLaOrdenAntesDeConsultarLaPasarela() {
+        ordenConIntento("REF-6");
+        when(pasarela.consultarEstado("REF-6")).thenReturn(aprobada());
+
+        servicio.actualizarPagoEnVerificacion("REF-6");
+
+        org.mockito.InOrder orden = org.mockito.Mockito.inOrder(repositorio, pasarela);
+        orden.verify(repositorio).buscarPorIdParaActualizar(77);
+        orden.verify(pasarela).consultarEstado("REF-6");
     }
 }

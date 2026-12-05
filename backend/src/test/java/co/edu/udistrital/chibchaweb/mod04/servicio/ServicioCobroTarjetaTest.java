@@ -183,6 +183,32 @@ class ServicioCobroTarjetaTest {
     }
 
     @Test
+    void cobrarPendientesVerificaElPagoEnVerificacionHastaResolverlo() {
+        Fecha fecha = hoy();
+        OrdenCobro orden = orden(cliente(EN_VERIFICACION), fecha);
+
+        assertEquals(0, servicioCobro.cobrarPendientes(fecha));
+        assertEquals(EstadoPago.EN_VERIFICACION, recargar(orden).getPagos().get(0).getEstado());
+        verify(pasarela, times(1)).cargar(any(), any(), any());
+        verify(pasarela, never()).consultarEstado(any());
+
+        assertEquals(0, servicioCobro.cobrarPendientes(fecha));
+        verify(pasarela, times(1)).consultarEstado(any());
+        assertEquals(EstadoPago.EN_VERIFICACION, recargar(orden).getPagos().get(0).getEstado());
+
+        assertEquals(1, servicioCobro.cobrarPendientes(fecha));
+        OrdenCobro pagada = recargar(orden);
+        assertEquals(EstadoOrdenCobro.PAGADA, pagada.getEstado());
+        assertEquals(1, pagada.getPagos().size());
+        assertEquals(EstadoPago.APROBADO, pagada.getPagos().get(0).getEstado());
+        assertNotNull(pagada.getPagos().get(0).getNumeroComprobante());
+        verify(pasarela, times(1)).cargar(any(), any(), any());
+        verify(pasarela, times(2)).consultarEstado(any());
+        assertEquals(0, servicioCobro.cobrarPendientes(fecha));
+        verify(pasarela, times(2)).consultarEstado(any());
+    }
+
+    @Test
     void unaOrdenPagadaNoSeVuelveACobrar() {
         OrdenCobro orden = orden(cliente(APROBADA), hoy());
         servicioCobro.cobrarOrden(orden.getId()).orElseThrow();

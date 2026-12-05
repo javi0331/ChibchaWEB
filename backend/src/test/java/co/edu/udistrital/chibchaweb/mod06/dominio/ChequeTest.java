@@ -25,6 +25,28 @@ class ChequeTest {
     }
 
     @Test
+    void comparaElValorContraLaComisionDeLaLiquidacion() {
+        LiquidacionComision liquidacion = new LiquidacionComision("LQ-2026-0041",
+                org.mockito.Mockito.mock(co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor.class),
+                new co.edu.udistrital.chibchaweb.mod01.dominio.Periodo(new Fecha(2026, 9, 1), new Fecha(2026, 9, 30)),
+                134, new Dinero(new BigDecimal("9480000"), "COP"), new Fecha(2026, 10, 1));
+        liquidacion.calcular(new PoliticaComisionPremium());
+        Cheque igual = cheque("1422000.00");
+        Cheque distinto = cheque("1422000.01");
+        Cheque otraMoneda = new Cheque("CH-001209", "TecnoRed S.A.S.", new Dinero(new BigDecimal("1422000"), "USD"),
+                new Fecha(2026, 10, 6));
+        igual.asignarLiquidacion(liquidacion);
+        distinto.asignarLiquidacion(liquidacion);
+        otraMoneda.asignarLiquidacion(liquidacion);
+
+        assertTrue(igual.valoresCoinciden());
+        assertFalse(distinto.valoresCoinciden());
+        assertFalse(otraMoneda.valoresCoinciden());
+        assertFalse(igual.coincideConValor(null));
+        assertTrue(cheque("10").valoresCoinciden());
+    }
+
+    @Test
     void rechazaValorNoPositivo() {
         assertThrows(IllegalArgumentException.class, () -> cheque("0"));
     }

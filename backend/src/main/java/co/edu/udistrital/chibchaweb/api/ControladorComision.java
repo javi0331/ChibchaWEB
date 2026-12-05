@@ -19,9 +19,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api")
@@ -30,12 +33,19 @@ public class ControladorComision {
     private static final String MENSAJE_NO_DISPONIBLE = "Servicio no disponible, reintente más tarde.";
     private static final String MENSAJE_NO_ENCONTRADO = "No encontramos liquidaciones para ese distribuidor.";
 
+    private static final int MESES_MAXIMOS_PERIODO = 12;
+    private static final Set<EstadoLiquidacion> ESTADOS_VISIBLES_AL_DISTRIBUIDOR = EnumSet.of(
+            EstadoLiquidacion.APROBADA, EstadoLiquidacion.GIRADA, EstadoLiquidacion.ANULADA);
+
     private final ServicioComision servicioComision;
     private final ServicioAutenticacion servicioAutenticacion;
+    private final Clock reloj;
 
-    public ControladorComision(ServicioComision servicioComision, ServicioAutenticacion servicioAutenticacion) {
+    public ControladorComision(ServicioComision servicioComision, ServicioAutenticacion servicioAutenticacion,
+                               Clock reloj) {
         this.servicioComision = servicioComision;
         this.servicioAutenticacion = servicioAutenticacion;
+        this.reloj = reloj;
     }
 
     @RequierePermiso(CodigosPermiso.CALCULAR_COMISIONES)
@@ -46,6 +56,7 @@ public class ControladorComision {
             throw new IllegalArgumentException("Indica las dos fechas del periodo, desde y hasta.");
         }
         Periodo periodo = new Periodo(convertirFecha(desde), convertirFecha(hasta));
+        validarPeriodoVencido(periodo);
         return new RespuestaCalculoComisiones(periodo.getInicio().toString(), periodo.getFin().toString(),
                 servicioComision.calcularComisiones(periodo));
     }
@@ -57,7 +68,8 @@ public class ControladorComision {
                                             @RequestParam(required = false) Integer idDistribuidor,
                                             @RequestParam(required = false) String estado) {
         Integer distribuidor = idDistribuidor;
-        if (!servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.CALCULAR_COMISIONES)) {
+        boolean verTodas = servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.CALCULAR_COMISIONES);
+        if (!verTodas) {
             if (cuenta.getTipoTitular() != TipoTitular.CONTRATANTE) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tu rol no puede consultar liquidaciones.");
             }
@@ -67,8 +79,25 @@ public class ControladorComision {
             distribuidor = cuenta.getIdTitular();
         }
         return servicioComision.consultarLiquidaciones(distribuidor, convertirEstado(estado)).stream()
+                .filter(liquidacion -> verTodas || ESTADOS_VISIBLES_AL_DISTRIBUIDOR.contains(liquidacion.getEstado()))
                 .map(VistaLiquidacion::de)
                 .toList();
+    }
+
+    private void validarPeriodoVencido(Periodo periodo) {
+        LocalDate hoy = LocalDate.now(reloj);
+        LocalDate inicio = aLocal(periodo.getInicio());
+        LocalDate fin = aLocal(periodo.getFin());
+        if (!fin.isBefore(hoy)) {
+            throw new IllegalArgumentException("El periodo debe haber terminado antes de hoy para calcular comisiones.");
+        }
+        if (fin.isAfter(inicio.plusMonths(MESES_MAXIMOS_PERIODO).minusDays(1))) {
+            throw new IllegalArgumentException("El periodo no puede superar " + MESES_MAXIMOS_PERIODO + " meses.");
+        }
+    }
+
+    private static LocalDate aLocal(Fecha fecha) {
+        return LocalDate.of(fecha.getAnio(), fecha.getMes(), fecha.getDia());
     }
 
     @RequierePermiso(CodigosPermiso.APROBAR_LIQUIDACION)

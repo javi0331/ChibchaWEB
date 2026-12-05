@@ -111,13 +111,14 @@ class ServicioComisionChequeTest {
     }
 
     @Test
-    void unaComisionEnCeroNoGeneraCheque() {
-        LiquidacionComision liquidacion = liquidacion("LQ-2026-0005", "0", false, true);
+    void unaComisionEnCeroNoLlegaAAprobarseNiAGirarse() {
+        LiquidacionComision liquidacion = liquidacion("LQ-2026-0005", "0", false, false);
         when(repositorio.buscarPorIdParaActualizar(5)).thenReturn(Optional.of(liquidacion));
 
-        assertThrows(IllegalArgumentException.class, () -> servicio.generarCheque(5));
-        assertEquals(EstadoLiquidacion.APROBADA, liquidacion.getEstado());
-        assertTrue(liquidacion.puedeGirarse());
+        assertThrows(IllegalStateException.class, () -> liquidacion.aprobar(mock(Empleado.class), new Fecha(2026, 10, 2)));
+        assertThrows(IllegalStateException.class, () -> servicio.generarCheque(5));
+        assertEquals(EstadoLiquidacion.CALCULADA, liquidacion.getEstado());
+        verify(repositorio, never()).actualizar(any());
     }
 
     @Test

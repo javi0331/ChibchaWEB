@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod06.servicio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -123,7 +124,7 @@ class ServicioComisionCalculoIntegracionTest {
 
         int calculadas = servicioComision.calcularComisiones(periodo);
 
-        assertEquals(servicioDistribuidor.listarActivos().size(), calculadas);
+        assertEquals(2, calculadas);
         LiquidacionComision deBasico = liquidacionDe(basico, periodo);
         assertEquals(EstadoLiquidacion.CALCULADA, deBasico.getEstado());
         assertEquals(CategoriaDistribuidor.BASICO, deBasico.getCategoriaAplicada());
@@ -145,14 +146,38 @@ class ServicioComisionCalculoIntegracionTest {
     void siUnDistribuidorFallaSuLiquidacionSeRevierteYLosDemasSeCalculan() {
         Integer sano = distribuidor(false);
         Integer roto = distribuidor(false);
-        Periodo periodo = new Periodo(new Fecha(2026, 1, 1), new Fecha(2026, 1, 31));
+        pagar(sano, "1000000");
+        Periodo periodo = new Periodo(hoy(), hoy());
         doThrow(new IllegalStateException("falla simulada")).when(servicioCobro)
                 .calcularTotalFacturado(eq(roto), any());
 
         int calculadas = servicioComision.calcularComisiones(periodo);
 
-        assertEquals(servicioDistribuidor.listarActivos().size() - 1, calculadas);
+        assertEquals(1, calculadas);
         assertEquals(EstadoLiquidacion.CALCULADA, liquidacionDe(sano, periodo).getEstado());
         assertEquals(List.of(), transaccion.execute(estado -> repositorioLiquidacion.buscarPorDistribuidor(roto)));
+    }
+
+    @Test
+    void unPeriodoQueSolapaConUnaLiquidacionNoAnuladaSeRechazaYNoSeCuentaDosVeces() {
+        Integer idDistribuidor = distribuidor(false);
+        Periodo noviembre = new Periodo(new Fecha(2026, 11, 1), new Fecha(2026, 11, 30));
+        Periodo solapado = new Periodo(new Fecha(2026, 11, 2), new Fecha(2026, 12, 31));
+        Periodo siguiente = new Periodo(new Fecha(2026, 12, 1), new Fecha(2026, 12, 31));
+
+        LiquidacionComision primera = servicioComision.contabilizarBase(idDistribuidor, noviembre);
+
+        assertThrows(IllegalStateException.class, () -> servicioComision.contabilizarBase(idDistribuidor, solapado));
+        servicioComision.calcularComisiones(solapado);
+        assertEquals(1, transaccion.execute(estado -> repositorioLiquidacion.buscarPorDistribuidor(idDistribuidor)).size());
+
+        transaccion.executeWithoutResult(estado -> repositorioLiquidacion.buscarPorId(primera.getId())
+                .ifPresent(liquidacion -> {
+                    liquidacion.anular();
+                    repositorioLiquidacion.actualizar(liquidacion);
+                }));
+        assertEquals(EstadoLiquidacion.CONTABILIZADA,
+                servicioComision.contabilizarBase(idDistribuidor, solapado).getEstado());
+        assertThrows(IllegalStateException.class, () -> servicioComision.contabilizarBase(idDistribuidor, siguiente));
     }
 }

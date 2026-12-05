@@ -20,7 +20,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:pruebascobro;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:pruebascobro;DB_CLOSE_DELAY=-1", "prueba.reloj.dias=0"})
 @ActiveProfiles("h2")
 @AutoConfigureMockMvc
 class ControladorCobroTest extends BaseApiSolicitudes {
@@ -74,6 +74,10 @@ class ControladorCobroTest extends BaseApiSolicitudes {
 
     @Test
     void generaOrdenesDirectasYConsolidadaYAislaPorPagador() throws Exception {
+        String tokenFinanciero = financiero();
+        while (ciclo(tokenFinanciero, "?fecha=" + hoy()).get("ordenesGeneradas").asInt() > 0) {
+            continue;
+        }
         int idDirecto = registrarClienteNuevo("8200000001", "directo@cobro.co");
         int idEnCarteraUno = registrarClienteNuevo("8200000002", "cartera.uno@cobro.co");
         int idEnCarteraDos = registrarClienteNuevo("8200000003", "cartera.dos@cobro.co");
@@ -87,7 +91,6 @@ class ControladorCobroTest extends BaseApiSolicitudes {
         crearSitio(tokenDirecto, "tiendadirecta");
         crearSitio(tokenUno, "tiendauno");
         crearSitio(tokenDos, "tiendados");
-        String tokenFinanciero = financiero();
 
         JsonNode primera = ciclo(tokenFinanciero, "?fecha=" + hoy());
         assertTrue(primera.get("ordenesGeneradas").asInt() >= 2);
@@ -149,15 +152,20 @@ class ControladorCobroTest extends BaseApiSolicitudes {
     }
 
     @Test
-    void elDisparoManualConFechaFuturaCobraElSiguientePeriodo() throws Exception {
-        registrarClienteNuevo("8200000010", "futuro@cobro.co");
-        String token = entrar("futuro@cobro.co", CONTRASENIA);
-        crearSitio(token, "tiendafutura");
-        String tokenFinanciero = financiero();
-        ciclo(tokenFinanciero, "?fecha=" + hoy());
+    void losDisparosManualesRechazanUnaFechaPosteriorAHoy() throws Exception {
+        String token = financiero();
+        String manana = LocalDate.now(ZoneOffset.UTC).plusDays(1).toString();
         String enCuatroMeses = LocalDate.now(ZoneOffset.UTC).plusMonths(4).toString();
-        assertTrue(ciclo(tokenFinanciero, "?fecha=" + enCuatroMeses).get("ordenesGeneradas").asInt() >= 1);
-        assertEquals(2, leer(token, ORDENES).size());
+        for (String ruta : new String[] {CICLO, "/api/cobros/cobrar"}) {
+            for (String fecha : new String[] {manana, enCuatroMeses}) {
+                mvc.perform(post(ruta + "?fecha=" + fecha).header("Authorization", "Bearer " + token))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.mensaje").value("La fecha del disparo no puede ser posterior a hoy."));
+            }
+        }
+        mvc.perform(post(CICLO + "?fecha=" + hoy()).header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+        mvc.perform(post("/api/cobros/cobrar?fecha=2020-01-01").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
     }
 
     @Test

@@ -85,9 +85,24 @@ class LiquidacionComisionTest {
     @Test
     void elChequeDebeTenerElValorDeLaComision() {
         LiquidacionComision liquidacion = aprobada();
-        assertThrows(IllegalArgumentException.class, () -> liquidacion.asignarCheque(cheque("1000")));
+        Cheque equivocado = cheque("1000");
+        assertThrows(IllegalArgumentException.class, () -> liquidacion.asignarCheque(equivocado));
         assertEquals(EstadoLiquidacion.APROBADA, liquidacion.getEstado());
         assertTrue(liquidacion.puedeGirarse());
+        assertNull(liquidacion.getCheque());
+        assertNull(equivocado.getLiquidacion());
+    }
+
+    @Test
+    void unaComisionEnCeroNoSePuedeAprobar() {
+        LiquidacionComision enCero = new LiquidacionComision("LQ-2026-0042", distribuidor,
+                new Periodo(new Fecha(2026, 9, 1), new Fecha(2026, 9, 30)), 134,
+                new Dinero(BigDecimal.ZERO, "COP"), new Fecha(2026, 10, 1));
+        enCero.calcular(new PoliticaComisionBasica());
+
+        assertThrows(IllegalStateException.class, () -> enCero.aprobar(aprobador, new Fecha(2026, 10, 5)));
+        assertEquals(EstadoLiquidacion.CALCULADA, enCero.getEstado());
+        assertNull(enCero.getAprobador());
     }
 
     @Test

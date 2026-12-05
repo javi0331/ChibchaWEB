@@ -25,8 +25,11 @@ public interface LiquidacionComisionJpa extends Repository<LiquidacionComision, 
     @Query("select l from LiquidacionComision l left join fetch l.cheque where l.estado = :estado order by l.fechaGeneracion asc, l.id asc")
     List<LiquidacionComision> buscarPorEstado(@Param("estado") EstadoLiquidacion estado);
 
-    @Query("select count(l) from LiquidacionComision l where l.distribuidor.id = :idDistribuidor and l.periodoInicio = :inicio")
-    long contarPorPeriodo(@Param("idDistribuidor") Integer idDistribuidor, @Param("inicio") Fecha inicio);
+    @Query("select count(l) from LiquidacionComision l where l.distribuidor.id = :idDistribuidor and (l.periodoInicio = :inicio"
+            + " or (l.estado <> co.edu.udistrital.chibchaweb.mod06.dominio.EstadoLiquidacion.ANULADA"
+            + " and l.periodoInicio <= :fin and l.periodoFin >= :inicio))")
+    long contarSolapadas(@Param("idDistribuidor") Integer idDistribuidor, @Param("inicio") Fecha inicio,
+                         @Param("fin") Fecha fin);
 
     @Query("select l from LiquidacionComision l left join fetch l.cheque where l.distribuidor.id = :idDistribuidor order by l.periodoInicio desc, l.id desc")
     List<LiquidacionComision> buscarPorDistribuidor(@Param("idDistribuidor") Integer idDistribuidor);

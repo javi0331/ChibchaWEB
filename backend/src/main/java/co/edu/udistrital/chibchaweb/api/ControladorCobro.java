@@ -1,7 +1,6 @@
 package co.edu.udistrital.chibchaweb.api;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
-import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
 import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
 import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
@@ -17,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -30,24 +30,39 @@ public class ControladorCobro {
 
     private final ServicioCobro servicioCobro;
     private final ServicioAutenticacion servicioAutenticacion;
+    private final Clock reloj;
 
-    public ControladorCobro(ServicioCobro servicioCobro, ServicioAutenticacion servicioAutenticacion) {
+    public ControladorCobro(ServicioCobro servicioCobro, ServicioAutenticacion servicioAutenticacion, Clock reloj) {
         this.servicioCobro = servicioCobro;
         this.servicioAutenticacion = servicioAutenticacion;
+        this.reloj = reloj;
     }
 
     @RequierePermiso(CodigosPermiso.COBRAR)
     @PostMapping("/cobros/ciclo")
     public RespuestaCicloCobro generarCiclo(@RequestParam(required = false) String fecha) {
-        Fecha fechaCiclo = fecha == null || fecha.isBlank() ? FechaHora.ahora().getFecha() : convertirFecha(fecha);
+        Fecha fechaCiclo = fechaDelDisparo(fecha);
         return new RespuestaCicloCobro(fechaCiclo.toString(), servicioCobro.generarOrdenesDelCiclo(fechaCiclo));
     }
 
     @RequierePermiso(CodigosPermiso.COBRAR)
     @PostMapping("/cobros/cobrar")
     public RespuestaCobroPendientes cobrarPendientes(@RequestParam(required = false) String fecha) {
-        Fecha fechaCobro = fecha == null || fecha.isBlank() ? FechaHora.ahora().getFecha() : convertirFecha(fecha);
+        Fecha fechaCobro = fechaDelDisparo(fecha);
         return new RespuestaCobroPendientes(fechaCobro.toString(), servicioCobro.cobrarPendientes(fechaCobro));
+    }
+
+    private Fecha fechaDelDisparo(String texto) {
+        LocalDate hoy = LocalDate.now(reloj);
+        Fecha fechaHoy = new Fecha(hoy.getYear(), hoy.getMonthValue(), hoy.getDayOfMonth());
+        if (texto == null || texto.isBlank()) {
+            return fechaHoy;
+        }
+        Fecha fecha = convertirFecha(texto);
+        if (fechaHoy.esAnterior(fecha)) {
+            throw new IllegalArgumentException("La fecha del disparo no puede ser posterior a hoy.");
+        }
+        return fecha;
     }
 
     @RequierePermiso(CodigosPermiso.COBRAR)

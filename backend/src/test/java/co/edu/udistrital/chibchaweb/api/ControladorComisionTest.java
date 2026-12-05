@@ -159,18 +159,12 @@ class ControladorComisionTest extends BaseApiSolicitudes {
     }
 
     @Test
-    void elDistribuidorVeSoloSusLiquidacionesSinDatosSensibles() throws Exception {
-        String cuerpo = mvc.perform(get(LIQUIDACIONES).header("Authorization", "Bearer " + tokenUno))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        JsonNode propias = json.readTree(cuerpo);
-        assertEquals(1, propias.size());
-        assertEquals(idUno, propias.get(0).get("idDistribuidor").asInt());
-        assertFalse(cuerpo.contains("Beneficiario Reservado"));
-        assertFalse(cuerpo.contains("4111"));
-        assertFalse(cuerpo.contains("aprobador"));
-        assertFalse(cuerpo.contains("cheque"));
-        assertEquals(1, leer(tokenUno, LIQUIDACIONES + "?idDistribuidor=" + idUno + "&estado=calculada").size());
-        assertEquals(idDos, leer(tokenDos, LIQUIDACIONES).get(0).get("idDistribuidor").asInt());
+    void elDistribuidorNoVeLasLiquidacionesCalculadasNiContabilizadas() throws Exception {
+        assertEquals(0, leer(tokenUno, LIQUIDACIONES).size());
+        assertEquals(0, leer(tokenUno, LIQUIDACIONES + "?idDistribuidor=" + idUno + "&estado=calculada").size());
+        assertEquals(0, leer(tokenUno, LIQUIDACIONES + "?estado=CONTABILIZADA").size());
+        assertEquals(0, leer(tokenDos, LIQUIDACIONES).size());
+        assertEquals(1, leer(tokenFinanciero, LIQUIDACIONES + "?idDistribuidor=" + idUno).size());
     }
 
     @Test
@@ -215,6 +209,19 @@ class ControladorComisionTest extends BaseApiSolicitudes {
         mvc.perform(post(CALCULAR + "?desde=2026-02-01&hasta=2026-01-31")
                         .header("Authorization", "Bearer " + tokenFinanciero))
                 .andExpect(status().isBadRequest());
+        String hastaHoy = RelojPrueba.HOY_SIMULADO.toString();
+        String manana = RelojPrueba.HOY_SIMULADO.plusDays(1).toString();
+        for (String hasta : new String[] {hastaHoy, manana}) {
+            mvc.perform(post(CALCULAR + "?desde=2026-01-01&hasta=" + hasta)
+                            .header("Authorization", "Bearer " + tokenFinanciero))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post(CALCULAR + "?desde=2024-01-01&hasta=2025-01-01")
+                        .header("Authorization", "Bearer " + tokenFinanciero))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(CALCULAR + "?desde=2024-01-01&hasta=2024-12-31")
+                        .header("Authorization", "Bearer " + tokenFinanciero))
+                .andExpect(status().isOk());
         mvc.perform(get(LIQUIDACIONES + "?estado=INEXISTENTE").header("Authorization", "Bearer " + tokenFinanciero))
                 .andExpect(status().isBadRequest());
     }

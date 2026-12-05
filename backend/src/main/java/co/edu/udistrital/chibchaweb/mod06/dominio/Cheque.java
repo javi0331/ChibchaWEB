@@ -49,11 +49,13 @@ public class Cheque {
     }
 
     public Boolean valoresCoinciden() {
-        boolean letrasCorrectas = valor.enLetras().equals(getValorEnLetras());
-        boolean igualALiquidacion = liquidacion == null || liquidacion.getValorComision() == null
-                || liquidacion.getValorComision().getCodigoMoneda().equals(valor.getCodigoMoneda())
-                && liquidacion.getValorComision().getMonto().compareTo(valor.getMonto()) == 0;
-        return letrasCorrectas && igualALiquidacion;
+        return liquidacion == null || coincideConValor(liquidacion.getValorComision());
+    }
+
+    Boolean coincideConValor(Dinero valorComision) {
+        return valorComision != null
+                && valorComision.getCodigoMoneda().equals(valor.getCodigoMoneda())
+                && valorComision.getMonto().compareTo(valor.getMonto()) == 0;
     }
 
     public Boolean puedeCambiarA(EstadoCheque nuevo) {

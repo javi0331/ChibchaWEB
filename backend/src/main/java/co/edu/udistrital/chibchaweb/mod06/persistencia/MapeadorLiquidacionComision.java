@@ -52,7 +52,7 @@ public class MapeadorLiquidacionComision implements RepositorioLiquidacionComisi
 
     @Override
     public Boolean existeParaPeriodo(Integer idDistribuidor, Periodo periodo) {
-        return liquidacionJpa.contarPorPeriodo(idDistribuidor, periodo.getInicio()) > 0;
+        return liquidacionJpa.contarSolapadas(idDistribuidor, periodo.getInicio(), periodo.getFin()) > 0;
     }
 
     @Override

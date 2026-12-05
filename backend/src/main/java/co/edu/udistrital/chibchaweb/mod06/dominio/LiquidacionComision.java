@@ -84,6 +84,9 @@ public class LiquidacionComision {
         if (aprobador == null || fecha == null) {
             throw new IllegalArgumentException("La aprobación requiere el aprobador y la fecha.");
         }
+        if (valorComision == null || valorComision.getMonto().signum() <= 0) {
+            throw new IllegalStateException("No se puede aprobar una liquidación con comisión en cero.");
+        }
         this.aprobador = aprobador;
         this.fechaAprobacion = fecha;
         this.estado = EstadoLiquidacion.APROBADA;
@@ -96,13 +99,11 @@ public class LiquidacionComision {
         if (cheque == null) {
             throw new IllegalArgumentException("El cheque es obligatorio.");
         }
-        this.cheque = cheque;
-        cheque.asignarLiquidacion(this);
-        if (!cheque.valoresCoinciden()) {
-            this.cheque = null;
-            cheque.asignarLiquidacion(null);
+        if (!cheque.coincideConValor(valorComision)) {
             throw new IllegalArgumentException("El valor del cheque no coincide con la comisión de la liquidación.");
         }
+        this.cheque = cheque;
+        cheque.asignarLiquidacion(this);
         this.estado = EstadoLiquidacion.GIRADA;
     }
 

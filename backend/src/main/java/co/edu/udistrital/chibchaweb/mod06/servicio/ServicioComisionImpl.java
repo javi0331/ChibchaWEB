@@ -107,7 +107,11 @@ public class ServicioComisionImpl implements ServicioComision {
         if (repositorioLiquidacion.existeParaPeriodo(idDistribuidor, periodo)) {
             return false;
         }
-        LiquidacionComision liquidacion = contabilizarBase(idDistribuidor, periodo);
+        Dinero base = servicioCobro.calcularTotalFacturado(idDistribuidor, periodo);
+        if (base.getMonto().signum() == 0) {
+            return false;
+        }
+        LiquidacionComision liquidacion = nuevaLiquidacion(distribuidorDe(idDistribuidor), periodo, base);
         CategoriaDistribuidor categoria = liquidacion.getDistribuidor().getCategoria();
         PoliticaComision politica = politicas.get(categoria);
         if (politica == null) {
@@ -127,12 +131,20 @@ public class ServicioComisionImpl implements ServicioComision {
         if (periodo == null) {
             throw new IllegalArgumentException("Indica el periodo a liquidar.");
         }
-        Distribuidor distribuidor = servicioDistribuidor.buscarPorId(idDistribuidor)
-                .orElseThrow(() -> new NoSuchElementException("El distribuidor no existe."));
+        Distribuidor distribuidor = distribuidorDe(idDistribuidor);
         if (repositorioLiquidacion.existeParaPeriodo(idDistribuidor, periodo)) {
             throw new IllegalStateException("El distribuidor ya tiene una liquidación para ese periodo.");
         }
         Dinero base = servicioCobro.calcularTotalFacturado(idDistribuidor, periodo);
+        return nuevaLiquidacion(distribuidor, periodo, base);
+    }
+
+    private Distribuidor distribuidorDe(Integer idDistribuidor) {
+        return servicioDistribuidor.buscarPorId(idDistribuidor)
+                .orElseThrow(() -> new NoSuchElementException("El distribuidor no existe."));
+    }
+
+    private LiquidacionComision nuevaLiquidacion(Distribuidor distribuidor, Periodo periodo, Dinero base) {
         LiquidacionComision liquidacion = new LiquidacionComision(repositorioLiquidacion.siguienteNumero(),
                 distribuidor, periodo, distribuidor.getTotalDominiosActivos(), base, FechaHora.ahora().getFecha());
         return repositorioLiquidacion.guardar(liquidacion);
