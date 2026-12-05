@@ -566,6 +566,7 @@ CREATE TABLE cuenta_usuario (
     estado VARCHAR(9) NOT NULL,
     intentos_fallidos INTEGER NOT NULL DEFAULT 0,
     fecha_ultimo_acceso TIMESTAMP WITH TIME ZONE,
+    fecha_bloqueo TIMESTAMP WITH TIME ZONE NULL,
     id_titular_contratante INTEGER,
     id_titular_empleado INTEGER,
     CONSTRAINT pk_cuenta_usuario PRIMARY KEY (id),

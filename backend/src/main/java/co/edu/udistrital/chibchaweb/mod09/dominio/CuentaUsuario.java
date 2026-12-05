@@ -26,6 +26,8 @@ public class CuentaUsuario {
 
     private FechaHora fechaUltimoAcceso;
 
+    private FechaHora fechaBloqueo;
+
     private Integer idTitularContratante;
 
     private Integer idTitularEmpleado;
@@ -63,13 +65,29 @@ public class CuentaUsuario {
     }
 
     public void registrarIntentoFallido(Integer maximoIntentos) {
+        registrarIntentoFallido(maximoIntentos, FechaHora.ahora());
+    }
+
+    public void registrarIntentoFallido(Integer maximoIntentos, FechaHora fecha) {
         if (estado != EstadoCuenta.ACTIVA) {
             return;
         }
         intentosFallidos = intentosFallidos + 1;
         if (intentosFallidos >= maximoIntentos) {
             estado = EstadoCuenta.BLOQUEADA;
+            fechaBloqueo = fecha;
         }
+    }
+
+    public Boolean desbloquearSiVencido(FechaHora fecha, Integer minutosBloqueo) {
+        if (estado != EstadoCuenta.BLOQUEADA || fechaBloqueo == null
+                || fecha.esAnterior(fechaBloqueo.sumarMinutos(minutosBloqueo))) {
+            return false;
+        }
+        estado = EstadoCuenta.ACTIVA;
+        intentosFallidos = 0;
+        fechaBloqueo = null;
+        return true;
     }
 
     public Sesion iniciarSesion(String identificador, FechaHora inicio, FechaHora vencimiento) {
@@ -79,6 +97,7 @@ public class CuentaUsuario {
         Sesion sesion = new Sesion(identificador, inicio, vencimiento);
         sesiones.add(sesion);
         intentosFallidos = 0;
+        fechaBloqueo = null;
         fechaUltimoAcceso = inicio;
         return sesion;
     }
@@ -109,6 +128,7 @@ public class CuentaUsuario {
         this.hashContrasenia = hashContrasenia;
         this.sal = sal;
         this.intentosFallidos = 0;
+        this.fechaBloqueo = null;
         if (estado == EstadoCuenta.BLOQUEADA) {
             estado = EstadoCuenta.ACTIVA;
         }
@@ -152,6 +172,10 @@ public class CuentaUsuario {
 
     public FechaHora getFechaUltimoAcceso() {
         return fechaUltimoAcceso;
+    }
+
+    public FechaHora getFechaBloqueo() {
+        return fechaBloqueo;
     }
 
     public Integer getIdTitular() {

@@ -38,6 +38,7 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
     private final Integer duracionPanelMinutos;
     private final Integer duracionPortalMinutos;
     private final Integer intentosMaximos;
+    private final Integer bloqueoMinutos;
     private final Integer vigenciaRecuperacionMinutos;
     private final String enlaceRecuperacionBase;
     private final Boolean mostrarEnlace;
@@ -49,6 +50,7 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
                                      @Value("${chibchaweb.sesion.duracion-panel-minutos}") Integer duracionPanelMinutos,
                                      @Value("${chibchaweb.sesion.duracion-portal-minutos}") Integer duracionPortalMinutos,
                                      @Value("${chibchaweb.acceso.intentos-maximos}") Integer intentosMaximos,
+                                     @Value("${chibchaweb.acceso.bloqueo-minutos:15}") Integer bloqueoMinutos,
                                      @Value("${chibchaweb.recuperacion.vigencia-minutos}") Integer vigenciaRecuperacionMinutos,
                                      @Value("${chibchaweb.recuperacion.enlace-base}") String enlaceRecuperacionBase,
                                      @Value("${chibchaweb.recuperacion.mostrar-enlace:false}") Boolean mostrarEnlace) {
@@ -60,6 +62,7 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
         this.duracionPanelMinutos = duracionPanelMinutos;
         this.duracionPortalMinutos = duracionPortalMinutos;
         this.intentosMaximos = intentosMaximos;
+        this.bloqueoMinutos = bloqueoMinutos;
         this.vigenciaRecuperacionMinutos = vigenciaRecuperacionMinutos;
         this.enlaceRecuperacionBase = enlaceRecuperacionBase;
         this.mostrarEnlace = mostrarEnlace;
@@ -72,7 +75,8 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
         String clave = contrasenia == null ? "" : contrasenia;
         Optional<CuentaUsuario> encontrada = transaccionLectura.execute(
                 estado -> repositorioCuenta.buscarPorNombreUsuario(usuario));
-        if (encontrada.isPresent() && encontrada.get().getEstado() != EstadoCuenta.ACTIVA) {
+        if (encontrada.isPresent() && encontrada.get().getEstado() != EstadoCuenta.ACTIVA
+                && !bloqueoVencido(encontrada.get())) {
             return Optional.empty();
         }
         String hashCalculado = funcionHash.calcular(clave, encontrada.map(CuentaUsuario::getSal).orElse(salSenuelo));
@@ -84,10 +88,14 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
 
     private Optional<Sesion> abrirSesion(String usuario, String hashCalculado) {
         Optional<CuentaUsuario> encontrada = repositorioCuenta.buscarPorNombreUsuarioConBloqueo(usuario);
-        if (encontrada.isEmpty() || encontrada.get().getEstado() != EstadoCuenta.ACTIVA) {
+        if (encontrada.isEmpty()) {
             return Optional.empty();
         }
         CuentaUsuario cuenta = encontrada.get();
+        cuenta.desbloquearSiVencido(ahora(), bloqueoMinutos);
+        if (cuenta.getEstado() != EstadoCuenta.ACTIVA) {
+            return Optional.empty();
+        }
         if (!cuenta.coincideContrasenia(hashCalculado)) {
             cuenta.registrarIntentoFallido(intentosMaximos);
             repositorioCuenta.actualizar(cuenta);
@@ -99,6 +107,11 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
         cuenta.iniciarSesion(huella(token), inicio, vencimiento);
         repositorioCuenta.actualizar(cuenta);
         return Optional.of(new Sesion(token, inicio, vencimiento));
+    }
+
+    private boolean bloqueoVencido(CuentaUsuario cuenta) {
+        return cuenta.getEstado() == EstadoCuenta.BLOQUEADA && cuenta.getFechaBloqueo() != null
+                && !ahora().esAnterior(cuenta.getFechaBloqueo().sumarMinutos(bloqueoMinutos));
     }
 
     @Override

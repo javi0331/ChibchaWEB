@@ -2,6 +2,7 @@ package co.edu.udistrital.chibchaweb.mod09.servicio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -111,6 +112,7 @@ class ServicioRecuperacionContraseniaTest {
         servicio.restablecerContrasenia(token, NUEVA);
         assertEquals("ACTIVA", estado(correo));
         assertEquals(0, intentos(correo));
+        assertNull(jdbc.queryForObject("select fecha_bloqueo from cuenta_usuario where nombre_usuario = ?", Object.class, correo));
         assertTrue(servicio.autenticar(correo, NUEVA).isPresent());
         assertTrue(servicio.autenticar(correo, CONTRASENIA).isEmpty());
     }

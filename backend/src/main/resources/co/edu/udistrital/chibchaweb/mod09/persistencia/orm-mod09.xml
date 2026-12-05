@@ -117,6 +117,9 @@
             <basic name="fechaUltimoAcceso">
                 <column name="fecha_ultimo_acceso"/>
             </basic>
+            <basic name="fechaBloqueo">
+                <column name="fecha_bloqueo"/>
+            </basic>
             <basic name="idTitularContratante">
                 <column name="id_titular_contratante" unique="true"/>
             </basic>

@@ -3,6 +3,8 @@ package co.edu.udistrital.chibchaweb.mod09.servicio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
@@ -89,6 +91,68 @@ class ServicioAutenticacionImplTest {
         assertEquals("BLOQUEADA", estado(correo));
         assertEquals(5, intentos(correo));
         assertTrue(servicio.autenticar(correo, CONTRASENIA).isEmpty());
+        assertEquals(5, intentos(correo));
+    }
+
+    private Object fechaBloqueo(String correo) {
+        return jdbc.queryForObject("select fecha_bloqueo from cuenta_usuario where nombre_usuario = ?", Object.class, correo);
+    }
+
+    private void retrocederBloqueo(String correo, int minutos) {
+        jdbc.update("update cuenta_usuario set fecha_bloqueo = ? where nombre_usuario = ?",
+                java.sql.Timestamp.from(java.time.Instant.now().minus(minutos, java.time.temporal.ChronoUnit.MINUTES)), correo);
+    }
+
+    private String bloquear() {
+        String correo = crear("CLIENTE");
+        for (int i = 0; i < 5; i++) {
+            assertTrue(servicio.autenticar(correo, "mala").isEmpty());
+        }
+        return correo;
+    }
+
+    @Test
+    void cincoFallosBloqueanYFijanLaFechaDeBloqueo() {
+        String correo = bloquear();
+        assertEquals("BLOQUEADA", estado(correo));
+        assertNotNull(fechaBloqueo(correo));
+    }
+
+    @Test
+    void duranteElBloqueoNiLaContraseniaCorrectaEntra() {
+        String correo = bloquear();
+        retrocederBloqueo(correo, 14);
+        assertTrue(servicio.autenticar(correo, CONTRASENIA).isEmpty());
+        assertEquals("BLOQUEADA", estado(correo));
+        assertEquals(5, intentos(correo));
+    }
+
+    @Test
+    void pasadosQuinceMinutosEntraYQuedaActivaConIntentosEnCero() {
+        String correo = bloquear();
+        retrocederBloqueo(correo, 16);
+        assertTrue(servicio.autenticar(correo, CONTRASENIA).isPresent());
+        assertEquals("ACTIVA", estado(correo));
+        assertEquals(0, intentos(correo));
+        assertNull(fechaBloqueo(correo));
+    }
+
+    @Test
+    void pasadosQuinceMinutosUnaContraseniaMalaReiniciaElConteoEnUno() {
+        String correo = bloquear();
+        retrocederBloqueo(correo, 16);
+        assertTrue(servicio.autenticar(correo, "mala").isEmpty());
+        assertEquals("ACTIVA", estado(correo));
+        assertEquals(1, intentos(correo));
+        assertNull(fechaBloqueo(correo));
+    }
+
+    @Test
+    void unaCuentaBloqueadaSinFechaSigueBloqueada() {
+        String correo = bloquear();
+        jdbc.update("update cuenta_usuario set fecha_bloqueo = null where nombre_usuario = ?", correo);
+        assertTrue(servicio.autenticar(correo, CONTRASENIA).isEmpty());
+        assertEquals("BLOQUEADA", estado(correo));
         assertEquals(5, intentos(correo));
     }
 
