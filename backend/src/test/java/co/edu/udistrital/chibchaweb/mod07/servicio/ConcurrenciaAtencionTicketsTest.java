@@ -14,7 +14,9 @@ import co.edu.udistrital.chibchaweb.mod07.dominio.CategoriaProblema;
 import co.edu.udistrital.chibchaweb.mod07.dominio.NivelSoporte;
 import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioNivelSoporte;
 import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioTicket;
+import co.edu.udistrital.chibchaweb.mod07.dominio.SeguimientoTicket;
 import co.edu.udistrital.chibchaweb.mod07.dominio.Ticket;
+import co.edu.udistrital.chibchaweb.mod07.dominio.TipoSeguimiento;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.util.ArrayList;
@@ -88,6 +90,23 @@ class ConcurrenciaAtencionTicketsTest {
         assertEquals("N2", ticket.getNivelActual().getCodigo());
         assertEquals(1, ticket.getSeguimientos().size());
         assertNotNull(ticket.getAgenteAsignado());
+    }
+
+    @Test
+    void seguimientosSimultaneosSeGuardanTodosSinPerderse() throws Exception {
+        AgenteSoporte agente = agenteEnNivel("N1", "9440000");
+        int idTicket = radicarEnCorreo().getId();
+
+        for (Future<Void> resultado : this.<Void>lanzar(() -> {
+            servicioTicket.registrarSeguimiento(idTicket, new SeguimientoTicket(TipoSeguimiento.ACCION,
+                    "Revision simultanea del servidor", agente.getCorreo(), FechaHora.ahora()), agente.getId());
+            return null;
+        })) {
+            resultado.get(60, TimeUnit.SECONDS);
+        }
+
+        Ticket ticket = repositorioTicket.buscarPorId(idTicket).orElseThrow();
+        assertEquals(HILOS, ticket.getSeguimientos().size());
     }
 
     private <T> List<Future<T>> lanzar(Callable<T> tarea) throws Exception {

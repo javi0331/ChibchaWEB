@@ -2,6 +2,7 @@ package co.edu.udistrital.chibchaweb.mod07.servicio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
@@ -12,18 +13,25 @@ import static org.mockito.Mockito.when;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
+import co.edu.udistrital.chibchaweb.mod02.dominio.AgenteSoporte;
 import co.edu.udistrital.chibchaweb.mod07.dominio.CategoriaProblema;
 import co.edu.udistrital.chibchaweb.mod07.dominio.EstadoTicket;
 import co.edu.udistrital.chibchaweb.mod07.dominio.Prioridad;
 import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioCategoriaProblema;
 import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioTicket;
+import co.edu.udistrital.chibchaweb.mod07.dominio.SeguimientoTicket;
 import co.edu.udistrital.chibchaweb.mod07.dominio.Ticket;
+import co.edu.udistrital.chibchaweb.mod07.dominio.TipoSeguimiento;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class ServicioTicketImplTest {
 
@@ -115,5 +123,72 @@ class ServicioTicketImplTest {
         when(repositorioTicket.buscarPorId(9)).thenReturn(Optional.of(ticket));
         assertSame(ticket, servicio.buscarPorId(9).orElseThrow());
         assertEquals(Optional.empty(), servicio.buscarPorId(10));
+    }
+
+    private AgenteSoporte agente(int id) {
+        AgenteSoporte agente = new AgenteSoporte(TipoDocumento.CC, "7" + id + "0000", "Sara", "Rojas",
+                "agente" + id + "@chibchaweb.co", "+573001112233", "Soporte", new Fecha(2026, 3, 1), "DNS");
+        ReflectionTestUtils.setField(agente, "id", id);
+        return agente;
+    }
+
+    private Ticket ticketAsignadoA(AgenteSoporte agente) {
+        Ticket ticket = ticket();
+        ticket.asignarAgente(agente);
+        when(repositorioTicket.buscarPorIdParaActualizar(9)).thenReturn(Optional.of(ticket));
+        return ticket;
+    }
+
+    private SeguimientoTicket nota(TipoSeguimiento tipo) {
+        return new SeguimientoTicket(tipo, "Se reviso la configuracion del servidor", "agente5@chibchaweb.co",
+                FechaHora.ahora());
+    }
+
+    @Test
+    void registraElSeguimientoAlFinalDeLaBitacoraDelTicketBloqueado() {
+        Ticket ticket = ticketAsignadoA(agente(5));
+        servicio.registrarSeguimiento(9, nota(TipoSeguimiento.ACCION), 5);
+        servicio.registrarSeguimiento(9, nota(TipoSeguimiento.COMUNICACION));
+        assertEquals(2, ticket.getSeguimientos().size());
+        assertEquals(TipoSeguimiento.ACCION, ticket.getSeguimientos().get(0).getTipo());
+        assertSame(ticket, ticket.getSeguimientos().get(1).getTicket());
+        verify(repositorioTicket, org.mockito.Mockito.times(2)).actualizar(ticket);
+    }
+
+    @Test
+    void soloAceptaSeguimientosDeAccionOComunicacion() {
+        Ticket ticket = ticketAsignadoA(agente(5));
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.registrarSeguimiento(9, nota(TipoSeguimiento.ESCALAMIENTO)));
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.registrarSeguimiento(9, nota(TipoSeguimiento.CIERRE)));
+        assertThrows(IllegalArgumentException.class, () -> servicio.registrarSeguimiento(9, null));
+        assertTrue(ticket.getSeguimientos().isEmpty());
+        verify(repositorioTicket, never()).actualizar(ticket);
+    }
+
+    @Test
+    void unTicketCerradoNoAdmiteSeguimientos() {
+        Ticket ticket = ticketAsignadoA(agente(5));
+        ticket.cerrar("Resuelto", FechaHora.ahora());
+        int antes = ticket.getSeguimientos().size();
+        assertThrows(IllegalStateException.class, () -> servicio.registrarSeguimiento(9, nota(TipoSeguimiento.ACCION)));
+        assertThrows(IllegalStateException.class, () -> servicio.registrarSeguimiento(9, nota(TipoSeguimiento.ACCION), 5));
+        assertEquals(antes, ticket.getSeguimientos().size());
+    }
+
+    @Test
+    void rechazaAlAgenteQueNoEsElAsignadoOSiElTicketNoTieneAgenteONoExiste() {
+        Ticket ticket = ticketAsignadoA(agente(5));
+        assertThrows(IllegalStateException.class,
+                () -> servicio.registrarSeguimiento(9, nota(TipoSeguimiento.ACCION), 6));
+        Ticket enCola = ticket();
+        when(repositorioTicket.buscarPorIdParaActualizar(10)).thenReturn(Optional.of(enCola));
+        assertThrows(IllegalStateException.class,
+                () -> servicio.registrarSeguimiento(10, nota(TipoSeguimiento.ACCION), 5));
+        assertThrows(NoSuchElementException.class,
+                () -> servicio.registrarSeguimiento(99, nota(TipoSeguimiento.ACCION), 5));
+        assertTrue(ticket.getSeguimientos().isEmpty());
+        assertTrue(enCola.getSeguimientos().isEmpty());
     }
 }

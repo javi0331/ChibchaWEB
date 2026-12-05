@@ -5,6 +5,7 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod07.dominio.CategoriaProblema;
+import co.edu.udistrital.chibchaweb.mod07.dominio.SeguimientoTicket;
 import co.edu.udistrital.chibchaweb.mod07.dominio.Ticket;
 import co.edu.udistrital.chibchaweb.mod07.servicio.ServicioEnrutamiento;
 import co.edu.udistrital.chibchaweb.mod07.servicio.ServicioTicket;
@@ -86,6 +87,18 @@ public class ControladorTicket {
                                @PathVariable Integer id, @Valid @RequestBody DatosEscalamiento datos) {
         Integer idAgente = exigirAgenteAsignado(cuenta, id);
         servicioEnrutamiento.escalar(id, datos.motivo(), idAgente);
+        return recargar(id);
+    }
+
+    @RequierePermiso(CodigosPermiso.ATENDER_TICKET)
+    @PostMapping("/{id}/seguimientos")
+    @ResponseStatus(HttpStatus.CREATED)
+    public VistaTicket registrarSeguimiento(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                                            @PathVariable Integer id, @Valid @RequestBody DatosSeguimiento datos) {
+        Integer idAgente = exigirAgenteAsignado(cuenta, id);
+        SeguimientoTicket seguimiento = new SeguimientoTicket(datos.tipo(), datos.descripcion(),
+                cuenta.getNombreUsuario(), FechaHora.ahora());
+        servicioTicket.registrarSeguimiento(id, seguimiento, idAgente);
         return recargar(id);
     }
 
