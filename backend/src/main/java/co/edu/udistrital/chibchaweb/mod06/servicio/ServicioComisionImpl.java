@@ -10,6 +10,7 @@ import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioEmpleado;
 import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
+import co.edu.udistrital.chibchaweb.mod06.dominio.Cheque;
 import co.edu.udistrital.chibchaweb.mod06.dominio.EstadoLiquidacion;
 import co.edu.udistrital.chibchaweb.mod06.dominio.LiquidacionComision;
 import co.edu.udistrital.chibchaweb.mod06.dominio.PoliticaComision;
@@ -17,6 +18,7 @@ import co.edu.udistrital.chibchaweb.mod06.dominio.RepositorioLiquidacionComision
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,8 @@ import java.util.NoSuchElementException;
 
 @Service
 public class ServicioComisionImpl implements ServicioComision {
+
+    private static final int INTENTOS_CONSECUTIVO = 5;
 
     private static final Logger REGISTRO = LoggerFactory.getLogger(ServicioComisionImpl.class);
 
@@ -174,5 +178,44 @@ public class ServicioComisionImpl implements ServicioComision {
         }
         liquidacion.aprobar(aprobador, FechaHora.ahora().getFecha());
         return repositorioLiquidacion.actualizar(liquidacion);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LiquidacionComision> listarAprobadasSinCheque() {
+        return repositorioLiquidacion.buscarPorEstado(EstadoLiquidacion.APROBADA).stream()
+                .filter(LiquidacionComision::puedeGirarse)
+                .toList();
+    }
+
+    @Override
+    public Cheque generarCheque(Integer idLiquidacion) {
+        if (idLiquidacion == null) {
+            throw new IllegalArgumentException("Indica la liquidación a girar.");
+        }
+        for (int intento = 1; ; intento++) {
+            try {
+                return transaccion.execute(estado -> girar(idLiquidacion));
+            } catch (DataIntegrityViolationException e) {
+                if (intento >= INTENTOS_CONSECUTIVO) {
+                    throw e;
+                }
+            }
+        }
+    }
+
+    private Cheque girar(Integer idLiquidacion) {
+        LiquidacionComision liquidacion = repositorioLiquidacion.buscarPorIdParaActualizar(idLiquidacion)
+                .orElseThrow(() -> new NoSuchElementException("No encontramos esa liquidación."));
+        if (!liquidacion.puedeGirarse()) {
+            throw new IllegalStateException("La liquidación debe estar APROBADA y sin cheque para girarlo; estado actual: "
+                    + liquidacion.getEstado() + ".");
+        }
+        Cheque cheque = new Cheque(repositorioLiquidacion.siguienteConsecutivoCheque(),
+                liquidacion.getDistribuidor().getBeneficiarioCheque(), liquidacion.getValorComision(),
+                FechaHora.ahora().getFecha());
+        liquidacion.asignarCheque(cheque);
+        repositorioLiquidacion.actualizar(liquidacion);
+        return cheque;
     }
 }

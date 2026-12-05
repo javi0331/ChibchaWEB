@@ -7,13 +7,16 @@ import co.edu.udistrital.chibchaweb.mod06.servicio.ServicioComision;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioAutenticacion;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
@@ -24,6 +27,7 @@ import java.util.List;
 @RequestMapping("/api")
 public class ControladorComision {
 
+    private static final String MENSAJE_NO_DISPONIBLE = "Servicio no disponible, reintente más tarde.";
     private static final String MENSAJE_NO_ENCONTRADO = "No encontramos liquidaciones para ese distribuidor.";
 
     private final ServicioComision servicioComision;
@@ -81,6 +85,23 @@ public class ControladorComision {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo un empleado puede aprobar liquidaciones.");
         }
         return VistaLiquidacion.de(servicioComision.aprobarLiquidacion(id, cuenta.getIdTitular()));
+    }
+
+    @RequierePermiso(CodigosPermiso.GIRAR_CHEQUE)
+    @GetMapping("/comisiones/aprobadas-sin-cheque")
+    public List<VistaLiquidacion> listarAprobadasSinCheque() {
+        return servicioComision.listarAprobadasSinCheque().stream().map(VistaLiquidacion::de).toList();
+    }
+
+    @RequierePermiso(CodigosPermiso.GIRAR_CHEQUE)
+    @PostMapping("/comisiones/liquidaciones/{id}/cheque")
+    @ResponseStatus(HttpStatus.CREATED)
+    public VistaCheque generarCheque(@PathVariable Integer id) {
+        try {
+            return VistaCheque.de(servicioComision.generarCheque(id));
+        } catch (DataAccessResourceFailureException | CannotCreateTransactionException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, MENSAJE_NO_DISPONIBLE);
+        }
     }
 
     private static EstadoLiquidacion convertirEstado(String texto) {
