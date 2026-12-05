@@ -63,7 +63,7 @@ class ControladorBajaTest {
     @Autowired
     private JdbcTemplate jdbc;
 
-    @MockitoBean
+    @MockitoBean(name = "restriccionBajaPorCobros")
     private RestriccionBajaCliente restriccionSimulada;
 
     private String entrar(String correo, String contrasenia) throws Exception {
