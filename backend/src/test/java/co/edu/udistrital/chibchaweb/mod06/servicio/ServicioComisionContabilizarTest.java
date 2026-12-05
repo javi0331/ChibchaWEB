@@ -14,6 +14,7 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
+import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioEmpleado;
 import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
 import co.edu.udistrital.chibchaweb.mod06.dominio.EstadoLiquidacion;
 import co.edu.udistrital.chibchaweb.mod06.dominio.LiquidacionComision;
@@ -45,7 +46,7 @@ class ServicioComisionContabilizarTest {
         servicioDistribuidor = mock(ServicioDistribuidor.class);
         servicioCobro = mock(ServicioCobro.class);
         servicio = new ServicioComisionImpl(repositorio, servicioDistribuidor, servicioCobro,
-                List.of(new PoliticaComisionBasica(), new PoliticaComisionPremium()),
+                mock(ServicioEmpleado.class), List.of(new PoliticaComisionBasica(), new PoliticaComisionPremium()),
                 new TransactionTemplate(mock(PlatformTransactionManager.class)), false);
         distribuidor = mock(Distribuidor.class);
         when(distribuidor.getTotalDominiosActivos()).thenReturn(134);

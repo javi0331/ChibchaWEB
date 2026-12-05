@@ -41,6 +41,11 @@ public class MapeadorLiquidacionComision implements RepositorioLiquidacionComisi
     }
 
     @Override
+    public Optional<LiquidacionComision> buscarPorIdParaActualizar(Integer id) {
+        return liquidacionJpa.buscarPorIdParaActualizar(id);
+    }
+
+    @Override
     public List<LiquidacionComision> buscarPorEstado(EstadoLiquidacion estado) {
         return liquidacionJpa.buscarPorEstado(estado);
     }

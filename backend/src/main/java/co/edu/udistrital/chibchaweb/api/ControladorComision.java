@@ -9,6 +9,7 @@ import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioAutenticacion;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -64,6 +65,22 @@ public class ControladorComision {
         return servicioComision.consultarLiquidaciones(distribuidor, convertirEstado(estado)).stream()
                 .map(VistaLiquidacion::de)
                 .toList();
+    }
+
+    @RequierePermiso(CodigosPermiso.APROBAR_LIQUIDACION)
+    @GetMapping("/comisiones/calculadas")
+    public List<VistaLiquidacion> listarCalculadas() {
+        return servicioComision.listarCalculadas().stream().map(VistaLiquidacion::de).toList();
+    }
+
+    @RequierePermiso(CodigosPermiso.APROBAR_LIQUIDACION)
+    @PostMapping("/comisiones/liquidaciones/{id}/aprobar")
+    public VistaLiquidacion aprobar(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                                    @PathVariable Integer id) {
+        if (cuenta.getTipoTitular() != TipoTitular.EMPLEADO) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo un empleado puede aprobar liquidaciones.");
+        }
+        return VistaLiquidacion.de(servicioComision.aprobarLiquidacion(id, cuenta.getIdTitular()));
     }
 
     private static EstadoLiquidacion convertirEstado(String texto) {

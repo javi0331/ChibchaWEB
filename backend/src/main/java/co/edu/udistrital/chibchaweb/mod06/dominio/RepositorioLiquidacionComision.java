@@ -12,6 +12,8 @@ public interface RepositorioLiquidacionComision {
 
     Optional<LiquidacionComision> buscarPorId(Integer id);
 
+    Optional<LiquidacionComision> buscarPorIdParaActualizar(Integer id);
+
     List<LiquidacionComision> buscarPorEstado(EstadoLiquidacion estado);
 
     Boolean existeParaPeriodo(Integer idDistribuidor, Periodo periodo);

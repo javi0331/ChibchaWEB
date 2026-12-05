@@ -12,4 +12,8 @@ public interface ServicioComision {
     LiquidacionComision contabilizarBase(Integer idDistribuidor, Periodo periodo);
 
     List<LiquidacionComision> consultarLiquidaciones(Integer idDistribuidor, EstadoLiquidacion estado);
+
+    List<LiquidacionComision> listarCalculadas();
+
+    LiquidacionComision aprobarLiquidacion(Integer idLiquidacion, Integer idEmpleado);
 }

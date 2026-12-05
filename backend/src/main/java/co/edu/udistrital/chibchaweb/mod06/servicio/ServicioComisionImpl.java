@@ -6,7 +6,9 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
 import co.edu.udistrital.chibchaweb.mod02.dominio.CategoriaDistribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
+import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
+import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioEmpleado;
 import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
 import co.edu.udistrital.chibchaweb.mod06.dominio.EstadoLiquidacion;
 import co.edu.udistrital.chibchaweb.mod06.dominio.LiquidacionComision;
@@ -35,13 +37,14 @@ public class ServicioComisionImpl implements ServicioComision {
     private final RepositorioLiquidacionComision repositorioLiquidacion;
     private final ServicioDistribuidor servicioDistribuidor;
     private final ServicioCobro servicioCobro;
+    private final ServicioEmpleado servicioEmpleado;
     private final Map<CategoriaDistribuidor, PoliticaComision> politicas = new EnumMap<>(CategoriaDistribuidor.class);
     private final TransactionTemplate transaccion;
     private final Boolean programacionActiva;
 
     public ServicioComisionImpl(RepositorioLiquidacionComision repositorioLiquidacion,
                                 ServicioDistribuidor servicioDistribuidor, ServicioCobro servicioCobro,
-                                List<PoliticaComision> politicas, TransactionTemplate transaccion,
+                                ServicioEmpleado servicioEmpleado, List<PoliticaComision> politicas, TransactionTemplate transaccion,
                                 @Value("${chibchaweb.comision.programacion-activa:true}") Boolean programacionActiva) {
         if (politicas == null || politicas.isEmpty()) {
             throw new IllegalArgumentException("Se requiere al menos una política de comisión.");
@@ -55,6 +58,7 @@ public class ServicioComisionImpl implements ServicioComision {
         this.repositorioLiquidacion = repositorioLiquidacion;
         this.servicioDistribuidor = servicioDistribuidor;
         this.servicioCobro = servicioCobro;
+        this.servicioEmpleado = servicioEmpleado;
         this.transaccion = transaccion;
         this.programacionActiva = programacionActiva;
     }
@@ -147,5 +151,28 @@ public class ServicioComisionImpl implements ServicioComision {
         }
         encontradas.sort(Comparator.comparing(LiquidacionComision::getId).reversed());
         return encontradas;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LiquidacionComision> listarCalculadas() {
+        return repositorioLiquidacion.buscarPorEstado(EstadoLiquidacion.CALCULADA);
+    }
+
+    @Override
+    @Transactional
+    public LiquidacionComision aprobarLiquidacion(Integer idLiquidacion, Integer idEmpleado) {
+        if (idLiquidacion == null || idEmpleado == null) {
+            throw new IllegalArgumentException("Indica la liquidación y el empleado que aprueba.");
+        }
+        LiquidacionComision liquidacion = repositorioLiquidacion.buscarPorIdParaActualizar(idLiquidacion)
+                .orElseThrow(() -> new NoSuchElementException("No encontramos esa liquidación."));
+        Empleado aprobador = servicioEmpleado.buscarPorId(idEmpleado)
+                .orElseThrow(() -> new NoSuchElementException("El empleado aprobador no existe."));
+        if (!aprobador.estaActivo()) {
+            throw new IllegalStateException("El empleado aprobador no está activo.");
+        }
+        liquidacion.aprobar(aprobador, FechaHora.ahora().getFecha());
+        return repositorioLiquidacion.actualizar(liquidacion);
     }
 }

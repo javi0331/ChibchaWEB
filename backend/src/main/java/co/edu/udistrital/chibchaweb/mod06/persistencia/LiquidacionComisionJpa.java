@@ -3,8 +3,10 @@ package co.edu.udistrital.chibchaweb.mod06.persistencia;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod06.dominio.EstadoLiquidacion;
 import co.edu.udistrital.chibchaweb.mod06.dominio.LiquidacionComision;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +17,10 @@ public interface LiquidacionComisionJpa extends Repository<LiquidacionComision, 
 
     @Query("select l from LiquidacionComision l left join fetch l.cheque where l.id = :id")
     Optional<LiquidacionComision> buscarPorId(@Param("id") Integer id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from LiquidacionComision l where l.id = :id")
+    Optional<LiquidacionComision> buscarPorIdParaActualizar(@Param("id") Integer id);
 
     @Query("select l from LiquidacionComision l left join fetch l.cheque where l.estado = :estado order by l.fechaGeneracion asc, l.id asc")
     List<LiquidacionComision> buscarPorEstado(@Param("estado") EstadoLiquidacion estado);

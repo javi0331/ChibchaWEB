@@ -15,6 +15,7 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
 import co.edu.udistrital.chibchaweb.mod02.dominio.CategoriaDistribuidor;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
+import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioEmpleado;
 import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
 import co.edu.udistrital.chibchaweb.mod06.dominio.EstadoLiquidacion;
 import co.edu.udistrital.chibchaweb.mod06.dominio.LiquidacionComision;
@@ -57,7 +58,7 @@ class ServicioComisionCalculoTest {
     }
 
     private ServicioComisionImpl nuevo(boolean programacionActiva, List<PoliticaComision> politicas) {
-        return new ServicioComisionImpl(repositorio, servicioDistribuidor, servicioCobro, politicas,
+        return new ServicioComisionImpl(repositorio, servicioDistribuidor, servicioCobro, mock(ServicioEmpleado.class), politicas,
                 new TransactionTemplate(mock(PlatformTransactionManager.class)), programacionActiva);
     }
 
