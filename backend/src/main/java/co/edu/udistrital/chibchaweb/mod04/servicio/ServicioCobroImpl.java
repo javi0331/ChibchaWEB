@@ -259,6 +259,21 @@ public class ServicioCobroImpl implements ServicioCobro {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Pago> consultarHistorico(Integer idContratante, Periodo periodo) {
+        if (idContratante == null) {
+            throw new IllegalArgumentException("Indica el cliente o distribuidor.");
+        }
+        Periodo consulta = periodo == null ? TODO_EL_TIEMPO : periodo;
+        return repositorioOrdenCobro.buscarPorPagador(idContratante, TODO_EL_TIEMPO).stream()
+                .flatMap(orden -> orden.getPagos().stream())
+                .filter(pago -> consulta.contiene(pago.getFechaHora().getFecha()))
+                .sorted((a, b) -> b.getFechaHora().esAnterior(a.getFechaHora()) ? -1
+                        : a.getFechaHora().esAnterior(b.getFechaHora()) ? 1 : 0)
+                .toList();
+    }
+
+    @Override
     @Transactional
     public void registrarResultado(String referenciaTransaccion, RespuestaPasarela respuesta) {
         if (respuesta == null) {

@@ -20,6 +20,8 @@ public interface ServicioCobro {
 
     List<OrdenCobro> consultarOrdenes(Integer idPagador, Periodo periodo);
 
+    List<Pago> consultarHistorico(Integer idContratante, Periodo periodo);
+
     void registrarResultado(String referenciaTransaccion, RespuestaPasarela respuesta);
 
     Pago actualizarPagoEnVerificacion(String referenciaTransaccion);

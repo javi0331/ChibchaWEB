@@ -26,6 +26,7 @@ import java.util.List;
 public class ControladorCobro {
 
     private static final String MENSAJE_NO_ENCONTRADA = "No encontramos esa orden de cobro.";
+    private static final String MENSAJE_HISTORICO_NO_ENCONTRADO = "No encontramos pagos para ese cliente.";
 
     private final ServicioCobro servicioCobro;
     private final ServicioAutenticacion servicioAutenticacion;
@@ -93,6 +94,29 @@ public class ControladorCobro {
                 .filter(orden -> alcance.todos() || orden.getPagador().getId().equals(alcance.idPagador()))
                 .map(VistaOrdenCobro::de)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADA));
+    }
+
+    @RequierePermiso({CodigosPermiso.CONSULTAR_PAGOS, CodigosPermiso.COBRAR})
+    @GetMapping("/cobros/historico")
+    public List<VistaPago> consultarHistorico(@RequestAttribute(FiltroSesion.ATRIBUTO_SESION) String sesion,
+                                              @RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                                              @RequestParam(required = false) Integer idContratante,
+                                              @RequestParam(required = false) String desde,
+                                              @RequestParam(required = false) String hasta) {
+        Alcance alcance = alcanceDe(sesion, cuenta);
+        Integer contratante = idContratante;
+        if (!alcance.todos()) {
+            if (idContratante != null && !idContratante.equals(alcance.idPagador())) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_HISTORICO_NO_ENCONTRADO);
+            }
+            contratante = alcance.idPagador();
+        }
+        if (contratante == null) {
+            throw new IllegalArgumentException("Indica el cliente o distribuidor a consultar.");
+        }
+        return servicioCobro.consultarHistorico(contratante, periodo(desde, hasta)).stream()
+                .map(VistaPago::de)
+                .toList();
     }
 
     @RequierePermiso(CodigosPermiso.COBRAR)

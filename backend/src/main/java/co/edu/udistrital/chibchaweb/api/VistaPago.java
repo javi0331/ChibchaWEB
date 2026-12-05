@@ -8,6 +8,7 @@ public record VistaPago(
         String estado,
         String codigoRespuesta,
         String numeroComprobante,
+        String fechaHora,
         String medioPago,
         BigDecimal monto,
         String moneda) {
@@ -18,6 +19,7 @@ public record VistaPago(
                 pago.getEstado().name(),
                 pago.getCodigoRespuesta(),
                 pago.getNumeroComprobante(),
+                pago.getFechaHora().toString(),
                 pago.getDescripcionMedioPago(),
                 pago.getMonto().getMonto(),
                 pago.getMonto().getCodigoMoneda());
