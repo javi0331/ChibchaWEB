@@ -43,6 +43,8 @@ const DISTRIBUIDORES: OpcionMenu = {
 const EMPLEADOS: OpcionMenu = { clave: "empleados", etiqueta: "Empleados", icono: "gafete", ruta: "/empleados" };
 const CONSULTAS: OpcionMenu = { clave: "consultas", etiqueta: "Consultas", icono: "buscar", ruta: "/consultas" };
 
+const MIGRACION: OpcionMenu = { clave: "migracion", etiqueta: "Migración", icono: "baseDatos", ruta: "/migracion" };
+
 const OPCIONES_EMPLEADO = [INICIO, CLIENTES, DISTRIBUIDORES, CONSULTAS, DOMINIOS_BANDEJA, BANDEJA_TICKETS];
 
 const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
@@ -77,7 +79,7 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
     EMPLEADOS,
     NIVELES_SOPORTE,
     { clave: "catalogo", etiqueta: "Catálogo", icono: "caja" },
-    { clave: "migracion", etiqueta: "Migración", icono: "baseDatos" },
+    MIGRACION,
     { clave: "seguridad", etiqueta: "Seguridad", icono: "escudo" },
     { clave: "registradores", etiqueta: "Registradores", icono: "servidor" },
   ],
@@ -103,6 +105,7 @@ const MIGAS: Record<string, string[]> = {
   "/empleados": ["Empleados"],
   "/cobros": ["Cobros"],
   "/comisiones": ["Comisiones"],
+  "/migracion": ["Migración de datos legados"],
   "/tickets": ["Soporte", "Bandeja de tickets"],
   "/tickets/nuevo": ["Soporte", "Nuevo ticket"],
   "/tickets/niveles": ["Soporte", "Niveles de soporte"],
