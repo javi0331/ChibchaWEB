@@ -3,6 +3,7 @@ package co.edu.udistrital.chibchaweb.api;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod07.dominio.SeguimientoTicket;
 import co.edu.udistrital.chibchaweb.mod07.dominio.Ticket;
+import co.edu.udistrital.chibchaweb.mod07.dominio.TipoSeguimiento;
 import java.util.List;
 
 public record VistaTicket(
@@ -33,6 +34,14 @@ public record VistaTicket(
     }
 
     public static VistaTicket de(Ticket t) {
+        return de(t, false);
+    }
+
+    public static VistaTicket paraCliente(Ticket t) {
+        return de(t, true);
+    }
+
+    private static VistaTicket de(Ticket t, boolean sinAccionesInternas) {
         return new VistaTicket(
                 t.getId(),
                 t.getConsecutivo(),
@@ -50,7 +59,9 @@ public record VistaTicket(
                 t.getCategoria().getNombre(),
                 t.getNivelActual() == null ? null : t.getNivelActual().getCodigo(),
                 t.getAgenteAsignado() == null ? null : t.getAgenteAsignado().obtenerNombreCompleto(),
-                t.getSeguimientos().stream().map(VistaSeguimiento::de).toList());
+                t.getSeguimientos().stream()
+                        .filter(seguimiento -> !sinAccionesInternas || seguimiento.getTipo() != TipoSeguimiento.ACCION)
+                        .map(VistaSeguimiento::de).toList());
     }
 
     private static String texto(FechaHora fechaHora) {

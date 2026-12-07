@@ -129,6 +129,31 @@ class ControladorConsultaTicketsTest extends BaseApiTickets {
     }
 
     @Test
+    void elClienteNoVeLasAccionesInternasYElPersonalSi() throws Exception {
+        int agente = agenteEnNivel("N1");
+        String laura = laura();
+        int id = radicarEn(laura, idSitioLaura(laura), "Correo");
+        String tokenAgente = tokenAgente(agente);
+        seguimiento(tokenAgente, id, "ACCION", ACCION_INTERNA);
+        seguimiento(tokenAgente, id, "COMUNICACION", COMUNICACION);
+        mvc.perform(post(RUTA_TICKETS + "/" + id + "/escalamiento").contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + tokenAgente)
+                        .content(json.writeValueAsString(Map.of("motivo", "Requiere un especialista en DNS"))))
+                .andExpect(status().isOk());
+
+        JsonNode paraElCliente = leer(laura, RUTA_TICKETS + "/" + id).get("seguimientos");
+        assertEquals(2, paraElCliente.size());
+        assertEquals("COMUNICACION", paraElCliente.get(0).get("tipo").asText());
+        assertEquals("ESCALAMIENTO", paraElCliente.get(1).get("tipo").asText());
+        paraElCliente.forEach(s -> assertFalse(s.has("registradoPor")));
+        assertFalse(paraElCliente.toString().contains(ACCION_INTERNA));
+
+        JsonNode paraElPersonal = leer(administrador(), RUTA_TICKETS + "/" + id).get("seguimientos");
+        assertEquals(3, paraElPersonal.size());
+        assertEquals("ACCION", paraElPersonal.get(0).get("tipo").asText());
+    }
+
+    @Test
     void elAgenteSoloConsultaLosTicketsQueTieneAsignados() throws Exception {
         int agente = agenteEnNivel("N1");
         int otroAgente = crearAgente();

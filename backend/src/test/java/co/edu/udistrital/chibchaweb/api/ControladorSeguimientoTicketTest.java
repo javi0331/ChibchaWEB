@@ -66,7 +66,8 @@ class ControladorSeguimientoTicketTest extends BaseApiTickets {
                 .andExpect(jsonPath("$.seguimientos[1].tipo").value("COMUNICACION"));
         JsonNode vista = leer(laura(), RUTA_TICKETS + "/" + id);
         assertEquals("ASIGNADO", vista.get("estado").asText());
-        assertEquals(2, vista.get("seguimientos").size());
+        assertEquals(1, vista.get("seguimientos").size());
+        assertEquals("COMUNICACION", vista.get("seguimientos").get(0).get("tipo").asText());
         assertEquals(correoAgente(agente), servicioTicket.buscarPorId(id).orElseThrow().getSeguimientos().get(0)
                 .getRegistradoPor());
     }

@@ -134,7 +134,7 @@ public class ControladorTicket {
         Alcance alcance = alcanceDe(sesion, cuenta);
         return servicioTicket.buscarPorId(id)
                 .filter(alcance::admite)
-                .map(VistaTicket::de)
+                .map(ticket -> alcance.esCliente() ? VistaTicket.paraCliente(ticket) : VistaTicket.de(ticket))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADO));
     }
 
@@ -185,6 +185,10 @@ public class ControladorTicket {
     }
 
     private record Alcance(Integer idContratante, Integer idAgente) {
+
+        boolean esCliente() {
+            return idContratante != null;
+        }
 
         boolean admite(Ticket ticket) {
             if (idContratante != null) {
