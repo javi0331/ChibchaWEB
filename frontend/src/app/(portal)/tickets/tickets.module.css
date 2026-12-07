@@ -1,0 +1,54 @@
+.campo textarea {
+  width: 100%;
+  min-height: 120px;
+  padding: 12px 14px;
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  font-size: 15px;
+  font-family: inherit;
+  color: var(--texto);
+  resize: vertical;
+}
+
+.campo textarea:focus {
+  outline: none;
+  border-color: var(--primario);
+  box-shadow: 0 0 0 3px rgba(20, 88, 196, 0.15);
+}
+
+.lineaTiempo {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lineaTiempo li {
+  padding: 12px 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+
+.cabeceraEvento {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.cabeceraEvento span:last-child {
+  font-weight: 400;
+  color: var(--texto-suave);
+  font-size: 13px;
+}
+
+.volver {
+  align-self: flex-start;
+}
+
+.descripcion {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -24,6 +24,14 @@ const PAGOS: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta",
 const PAGOS_DISTRIBUIDOR: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta" };
 const COBROS: OpcionMenu = { clave: "cobros", etiqueta: "Cobros", icono: "tarjeta", ruta: "/cobros" };
 const SOPORTE: OpcionMenu = { clave: "soporte", etiqueta: "Soporte", icono: "soporte" };
+const SOPORTE_CLIENTE: OpcionMenu = { ...SOPORTE, ruta: "/tickets/nuevo" };
+const BANDEJA_TICKETS: OpcionMenu = { clave: "tickets", etiqueta: "Bandeja de tickets", icono: "bandeja", ruta: "/tickets" };
+const NIVELES_SOPORTE: OpcionMenu = {
+  clave: "niveles",
+  etiqueta: "Niveles de soporte",
+  icono: "gafete",
+  ruta: "/tickets/niveles",
+};
 const COMISIONES: OpcionMenu = { clave: "comisiones", etiqueta: "Comisiones", icono: "cheque", ruta: "/comisiones" };
 const CLIENTES: OpcionMenu = { clave: "clientes", etiqueta: "Clientes", icono: "usuarios" };
 const DISTRIBUIDORES: OpcionMenu = {
@@ -35,17 +43,17 @@ const DISTRIBUIDORES: OpcionMenu = {
 const EMPLEADOS: OpcionMenu = { clave: "empleados", etiqueta: "Empleados", icono: "gafete", ruta: "/empleados" };
 const CONSULTAS: OpcionMenu = { clave: "consultas", etiqueta: "Consultas", icono: "buscar" };
 
-const OPCIONES_EMPLEADO = [INICIO, CLIENTES, DISTRIBUIDORES, CONSULTAS, DOMINIOS_BANDEJA];
+const OPCIONES_EMPLEADO = [INICIO, CLIENTES, DISTRIBUIDORES, CONSULTAS, DOMINIOS_BANDEJA, BANDEJA_TICKETS];
 
 const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
-  CONTRATANTE: [INICIO, MI_PERFIL, PAGOS, SOPORTE],
+  CONTRATANTE: [INICIO, MI_PERFIL, PAGOS, SOPORTE_CLIENTE],
   CLIENTE: [
     INICIO,
     PERFIL_CLIENTE,
     SITIOS_CLIENTE,
     DOMINIOS_SOLICITUD,
     PAGOS,
-    SOPORTE,
+    SOPORTE_CLIENTE,
   ],
   DISTRIBUIDOR: [
     INICIO,
@@ -67,6 +75,7 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
     CONSULTAS,
     DOMINIOS_BANDEJA,
     EMPLEADOS,
+    NIVELES_SOPORTE,
     { clave: "catalogo", etiqueta: "Catálogo", icono: "caja" },
     { clave: "migracion", etiqueta: "Migración", icono: "baseDatos" },
     { clave: "seguridad", etiqueta: "Seguridad", icono: "escudo" },
@@ -74,7 +83,7 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
   ],
   AGENTE_SOPORTE: [
     INICIO,
-    { clave: "tickets", etiqueta: "Bandeja de tickets", icono: "bandeja" },
+    BANDEJA_TICKETS,
     CONSULTAS,
   ],
 };
@@ -93,8 +102,12 @@ const MIGAS: Record<string, string[]> = {
   "/empleados": ["Empleados"],
   "/cobros": ["Cobros"],
   "/comisiones": ["Comisiones"],
+  "/tickets": ["Soporte", "Bandeja de tickets"],
+  "/tickets/nuevo": ["Soporte", "Nuevo ticket"],
+  "/tickets/niveles": ["Soporte", "Niveles de soporte"],
 };
 
 export function migasDeRuta(ruta: string): string[] {
+  if (ruta.startsWith("/tickets/") && /^\d+$/.test(ruta.slice("/tickets/".length))) return ["Soporte", "Detalle del ticket"];
   return MIGAS[ruta] ?? ["Inicio"];
 }
