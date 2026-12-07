@@ -184,7 +184,8 @@ class PersistenciaMod08Test {
                 .setParameter("id", id).executeUpdate();
         entityManager.clear();
         RegistroLegado leido = repositorio.buscarPorId(id).orElseThrow().getRegistros().get(1);
-        assertTrue(leido.obtenerCampo("numero").isEmpty());
+        assertTrue(leido.obtenerCampo("numero").orElseThrow().startsWith("ILEGIBLE:AES-256-GCM:"));
+        assertTrue(leido.obtenerContenidoEnmascarado().contains("numero=****;"));
         assertEquals("VISA", leido.obtenerCampo("franquicia").orElseThrow());
     }
 }

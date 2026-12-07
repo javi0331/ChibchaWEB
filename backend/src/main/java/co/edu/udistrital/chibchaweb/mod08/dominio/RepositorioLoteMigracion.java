@@ -11,6 +11,8 @@ public interface RepositorioLoteMigracion {
 
     Optional<LoteMigracion> buscarPorId(Integer id);
 
+    Optional<LoteMigracion> buscarPorIdParaActualizar(Integer id);
+
     List<LoteMigracion> listarPorEstado(EstadoLote estado);
 
     List<ReglaValidacion> listarReglas();

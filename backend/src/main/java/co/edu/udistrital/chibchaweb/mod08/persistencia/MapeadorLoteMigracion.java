@@ -35,6 +35,11 @@ public class MapeadorLoteMigracion implements RepositorioLoteMigracion {
     }
 
     @Override
+    public Optional<LoteMigracion> buscarPorIdParaActualizar(Integer id) {
+        return loteJpa.buscarPorIdParaActualizar(id);
+    }
+
+    @Override
     public List<LoteMigracion> listarPorEstado(EstadoLote estado) {
         return loteJpa.listarPorEstado(estado);
     }

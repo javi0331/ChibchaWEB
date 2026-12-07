@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 public class ConvertidorContenidoLegado implements AttributeConverter<String, String> {
 
     private static final String PREFIJO_CIFRADO = "AES-256-GCM:";
+    private static final String MARCA_ILEGIBLE = "ILEGIBLE:";
 
     private final ConvertidorNumeroTarjeta cifrado;
 
@@ -26,7 +27,7 @@ public class ConvertidorContenidoLegado implements AttributeConverter<String, St
         for (int i = 0; i < pares.length; i++) {
             int igual = indiceNumero(pares[i]);
             if (igual > 0 && igual + 1 < pares[i].length()) {
-                pares[i] = pares[i].substring(0, igual + 1) + cifrado.cifrar(pares[i].substring(igual + 1));
+                pares[i] = pares[i].substring(0, igual + 1) + cifrarOConservar(pares[i].substring(igual + 1));
             }
         }
         return String.join(";", pares);
@@ -47,11 +48,18 @@ public class ConvertidorContenidoLegado implements AttributeConverter<String, St
         return String.join(";", pares);
     }
 
+    private String cifrarOConservar(String valor) {
+        if (valor.startsWith(MARCA_ILEGIBLE) && valor.startsWith(PREFIJO_CIFRADO, MARCA_ILEGIBLE.length())) {
+            return valor.substring(MARCA_ILEGIBLE.length());
+        }
+        return cifrado.cifrar(valor);
+    }
+
     private String descifrar(String valor) {
         try {
             return cifrado.descifrar(valor);
         } catch (ExcepcionConfiguracionCifrado e) {
-            return "";
+            return MARCA_ILEGIBLE + valor;
         }
     }
 

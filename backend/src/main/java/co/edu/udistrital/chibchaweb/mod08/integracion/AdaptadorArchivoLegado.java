@@ -4,9 +4,11 @@ import co.edu.udistrital.chibchaweb.mod08.dominio.RegistroLegado;
 import co.edu.udistrital.chibchaweb.mod08.dominio.TipoRegistroLegado;
 import co.edu.udistrital.chibchaweb.mod08.externo.ExportacionSistemaLegado;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -19,7 +21,9 @@ public class AdaptadorArchivoLegado implements FuenteDatosLegados {
     private static final Pattern NOMBRE_CAMPO = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,39}");
     private static final Pattern NUMERO = Pattern.compile("[+-]?\\d+([.,]\\d+)?");
     private static final Pattern FECHA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}([T ]\\d{2}:\\d{2}(:\\d{2})?(Z|[+-]\\d{2}:?\\d{2})?)?");
+    private static final Pattern TELEFONO = Pattern.compile("[+-]\\d[\\d ()\\-]*");
     private static final String SEPARADOR_CONTENIDO = ";";
+    private static final Map<TipoRegistroLegado, Set<String>> CAMPOS_PERMITIDOS = camposPermitidos();
 
     private final String separador;
     private final String codificacion;
@@ -104,6 +108,9 @@ public class AdaptadorArchivoLegado implements FuenteDatosLegados {
             if (!vistos.add(nombre.toLowerCase(Locale.ROOT))) {
                 throw new LineaMalFormada("El campo " + nombre + " está repetido.");
             }
+            if (!CAMPOS_PERMITIDOS.get(tipo).contains(nombre.toLowerCase(Locale.ROOT))) {
+                throw new LineaMalFormada("El campo " + (i - 1) + " no está permitido para el tipo de registro.");
+            }
             String valor = partes[i].substring(igual + 1).trim();
             if (!SEPARADOR_CONTENIDO.equals(separador) && valor.contains(SEPARADOR_CONTENIDO)) {
                 throw new LineaMalFormada("El campo " + nombre + " contiene el carácter reservado ';'.");
@@ -127,10 +134,25 @@ public class AdaptadorArchivoLegado implements FuenteDatosLegados {
         }
         char primero = valor.charAt(0);
         boolean peligroso = primero == '=' || primero == '+' || primero == '-' || primero == '@';
-        if (peligroso && !NUMERO.matcher(valor).matches() && !FECHA.matcher(valor).matches()) {
+        if (peligroso && !NUMERO.matcher(valor).matches() && !FECHA.matcher(valor).matches()
+                && !TELEFONO.matcher(valor).matches()) {
             return "'" + valor;
         }
         return valor;
+    }
+
+    private static Map<TipoRegistroLegado, Set<String>> camposPermitidos() {
+        Map<TipoRegistroLegado, Set<String>> permitidos = new EnumMap<>(TipoRegistroLegado.class);
+        permitidos.put(TipoRegistroLegado.CLIENTE, Set.of("tipodocumento", "numerodocumento", "nombres",
+                "apellidos", "correo", "telefono", "direccion", "ciudad", "region", "codigopostal", "pais",
+                "versionpolitica", "fechaautorizacion"));
+        permitidos.put(TipoRegistroLegado.SITIO_WEB, Set.of("clientelegado", "nombre", "plataforma"));
+        permitidos.put(TipoRegistroLegado.DOMINIO, Set.of("sitiolegado", "nombre"));
+        permitidos.put(TipoRegistroLegado.MEDIO_PAGO, Set.of("clientelegado", "franquicia",
+                RegistroLegado.CAMPO_NUMERO, "mes", "anio", "titular"));
+        permitidos.put(TipoRegistroLegado.CONTRATO_HOSTING, Set.of("sitiolegado", "paquete", "mesesperiodo",
+                "fechainicio", "proximocobro"));
+        return permitidos;
     }
 
     private static class LineaMalFormada extends RuntimeException {

@@ -469,6 +469,62 @@ class ControladorMigracionTest extends BaseApiSolicitudes {
         assertEquals(EstadoLote.VALIDADO, transaccion.execute(estado -> repositorio.buscarPorId(idLote).orElseThrow().getEstado()));
     }
 
+    private static final String CLIENTE_LAURA = "CLIENTE;CLI-%1$s;tipoDocumento=CC;numeroDocumento=1052345678;"
+            + "nombres=%2$s;apellidos=%3$s;correo=%4$s;telefono=+573001234567;direccion=Calle 11 # 10-35;"
+            + "ciudad=Sogamoso;region=Boyaca;codigoPostal=152210;pais=CO;versionPolitica=2026.1;"
+            + "fechaAutorizacion=2026-09-01\n"
+            + "MEDIO_PAGO;MED-%1$s;clienteLegado=CLI-%1$s;franquicia=VISA;numero=4111111111111111;mes=12;anio=2035\n";
+
+    private int cargarTexto(String token, String contenido) throws Exception {
+        String nombre = "lote-" + CONSECUTIVO.incrementAndGet() + ".csv";
+        Files.writeString(CARPETA.resolve(nombre), contenido, StandardCharsets.UTF_8);
+        String respuesta = cargarArchivo(token, nombre).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(respuesta).get("lote").get("id").asInt();
+    }
+
+    @Test
+    void unDocumentoExistenteDeOtraPersonaNoSeEnganchaYQuedaNoConfiable() throws Exception {
+        String admin = administrador();
+        int ajeno = cargarTexto(admin, CLIENTE_LAURA.formatted("1", "Otra", "Persona", "otra@correo.co"));
+        validar(admin, ajeno);
+        JsonNode inconsistencias = leer(admin, RUTA + "/" + ajeno + "/inconsistencias");
+        assertEquals(2, inconsistencias.size());
+        JsonNode cliente = inconsistencias.get(0);
+        assertEquals("CLI-1", cliente.get("claveLegada").asText());
+        assertEquals("NO_CONFIABLE", cliente.get("clasificacion").asText());
+        assertEquals("R-INT-01", cliente.get("inconsistencias").get(0).get("regla").asText());
+        assertTrue(cliente.get("inconsistencias").get(0).get("detalle").asText().contains("otra persona"));
+
+        int mismoCorreo = cargarTexto(admin, CLIENTE_LAURA.formatted("2", "Otro", "Nombre", "LAURA.GOMEZ@correo.co"));
+        validar(admin, mismoCorreo);
+        assertEquals(0, leer(admin, RUTA + "/" + mismoCorreo + "/inconsistencias").size());
+        int mismosNombres = cargarTexto(admin, CLIENTE_LAURA.formatted("3", "laura  marcela", "GOMEZ RUIZ", "distinto@correo.co"));
+        validar(admin, mismosNombres);
+        assertEquals(0, leer(admin, RUTA + "/" + mismosNombres + "/inconsistencias").size());
+    }
+
+    @Test
+    void noSeCargaDosVecesUnArchivoCuyoLotePendienteNoSeHaValidado() throws Exception {
+        String admin = administrador();
+        String nombre = copiarArchivoPrueba();
+        String respuesta = cargarArchivo(admin, nombre).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int primero = json.readTree(respuesta).get("lote").get("id").asInt();
+        cargarArchivo(admin, nombre).andExpect(status().isConflict());
+        validar(admin, primero);
+        cargarArchivo(admin, nombre).andExpect(status().isCreated());
+    }
+
+    @Test
+    void validarYConsolidarBloqueanElLote() throws Exception {
+        String admin = administrador();
+        int idLote = cargarTexto(admin, CLIENTE_LAURA.formatted("9", "Laura Marcela", "Gomez Ruiz", "laura.gomez@correo.co"));
+        validar(admin, idLote);
+        enviar(admin, RUTA + "/" + idLote + "/consolidacion", null).andExpect(status().isOk());
+        org.mockito.Mockito.verify(repositorioEspia, org.mockito.Mockito.atLeast(2)).buscarPorIdParaActualizar(idLote);
+    }
+
     private static final class ReglaQueFalla extends ReglaValidacion {
 
         private final int lineaQueFalla;

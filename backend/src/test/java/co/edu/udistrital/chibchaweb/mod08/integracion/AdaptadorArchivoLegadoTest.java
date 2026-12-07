@@ -63,12 +63,12 @@ class AdaptadorArchivoLegadoTest {
     @Test
     void lineasMalformadasNoAbortanYSeReportan() throws IOException {
         escribir("b.csv", "CLIENTE;CLI-1;nombres=Ana\n"
-                + "DESCONOCIDO;X-1;a=b\n"
+                + "DESCONOCIDO;X-1;nombres=b\n"
                 + "SOLOUNCAMPO\n"
                 + "CLIENTE;CLI-2;sinigual\n"
-                + "CLIENTE;CLI-3;a=1;A=2\n"
-                + "CLIENTE;;a=1\n"
-                + "CLIENTE;CLI-4;a=\u0001\n"
+                + "CLIENTE;CLI-3;nombres=1;NOMBRES=2\n"
+                + "CLIENTE;;nombres=1\n"
+                + "CLIENTE;CLI-4;nombres=\u0001\n"
                 + "DOMINIO;DOM-1;sitioLegado=CLI-1\n");
         FuenteDatosLegados.ResultadoLectura resultado = adaptador().leerConRechazos("b.csv");
         assertEquals(2, resultado.registros().size());
@@ -90,8 +90,8 @@ class AdaptadorArchivoLegadoTest {
 
     @Test
     void utf8InvalidoRechazaSoloEsaLinea() throws IOException {
-        byte[] malo = new byte[] {'C', 'L', 'I', 'E', 'N', 'T', 'E', ';', 'X', ';', 'a', '=', (byte) 0xC3, (byte) 0x28, '\n'};
-        byte[] bueno = "CLIENTE;Y;a=b\n".getBytes(StandardCharsets.UTF_8);
+        byte[] malo = new byte[] {'C', 'L', 'I', 'E', 'N', 'T', 'E', ';', 'X', ';', 'n', '=', (byte) 0xC3, (byte) 0x28, '\n'};
+        byte[] bueno = "CLIENTE;Y;nombres=b\n".getBytes(StandardCharsets.UTF_8);
         byte[] todo = new byte[malo.length + bueno.length];
         System.arraycopy(malo, 0, todo, 0, malo.length);
         System.arraycopy(bueno, 0, todo, malo.length, bueno.length);
@@ -105,7 +105,7 @@ class AdaptadorArchivoLegadoTest {
 
     @Test
     void lineaDemasiadoLargaSeRechazaSinAbortar() throws IOException {
-        escribir("e.csv", "CLIENTE;X;a=" + "z".repeat(500) + "\nCLIENTE;Y;a=b\n");
+        escribir("e.csv", "CLIENTE;X;nombres=" + "z".repeat(500) + "\nCLIENTE;Y;nombres=b\n");
         FuenteDatosLegados.ResultadoLectura resultado = adaptador().leerConRechazos("e.csv");
         assertEquals(1, resultado.registros().size());
         assertEquals(1, resultado.rechazadas().size());
@@ -113,32 +113,65 @@ class AdaptadorArchivoLegadoTest {
     }
 
     @Test
-    void neutralizaFormulasSinRomperNumerosNiFechas() throws IOException {
-        escribir("f.csv", "CLIENTE;CLI-1;nombres==HYPERLINK(\"http://x\");a=+cmd|calc;b=@SUM(A1);c=-2+3;"
-                + "d=-5;e=+573001112233;f=2026-10-20;g=3,5;h=2026-10-20T10:00:00Z;i=normal\n");
-        RegistroLegado r = adaptador().leer("f.csv").get(0);
+    void neutralizaFormulasSinRomperNumerosFechasNiTelefonos() throws IOException {
+        escribir("f.csv", "CLIENTE;CLI-1;nombres==HYPERLINK(\"http://x\");apellidos=+cmd|calc;direccion=@SUM(A1);ciudad=-2+3\n"
+                + "CLIENTE;CLI-7;region=-5;telefono=+573001112233;versionPolitica=2026-10-20;codigoPostal=3,5;"
+                + "fechaAutorizacion=2026-10-20T10:00:00Z;pais=normal\n"
+                + "CLIENTE;CLI-2;telefono=+57 300 111 2233\n"
+                + "CLIENTE;CLI-3;telefono=+1 (234) 567-8900\n"
+                + "CLIENTE;CLI-4;telefono=-57-300-1112233\n"
+                + "CLIENTE;CLI-5;telefono=+57 300+cmd\n"
+                + "CLIENTE;CLI-6;telefono=+cmd 300\n");
+        List<RegistroLegado> registros = adaptador().leer("f.csv");
+        RegistroLegado r = registros.get(0);
+        RegistroLegado s = registros.get(1);
         assertEquals("'=HYPERLINK(\"http://x\")", r.obtenerCampo("nombres").orElseThrow());
-        assertEquals("'+cmd|calc", r.obtenerCampo("a").orElseThrow());
-        assertEquals("'@SUM(A1)", r.obtenerCampo("b").orElseThrow());
-        assertEquals("'-2+3", r.obtenerCampo("c").orElseThrow());
-        assertEquals("-5", r.obtenerCampo("d").orElseThrow());
-        assertEquals("+573001112233", r.obtenerCampo("e").orElseThrow());
-        assertEquals("2026-10-20", r.obtenerCampo("f").orElseThrow());
-        assertEquals("3,5", r.obtenerCampo("g").orElseThrow());
-        assertEquals("2026-10-20T10:00:00Z", r.obtenerCampo("h").orElseThrow());
-        assertEquals("normal", r.obtenerCampo("i").orElseThrow());
+        assertEquals("'+cmd|calc", r.obtenerCampo("apellidos").orElseThrow());
+        assertEquals("'@SUM(A1)", r.obtenerCampo("direccion").orElseThrow());
+        assertEquals("'-2+3", r.obtenerCampo("ciudad").orElseThrow());
+        assertEquals("-5", s.obtenerCampo("region").orElseThrow());
+        assertEquals("+573001112233", s.obtenerCampo("telefono").orElseThrow());
+        assertEquals("2026-10-20", s.obtenerCampo("versionPolitica").orElseThrow());
+        assertEquals("3,5", s.obtenerCampo("codigoPostal").orElseThrow());
+        assertEquals("2026-10-20T10:00:00Z", s.obtenerCampo("fechaAutorizacion").orElseThrow());
+        assertEquals("normal", s.obtenerCampo("pais").orElseThrow());
+        assertEquals("+57 300 111 2233", registros.get(2).obtenerCampo("telefono").orElseThrow());
+        assertEquals("+1 (234) 567-8900", registros.get(3).obtenerCampo("telefono").orElseThrow());
+        assertEquals("-57-300-1112233", registros.get(4).obtenerCampo("telefono").orElseThrow());
+        assertEquals("'+57 300+cmd", registros.get(5).obtenerCampo("telefono").orElseThrow());
+        assertEquals("'+cmd 300", registros.get(6).obtenerCampo("telefono").orElseThrow());
+    }
+
+    @Test
+    void rechazaLosCamposQueNoSonDelTipoSinVolcarSuValor() throws IOException {
+        escribir("h.csv", "MEDIO_PAGO;MED-1;clienteLegado=CLI-1;franquicia=VISA;numero=4111111111111111;cvv=123;mes=8;anio=2030\n"
+                + "MEDIO_PAGO;MED-2;clienteLegado=CLI-1;franquicia=VISA;pan=5555555555554444\n"
+                + "CLIENTE;CLI-1;nombres=Ana;tarjeta=4111111111111111\n"
+                + "DOMINIO;DOM-1;sitioLegado=SIT-1;numero=4111111111111111\n"
+                + "MEDIO_PAGO;MED-3;clienteLegado=CLI-1;franquicia=VISA;numero=4111111111111111;mes=8;anio=2030\n");
+        FuenteDatosLegados.ResultadoLectura resultado = adaptador().leerConRechazos("h.csv");
+        assertEquals(1, resultado.registros().size());
+        assertEquals("MED-3", resultado.registros().get(0).getClaveLegada());
+        assertEquals(List.of(1, 2, 3, 4), resultado.rechazadas().stream().map(r -> r.numeroLinea()).toList());
+        for (FuenteDatosLegados.LineaRechazada rechazada : resultado.rechazadas()) {
+            assertFalse(rechazada.motivo().contains("123"));
+            assertFalse(rechazada.motivo().contains("4111"));
+            assertFalse(rechazada.motivo().contains("5555"));
+            assertFalse(rechazada.motivo().toLowerCase().contains("cvv"));
+        }
+        assertFalse(resultado.registros().toString().contains("cvv"));
     }
 
     @Test
     void neutralizaFormulasEnLaClaveLegada() throws IOException {
-        escribir("g.csv", "CLIENTE;=cmd();a=b\n");
+        escribir("g.csv", "CLIENTE;=cmd();nombres=b\n");
         assertEquals("'=cmd()", adaptador().leer("g.csv").get(0).getClaveLegada());
     }
 
     @Test
     void rechazaPathTraversalYRutasAbsolutas() throws IOException {
-        Files.writeString(raiz.resolve("secreto.csv"), "CLIENTE;X;a=b\n");
-        escribir("ok.csv", "CLIENTE;X;a=b\n");
+        Files.writeString(raiz.resolve("secreto.csv"), "CLIENTE;X;nombres=b\n");
+        escribir("ok.csv", "CLIENTE;X;nombres=b\n");
         AdaptadorArchivoLegado adaptador = adaptador();
         assertThrows(ArchivoLegadoInvalido.class, () -> adaptador.leer("../secreto.csv"));
         assertThrows(ArchivoLegadoInvalido.class, () -> adaptador.leer("sub/../../secreto.csv"));
@@ -154,7 +187,7 @@ class AdaptadorArchivoLegadoTest {
 
     @Test
     void rechazaEnlacesSimbolicosHaciaFueraDeLaCarpeta() throws IOException {
-        Path fuera = Files.writeString(raiz.resolve("fuera.csv"), "CLIENTE;X;a=b\n");
+        Path fuera = Files.writeString(raiz.resolve("fuera.csv"), "CLIENTE;X;nombres=b\n");
         try {
             Files.createSymbolicLink(carpeta.resolve("enlace.csv"), fuera);
         } catch (IOException | UnsupportedOperationException e) {
@@ -165,9 +198,9 @@ class AdaptadorArchivoLegadoTest {
 
     @Test
     void respetaElLimiteDeTamanoYDeLineas() throws IOException {
-        escribir("grande.csv", "CLIENTE;X;a=" + "b".repeat(150) + "\n");
+        escribir("grande.csv", "CLIENTE;X;nombres=" + "b".repeat(150) + "\n");
         assertThrows(ArchivoLegadoInvalido.class, () -> adaptador(100, 100).leer("grande.csv"));
-        escribir("lineas.csv", "CLIENTE;A;a=b\nCLIENTE;B;a=b\nCLIENTE;C;a=b\n");
+        escribir("lineas.csv", "CLIENTE;A;nombres=b\nCLIENTE;B;nombres=b\nCLIENTE;C;nombres=b\n");
         assertThrows(ArchivoLegadoInvalido.class, () -> adaptador(10_000, 2).leer("lineas.csv"));
         assertEquals(3, adaptador(10_000, 3).leer("lineas.csv").size());
     }
@@ -177,7 +210,7 @@ class AdaptadorArchivoLegadoTest {
         escribir("vacio.csv", "");
         AdaptadorArchivoLegado adaptador = adaptador();
         assertTrue(adaptador.leer("vacio.csv").isEmpty());
-        escribir("bom.csv", "﻿CLIENTE;A;a=b\n");
+        escribir("bom.csv", "﻿CLIENTE;A;nombres=b\n");
         assertEquals(1, adaptador.leer("bom.csv").size());
         assertThrows(ArchivoLegadoInvalido.class, () -> adaptador.leer("noexiste.csv"));
         assertFalse(adaptador.leer("bom.csv").isEmpty());

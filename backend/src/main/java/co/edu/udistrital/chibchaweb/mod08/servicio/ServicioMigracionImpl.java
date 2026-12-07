@@ -30,6 +30,7 @@ import co.edu.udistrital.chibchaweb.mod08.dominio.TipoRegistroLegado;
 import co.edu.udistrital.chibchaweb.mod08.integracion.FuenteDatosLegados;
 import co.edu.udistrital.chibchaweb.mod08.integracion.FuenteDatosLegados.ResultadoLectura;
 import java.time.DateTimeException;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -81,9 +82,14 @@ public class ServicioMigracionImpl implements ServicioMigracion {
     @Override
     @Transactional
     public ResultadoCarga cargarConRechazos(String nombreArchivo) {
+        boolean pendiente = repositorioLote.listarPorEstado(EstadoLote.CARGADO).stream()
+                .anyMatch(existente -> existente.getNombreArchivoOrigen().equals(nombreArchivo));
+        if (pendiente) {
+            throw new IllegalStateException("Ya hay un lote CARGADO sin validar con ese nombre de archivo.");
+        }
         ResultadoLectura lectura = fuenteDatos.leerConRechazos(nombreArchivo);
         if (lectura.registros().isEmpty()) {
-            throw new IllegalArgumentException("El archivo no contiene ningÃºn registro legible.");
+            throw new IllegalArgumentException("El archivo no contiene ningún registro legible.");
         }
         LoteMigracion lote = new LoteMigracion(nombreArchivo, FechaHora.ahora());
         for (RegistroLegado registro : lectura.registros()) {
@@ -101,7 +107,7 @@ public class ServicioMigracionImpl implements ServicioMigracion {
     @Override
     @Transactional(noRollbackFor = RuntimeException.class)
     public LoteMigracion validar(Integer idLote) {
-        LoteMigracion lote = obtener(idLote);
+        LoteMigracion lote = obtenerParaActualizar(idLote);
         if (lote.getEstado() == EstadoLote.VALIDADO) {
             return lote;
         }
@@ -148,7 +154,7 @@ public class ServicioMigracionImpl implements ServicioMigracion {
     @Override
     @Transactional
     public LoteMigracion consolidar(Integer idLote) {
-        LoteMigracion lote = obtener(idLote);
+        LoteMigracion lote = obtenerParaActualizar(idLote);
         if (lote.getEstado() == EstadoLote.CONSOLIDADO) {
             return lote;
         }
@@ -186,13 +192,18 @@ public class ServicioMigracionImpl implements ServicioMigracion {
 
     private LoteMigracion obtener(Integer idLote) {
         return repositorioLote.buscarPorId(idLote)
-                .orElseThrow(() -> new NoSuchElementException("El lote de migraciÃ³n no existe."));
+                .orElseThrow(() -> new NoSuchElementException("El lote de migración no existe."));
+    }
+
+    private LoteMigracion obtenerParaActualizar(Integer idLote) {
+        return repositorioLote.buscarPorIdParaActualizar(idLote)
+                .orElseThrow(() -> new NoSuchElementException("El lote de migración no existe."));
     }
 
     private List<ReglaValidacion> reglasConPaquetesVigentes(Catalogo catalogo) {
         List<ReglaValidacion> reglas = repositorioLote.listarReglas();
         if (reglas.isEmpty()) {
-            throw new IllegalStateException("No hay reglas de validaciÃ³n configuradas.");
+            throw new IllegalStateException("No hay reglas de validación configuradas.");
         }
         for (ReglaValidacion regla : reglas) {
             if (regla instanceof ReglaVigenciaPaquete vigencia) {
@@ -224,7 +235,7 @@ public class ServicioMigracionImpl implements ServicioMigracion {
                     }
                 } catch (IllegalArgumentException e) {
                     degradar(cliente, integridad, "El cliente " + cliente.getClaveLegada()
-                            + " no se puede crear en producciÃ³n: " + e.getMessage());
+                            + " no se puede crear en producción: " + e.getMessage());
                 }
             }
         }
@@ -247,7 +258,7 @@ public class ServicioMigracionImpl implements ServicioMigracion {
                 resolverSitio(sitio, delSitio.get(0), catalogo);
             } catch (IllegalArgumentException e) {
                 degradar(sitio, integridad, "El sitio " + sitio.getClaveLegada()
-                        + " no se puede crear en producciÃ³n: " + e.getMessage());
+                        + " no se puede crear en producción: " + e.getMessage());
             }
         }
         for (RegistroLegado registro : registros) {
@@ -303,7 +314,7 @@ public class ServicioMigracionImpl implements ServicioMigracion {
     }
 
     private Integer consolidarCliente(RegistroLegado registro, List<RegistroLegado> medios) {
-        Optional<Cliente> existente = clienteEnProduccion(registro);
+        Optional<Cliente> existente = clienteExistenteAlConsolidar(registro);
         if (existente.isPresent()) {
             return existente.get().getId();
         }
@@ -322,9 +333,9 @@ public class ServicioMigracionImpl implements ServicioMigracion {
         RegistroLegado cliente = padre(registro, lote, CAMPO_CLIENTE, TipoRegistroLegado.CLIENTE)
                 .orElseThrow(() -> new IllegalStateException("El sitio " + registro.getClaveLegada()
                         + " no tiene cliente en el lote."));
-        Integer idCliente = idsClientes.computeIfAbsent(cliente.getClaveLegada(), clave -> clienteEnProduccion(cliente)
+        Integer idCliente = idsClientes.computeIfAbsent(cliente.getClaveLegada(), clave -> clienteExistenteAlConsolidar(cliente)
                 .map(Cliente::getId)
-                .orElseThrow(() -> new IllegalStateException("El cliente " + clave + " no existe en producciÃ³n.")));
+                .orElseThrow(() -> new IllegalStateException("El cliente " + clave + " no existe en producción.")));
         List<RegistroLegado> delSitio = contratos.getOrDefault(registro.getClaveLegada(), List.of());
         if (delSitio.isEmpty()) {
             throw new IllegalStateException("El sitio " + registro.getClaveLegada() + " no tiene contrato confiable.");
@@ -337,27 +348,53 @@ public class ServicioMigracionImpl implements ServicioMigracion {
         }
     }
 
+    private Optional<Cliente> clienteExistenteAlConsolidar(RegistroLegado registro) {
+        try {
+            return clienteEnProduccion(registro);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("El cliente " + registro.getClaveLegada() + ": " + e.getMessage());
+        }
+    }
+
     private Optional<Cliente> clienteEnProduccion(RegistroLegado registro) {
         TipoDocumento tipo = tipoDocumento(registro);
         CriterioBusquedaCliente criterio = new CriterioBusquedaCliente(1);
         criterio.setNumeroDocumento(requerido(registro, "numeroDocumento"));
-        return servicioCliente.buscar(criterio).stream().filter(cliente -> cliente.getTipoDocumento() == tipo).findFirst();
+        Optional<Cliente> existente = servicioCliente.buscar(criterio).stream()
+                .filter(cliente -> cliente.getTipoDocumento() == tipo).findFirst();
+        existente.ifPresent(cliente -> verificarIdentidad(registro, cliente));
+        return existente;
+    }
+
+    private void verificarIdentidad(RegistroLegado registro, Cliente existente) {
+        boolean mismoCorreo = requerido(registro, "correo").equalsIgnoreCase(existente.getCorreo());
+        boolean mismosNombres = normalizar(nombreCompleto(registro))
+                .equals(normalizar(existente.getNombres() + " " + existente.getApellidos()));
+        if (!mismoCorreo && !mismosNombres) {
+            throw new IllegalArgumentException("el documento del cliente " + registro.getClaveLegada()
+                    + " ya pertenece en producción a otra persona (no coinciden ni el correo ni los nombres).");
+        }
+    }
+
+    private static String normalizar(String texto) {
+        String sinTildes = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        return sinTildes.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     private Cliente construirCliente(RegistroLegado registro, List<RegistroLegado> medios) {
         String clave = registro.getClaveLegada();
         String correo = requerido(registro, "correo");
         if (!correo.contains("@")) {
-            throw new IllegalArgumentException("El correo del cliente " + clave + " no es vÃ¡lido.");
+            throw new IllegalArgumentException("El correo del cliente " + clave + " no es válido.");
         }
         Direccion direccion = new Direccion(requerido(registro, "direccion"), requerido(registro, "ciudad"),
                 requerido(registro, "region"), registro.obtenerCampo("codigoPostal").orElse(null),
                 requerido(registro, "pais"));
         if (!direccion.esValida()) {
-            throw new IllegalArgumentException("La direcciÃ³n del cliente " + clave + " no es vÃ¡lida.");
+            throw new IllegalArgumentException("La dirección del cliente " + clave + " no es válida.");
         }
         if (medios.isEmpty()) {
-            throw new IllegalArgumentException("El cliente " + clave + " no tiene ningÃºn medio de pago confiable.");
+            throw new IllegalArgumentException("El cliente " + clave + " no tiene ningún medio de pago confiable.");
         }
         AutorizacionTratamientoDatos autorizacion = new AutorizacionTratamientoDatos(
                 requerido(registro, "versionPolitica"), new FechaHora(fecha(requerido(registro, "fechaAutorizacion")), 0, 0, 0));
@@ -380,7 +417,7 @@ public class ServicioMigracionImpl implements ServicioMigracion {
         Integer idPaquete = catalogo.paquetes().get(requerido(contrato, "paquete"));
         if (idPaquete == null) {
             throw new IllegalArgumentException("El paquete del contrato " + contrato.getClaveLegada()
-                    + " no estÃ¡ activo en el catÃ¡logo.");
+                    + " no está activo en el catálogo.");
         }
         Integer idPlan = catalogo.planes().get(entero(contrato, "mesesPeriodo"));
         if (idPlan == null) {
@@ -404,7 +441,7 @@ public class ServicioMigracionImpl implements ServicioMigracion {
                     + medio.getClaveLegada() + " no es reconocida.");
         };
         if (!tarjeta.esValido()) {
-            throw new IllegalArgumentException("El medio de pago " + medio.getClaveLegada() + " no es vÃ¡lido.");
+            throw new IllegalArgumentException("El medio de pago " + medio.getClaveLegada() + " no es válido.");
         }
         return tarjeta;
     }
@@ -436,7 +473,7 @@ public class ServicioMigracionImpl implements ServicioMigracion {
             return Integer.valueOf(requerido(registro, campo));
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("El campo " + campo + " del registro " + registro.getClaveLegada()
-                    + " no es un nÃºmero.");
+                    + " no es un número.");
         }
     }
 
