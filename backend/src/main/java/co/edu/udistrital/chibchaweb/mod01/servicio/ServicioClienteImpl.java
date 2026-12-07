@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.mod01.servicio;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.CriterioBusquedaCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
@@ -126,6 +127,15 @@ public class ServicioClienteImpl implements ServicioCliente {
     @Transactional(readOnly = true)
     public Optional<Cliente> buscarPorId(Integer idCliente) {
         return repositorioCliente.buscarPorId(idCliente);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Cliente> buscar(CriterioBusquedaCliente criterio) {
+        if (criterio == null) {
+            throw new IllegalArgumentException("El criterio de búsqueda es obligatorio.");
+        }
+        return repositorioCliente.buscarPorCriterio(criterio);
     }
 
     @Override

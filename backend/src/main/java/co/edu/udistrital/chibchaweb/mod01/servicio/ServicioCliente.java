@@ -1,7 +1,9 @@
 package co.edu.udistrital.chibchaweb.mod01.servicio;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.CriterioBusquedaCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
+import java.util.List;
 import java.util.Optional;
 
 public interface ServicioCliente {
@@ -19,4 +21,6 @@ public interface ServicioCliente {
     Optional<Cliente> buscarPorId(Integer idCliente);
 
     Optional<Cliente> buscarPorIdParaActualizar(Integer idCliente);
+
+    List<Cliente> buscar(CriterioBusquedaCliente criterio);
 }

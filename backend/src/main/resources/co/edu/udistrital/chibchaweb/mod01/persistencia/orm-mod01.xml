@@ -72,6 +72,9 @@
             <basic name="apellidos" optional="false">
                 <column name="apellidos" nullable="false" length="80"/>
             </basic>
+            <basic name="idDistribuidor" optional="true">
+                <column name="id_distribuidor" insertable="false" updatable="false"/>
+            </basic>
             <one-to-many name="autorizaciones" orphan-removal="true">
                 <join-column name="id_titular" nullable="false"/>
                 <cascade>

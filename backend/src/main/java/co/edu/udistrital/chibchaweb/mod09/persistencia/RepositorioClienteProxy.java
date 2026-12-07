@@ -2,6 +2,7 @@ package co.edu.udistrital.chibchaweb.mod09.persistencia;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.AutorizacionTratamientoDatos;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.CriterioBusquedaCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoContratante;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
@@ -69,6 +70,11 @@ public class RepositorioClienteProxy extends RepositorioConContingencia implemen
     public Optional<Cliente> buscarPorDocumento(TipoDocumento tipoDocumento, String numeroDocumento) {
         return leerOmitiendoCaida(() -> repositorioReal.buscarPorDocumento(tipoDocumento, numeroDocumento),
                 Optional.empty());
+    }
+
+    @Override
+    public List<Cliente> buscarPorCriterio(CriterioBusquedaCliente criterio) {
+        return leer(() -> repositorioReal.buscarPorCriterio(criterio));
     }
 
     @Override

@@ -10,6 +10,8 @@ public class Cliente extends Contratante {
 
     private String apellidos;
 
+    private Integer idDistribuidor;
+
     private List<AutorizacionTratamientoDatos> autorizaciones = new ArrayList<>();
 
     private List<SitioWeb> sitiosWeb = new ArrayList<>();
@@ -70,6 +72,10 @@ public class Cliente extends Contratante {
 
     public String getApellidos() {
         return apellidos;
+    }
+
+    public Integer getIdDistribuidor() {
+        return idDistribuidor;
     }
 
     public List<AutorizacionTratamientoDatos> getAutorizaciones() {

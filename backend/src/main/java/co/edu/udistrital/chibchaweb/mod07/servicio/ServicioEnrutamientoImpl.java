@@ -34,6 +34,17 @@ public class ServicioEnrutamientoImpl implements ServicioEnrutamiento {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Optional<NivelSoporte> buscarNivelDeAgente(Integer idAgente) {
+        if (idAgente == null) {
+            throw new IllegalArgumentException("Indica el agente.");
+        }
+        return repositorioNivel.listarTodos().stream()
+                .filter(nivel -> nivel.getAgentes().stream().anyMatch(agente -> idAgente.equals(agente.getId())))
+                .findFirst();
+    }
+
+    @Override
     @Transactional
     public Ticket clasificar(Integer idTicket) {
         Ticket ticket = buscarTicket(idTicket);
