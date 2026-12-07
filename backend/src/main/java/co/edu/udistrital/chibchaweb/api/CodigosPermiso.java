@@ -26,6 +26,9 @@ public final class CodigosPermiso {
     public static final String ESCALAR_TICKET = "MOD07.ESCALAR";
     public static final String CERRAR_TICKET = "MOD07.CERRAR";
     public static final String ASIGNAR_NIVEL = "MOD07.ASIGNAR_NIVEL";
+    public static final String CARGAR_MIGRACION = "MOD08.CARGAR";
+    public static final String VALIDAR_MIGRACION = "MOD08.VALIDAR";
+    public static final String CONSOLIDAR_MIGRACION = "MOD08.CONSOLIDAR";
 
     private CodigosPermiso() {
     }

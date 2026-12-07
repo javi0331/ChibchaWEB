@@ -1,0 +1,43 @@
+CLIENTE;CLI-0001;tipoDocumento=CC;numeroDocumento=1090000001;nombres=Ana Maria;apellidos=Ruiz Pardo;correo=ana.ruiz.legado@correo.co;telefono=+573001110001;direccion=Calle 10 # 5-20;ciudad=Tunja;region=Boyaca;codigoPostal=150001;pais=CO;versionPolitica=2025.2;fechaAutorizacion=2025-03-10
+SITIO_WEB;SIT-0001;clienteLegado=CLI-0001;nombre=anaartesanias;plataforma=UNIX
+CONTRATO_HOSTING;CON-0001;sitioLegado=SIT-0001;paquete=Chibcha-Plata;mesesPeriodo=3;fechaInicio=2026-09-15;proximoCobro=2026-12-15
+DOMINIO;DOM-0001;sitioLegado=SIT-0001;nombre=anaartesanias.co
+MEDIO_PAGO;MED-0001;clienteLegado=CLI-0001;franquicia=VISA;numero=4111111111111111;mes=12;anio=2035
+CLIENTE;CLI-0002;tipoDocumento=CC;numeroDocumento=1090000002;nombres=Bruno;apellidos=Castro Mejia;correo=bruno.castro.legado@correo.co;telefono=+573001110002;direccion=Carrera 43A # 1-50;ciudad=Medellin;region=Antioquia;codigoPostal=050001;pais=CO;versionPolitica=2025.2;fechaAutorizacion=2025-04-02
+SITIO_WEB;SIT-0002;clienteLegado=CLI-0002;nombre=brunoconsultores;plataforma=WINDOWS
+CONTRATO_HOSTING;CON-0002;sitioLegado=SIT-0002;paquete=Chibcha-Oro;mesesPeriodo=12;fechaInicio=2026-01-20;proximoCobro=2027-01-20
+MEDIO_PAGO;MED-0002;clienteLegado=CLI-0002;franquicia=MASTERCARD;numero=5555555555554444;mes=11;anio=2035
+MEDIO_PAGO;MED-0003;clienteLegado=CLI-0002;franquicia=DINERS;numero=36227206271667;mes=10;anio=2035
+CLIENTE;CLI-0003;tipoDocumento=CC;numeroDocumento=1090000003;nombres=Carla;apellidos=Diaz Lara;correo=carla.diaz.legado@correo.co;telefono=+573001110003;direccion=Avenida 3N # 20-15;ciudad=Cali;region=Valle del Cauca;codigoPostal=760001;pais=CO;versionPolitica=2025.2;fechaAutorizacion=2025-05-19
+SITIO_WEB;SIT-0003;clienteLegado=CLI-0003;nombre=cariaviajes;plataforma=UNIX
+CONTRATO_HOSTING;CON-0003;sitioLegado=SIT-0003;paquete=Chibcha-Bronce;mesesPeriodo=6;fechaInicio=2026-06-01;proximoCobro=2026-12-01
+DOMINIO;DOM-0002;sitioLegado=SIT-0003;nombre=cariaviajes.com
+MEDIO_PAGO;MED-0004;clienteLegado=CLI-0003;franquicia=VISA;numero=4111111111111111;mes=6;anio=2035
+MEDIO_PAGO;MED-0005;clienteLegado=CLI-0003;franquicia=MASTERCARD;numero=4111111111111111;mes=9;anio=2035
+CLIENTE;CLI-0004;tipoDocumento=CC;numeroDocumento=1090000004;nombres=Diego;apellidos=Soto Vega;correo=diego.soto.legado@correo.co;telefono=+573001110004;direccion=Calle 18 # 25-40;ciudad=Pasto;region=Narino;codigoPostal=520001;pais=CO;versionPolitica=2025.2;fechaAutorizacion=2025-06-30
+SITIO_WEB;SIT-0004;clienteLegado=CLI-0004;nombre=diegosoto;plataforma=UNIX
+CONTRATO_HOSTING;CON-0004;sitioLegado=SIT-0004;paquete=Chibcha-Oro;mesesPeriodo=2
+MEDIO_PAGO;MED-0006;clienteLegado=CLI-0004;franquicia=VISA;numero=4111111111111111;mes=5;anio=2035
+MEDIO_PAGO;MED-0007;clienteLegado=CLI-0004;franquicia=VISA;numero=4111111111111112;mes=5;anio=2035
+CONTRATO_HOSTING;CON-0005;sitioLegado=SIT-0001;paquete=Chibcha-Plata;mesesPeriodo=3;fechaInicio=2026-09-15;proximoCobro=2027-01-20
+MEDIO_PAGO;MED-0008;clienteLegado=CLI-0001;franquicia=VISA;numero=4111111111111111;mes=1;anio=2020
+SITIO_WEB;SIT-0005;clienteLegado=CLI-9999;nombre=sitiohuerfano;plataforma=UNIX
+DOMINIO;DOM-0003;sitioLegado=SIT-9999;nombre=huerfano.co
+CONTRATO_HOSTING;CON-0006;sitioLegado=SIT-9998;paquete=Chibcha-Plata;mesesPeriodo=1
+MEDIO_PAGO;MED-0009;clienteLegado=CLI-9997;titular=Titular Huerfano;franquicia=VISA;numero=4111111111111111;mes=12;anio=2035
+CLIENTE;CLI-0006;tipoDocumento=CC;numeroDocumento=1090000006;nombres=Fabiola;apellidos=Rojas Neira;correo=fabiola.rojas.legado@correo.co;telefono=+573001110006;direccion=Calle 72 # 10-34;ciudad=Bogota;region=Cundinamarca;codigoPostal=110111;pais=CO;versionPolitica=2025.2;fechaAutorizacion=2025-07-14
+MEDIO_PAGO;MED-0010;clienteLegado=CLI-0006;franquicia=VISA;numero=4111111111111112;mes=12;anio=2035
+CLIENTE;CLI-0007;tipoDocumento=CC;numeroDocumento=1090000007;nombres=Gloria;apellidos=Mora Pinto;correo=gloria.mora.legado@correo.co;telefono=+573001110007;pais=CO;versionPolitica=2025.2;fechaAutorizacion=2025-08-01
+MEDIO_PAGO;MED-0011;clienteLegado=CLI-0007;franquicia=VISA;numero=4111111111111111;mes=12;anio=2035
+TIPOINEXISTENTE;X-0001;campo=1
+CLIENTE;CLI-0099;sinformato
+SITIO_WEB;SIT-0006;clienteLegado=CLI-0005;nombre=fincaeljardin;plataforma=UNIX
+CONTRATO_HOSTING;CON-0007;sitioLegado=SIT-0006;paquete=Chibcha-Platino;mesesPeriodo=1;fechaInicio=2026-12-01;proximoCobro=2027-01-01
+CLIENTE;CLI-0005;tipoDocumento=CC;numeroDocumento=1090000005;nombres=Héctor;apellidos=Pardo Salas;correo=hector.pardo.legado@correo.co;telefono=+573001110005;direccion=Carrera 11 # 12-30;ciudad=Sogamoso;region=Boyaca;codigoPostal=152210;pais=CO;versionPolitica=2025.2;fechaAutorizacion=2025-09-05
+MEDIO_PAGO;MED-0012;clienteLegado=CLI-0005;franquicia=VISA;numero=4111111111111111;mes=12;anio=2035
+CLIENTE;CLI-0008;tipoDocumento=CC;numeroDocumento=1052345678;nombres=Laura Marcela;apellidos=Gómez Ruiz;correo=laura.gomez@correo.co;telefono=+573001234567;direccion=Calle 11 # 10-35;ciudad=Sogamoso;region=Boyaca;codigoPostal=152210;pais=CO;versionPolitica=2026.1;fechaAutorizacion=2026-09-01
+SITIO_WEB;SIT-0007;clienteLegado=CLI-0008;nombre=tiendalaura;plataforma=UNIX
+CONTRATO_HOSTING;CON-0008;sitioLegado=SIT-0007;paquete=Chibcha-Oro;mesesPeriodo=12;fechaInicio=2026-09-01;proximoCobro=2027-09-01
+MEDIO_PAGO;MED-0013;clienteLegado=CLI-0008;franquicia=VISA;numero=4111111111111111;mes=12;anio=2035
+SITIO_WEB;SIT-0008;clienteLegado=CLI-0008;nombre=laurablog;plataforma=UNIX
+CONTRATO_HOSTING;CON-0009;sitioLegado=SIT-0008;paquete=Chibcha-Plata;mesesPeriodo=6;fechaInicio=2026-12-01;proximoCobro=2027-06-01
