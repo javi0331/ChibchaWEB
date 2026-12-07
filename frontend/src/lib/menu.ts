@@ -41,7 +41,7 @@ const DISTRIBUIDORES: OpcionMenu = {
   ruta: "/distribuidores",
 };
 const EMPLEADOS: OpcionMenu = { clave: "empleados", etiqueta: "Empleados", icono: "gafete", ruta: "/empleados" };
-const CONSULTAS: OpcionMenu = { clave: "consultas", etiqueta: "Consultas", icono: "buscar" };
+const CONSULTAS: OpcionMenu = { clave: "consultas", etiqueta: "Consultas", icono: "buscar", ruta: "/consultas" };
 
 const OPCIONES_EMPLEADO = [INICIO, CLIENTES, DISTRIBUIDORES, CONSULTAS, DOMINIOS_BANDEJA, BANDEJA_TICKETS];
 
@@ -57,7 +57,7 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
   ],
   DISTRIBUIDOR: [
     INICIO,
-    { clave: "cartera", etiqueta: "Mi cartera", icono: "usuarios" },
+    { clave: "cartera", etiqueta: "Mi cartera", icono: "usuarios", ruta: "/consultas" },
     PAGOS_DISTRIBUIDOR,
     COMISIONES,
     SOPORTE,
@@ -98,6 +98,7 @@ const MIGAS: Record<string, string[]> = {
   "/sitios": ["Mis sitios web"],
   "/dominios/nueva": ["Dominios", "Nueva solicitud"],
   "/dominios/bandeja": ["Dominios", "Bandeja de solicitudes"],
+  "/consultas": ["Consultas"],
   "/distribuidores": ["Distribuidores"],
   "/empleados": ["Empleados"],
   "/cobros": ["Cobros"],
