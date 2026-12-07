@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entity-mappings xmlns="http://www.hibernate.org/xsd/orm/mapping"
+                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                 xsi:schemaLocation="http://www.hibernate.org/xsd/orm/mapping https://hibernate.org/xsd/orm/mapping/mapping-3.1.0.xsd"
+                 version="3.1">
+    <package>co.edu.udistrital.chibchaweb.mod08.dominio</package>
+
+    <entity class="ReglaValidacion" access="FIELD">
+        <table name="regla_validacion"/>
+        <inheritance strategy="SINGLE_TABLE"/>
+        <discriminator-column name="tipo" length="22" discriminator-type="STRING"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="codigo" optional="false">
+                <column name="codigo" nullable="false" unique="true" length="20"/>
+            </basic>
+            <basic name="descripcion" optional="false">
+                <column name="descripcion" nullable="false" length="300"/>
+            </basic>
+            <basic name="clasificacionSiFalla" optional="false">
+                <column name="clasificacion_si_falla" nullable="false" length="12"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+        </attributes>
+    </entity>
+
+    <entity class="ReglaIntegridadReferencial" access="FIELD">
+        <discriminator-value>INTEGRIDAD_REFERENCIAL</discriminator-value>
+    </entity>
+
+    <entity class="ReglaVigenciaPaquete" access="FIELD">
+        <discriminator-value>VIGENCIA_PAQUETE</discriminator-value>
+    </entity>
+
+    <entity class="ReglaConsistenciaPlan" access="FIELD">
+        <discriminator-value>CONSISTENCIA_PLAN</discriminator-value>
+    </entity>
+
+    <entity class="ReglaValidezMedioPago" access="FIELD">
+        <discriminator-value>VALIDEZ_MEDIO_PAGO</discriminator-value>
+    </entity>
+
+    <entity class="LoteMigracion" access="FIELD">
+        <table name="lote_migracion"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="nombreArchivoOrigen" optional="false">
+                <column name="nombre_archivo_origen" nullable="false" length="255"/>
+            </basic>
+            <basic name="fechaCarga" optional="false">
+                <column name="fecha_carga" nullable="false"/>
+            </basic>
+            <basic name="estado" optional="false">
+                <column name="estado" nullable="false" length="11"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="totalLeidos" optional="false">
+                <column name="total_leidos" nullable="false"/>
+            </basic>
+            <basic name="totalConsolidados" optional="false">
+                <column name="total_consolidados" nullable="false"/>
+            </basic>
+            <basic name="ultimoRegistroProcesado" optional="false">
+                <column name="ultimo_registro_procesado" nullable="false"/>
+            </basic>
+            <basic name="fechaConsolidacion">
+                <column name="fecha_consolidacion"/>
+            </basic>
+            <one-to-many name="registros">
+                <order-by>numeroLinea</order-by>
+                <join-column name="id_lote" nullable="false"/>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
+        </attributes>
+    </entity>
+
+    <entity class="RegistroLegado" access="FIELD">
+        <table name="registro_legado">
+            <unique-constraint name="uq_registro_legado_lote_numero_linea">
+                <column-name>id_lote</column-name>
+                <column-name>numero_linea</column-name>
+            </unique-constraint>
+        </table>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="numeroLinea" optional="false">
+                <column name="numero_linea" nullable="false"/>
+            </basic>
+            <basic name="tipo" optional="false">
+                <column name="tipo" nullable="false" length="16"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="claveLegada" optional="false">
+                <column name="clave_legada" nullable="false" length="100"/>
+            </basic>
+            <basic name="contenido" optional="false">
+                <column name="contenido" nullable="false" length="8000"/>
+                <convert converter="co.edu.udistrital.chibchaweb.mod08.persistencia.ConvertidorContenidoLegado"/>
+            </basic>
+            <basic name="clasificacion" optional="false">
+                <column name="clasificacion" nullable="false" length="12"/>
+                <enumerated>STRING</enumerated>
+            </basic>
+            <basic name="consolidado" optional="false">
+                <column name="consolidado" nullable="false"/>
+            </basic>
+            <one-to-many name="inconsistencias">
+                <order-by>id</order-by>
+                <join-column name="id_registro" nullable="false"/>
+                <cascade>
+                    <cascade-all/>
+                </cascade>
+            </one-to-many>
+        </attributes>
+    </entity>
+
+    <entity class="Inconsistencia" access="FIELD">
+        <table name="inconsistencia"/>
+        <attributes>
+            <id name="id">
+                <column name="id"/>
+                <generated-value strategy="IDENTITY"/>
+            </id>
+            <basic name="detalle" optional="false">
+                <column name="detalle" nullable="false" length="500"/>
+            </basic>
+            <many-to-one name="regla" optional="false">
+                <join-column name="id_regla" nullable="false"/>
+            </many-to-one>
+        </attributes>
+    </entity>
+</entity-mappings>

@@ -34,6 +34,10 @@ import co.edu.udistrital.chibchaweb.mod07.dominio.NivelIntermedio;
 import co.edu.udistrital.chibchaweb.mod07.dominio.Prioridad;
 import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioCategoriaProblema;
 import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioNivelSoporte;
+import co.edu.udistrital.chibchaweb.mod08.dominio.ReglaConsistenciaPlan;
+import co.edu.udistrital.chibchaweb.mod08.dominio.ReglaIntegridadReferencial;
+import co.edu.udistrital.chibchaweb.mod08.dominio.ReglaValidezMedioPago;
+import co.edu.udistrital.chibchaweb.mod08.dominio.ReglaVigenciaPaquete;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Permiso;
 import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
@@ -112,6 +116,19 @@ public class CargadorDatosSemilla implements ApplicationRunner {
         cargarDistribuidores();
         cargarDemoCobro();
         cargarSoporte();
+        cargarReglasMigracion();
+    }
+
+    private void cargarReglasMigracion() {
+        Long existentes = entityManager.createQuery("select count(r) from ReglaValidacion r", Long.class).getSingleResult();
+        if (existentes > 0) {
+            return;
+        }
+        entityManager.persist(new ReglaIntegridadReferencial());
+        entityManager.persist(new ReglaVigenciaPaquete(java.util.List.of()));
+        entityManager.persist(new ReglaConsistenciaPlan(ReglaConsistenciaPlan.MESES_POR_DEFECTO));
+        entityManager.persist(new ReglaValidezMedioPago());
+        LOG.info("Datos semilla de migración cargados: 4 reglas de validación (R-INT-01, R-VIG-01, R-PLA-01, R-MED-01).");
     }
 
     private void cargarSoporte() {
