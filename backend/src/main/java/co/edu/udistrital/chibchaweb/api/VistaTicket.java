@@ -31,7 +31,17 @@ public record VistaTicket(
             return new VistaSeguimiento(seguimiento.getTipo().name(), seguimiento.getDescripcion(),
                     seguimiento.getFechaHora().toString());
         }
+
+        static VistaSeguimiento paraCliente(SeguimientoTicket seguimiento) {
+            if (seguimiento.getTipo() == TipoSeguimiento.ESCALAMIENTO) {
+                return new VistaSeguimiento(seguimiento.getTipo().name(), TEXTO_ESCALAMIENTO_CLIENTE,
+                        seguimiento.getFechaHora().toString());
+            }
+            return de(seguimiento);
+        }
     }
+
+    static final String TEXTO_ESCALAMIENTO_CLIENTE = "Tu caso fue escalado a un nivel de soporte con mayor especialidad.";
 
     public static VistaTicket de(Ticket t) {
         return de(t, false);
@@ -61,7 +71,9 @@ public record VistaTicket(
                 t.getAgenteAsignado() == null ? null : t.getAgenteAsignado().obtenerNombreCompleto(),
                 t.getSeguimientos().stream()
                         .filter(seguimiento -> !sinAccionesInternas || seguimiento.getTipo() != TipoSeguimiento.ACCION)
-                        .map(VistaSeguimiento::de).toList());
+                        .map(seguimiento -> sinAccionesInternas ? VistaSeguimiento.paraCliente(seguimiento)
+                                : VistaSeguimiento.de(seguimiento))
+                        .toList());
     }
 
     private static String texto(FechaHora fechaHora) {

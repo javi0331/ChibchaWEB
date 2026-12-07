@@ -6,13 +6,11 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
 import java.io.File;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.io.RandomAccessFile;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -22,9 +20,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -37,32 +43,61 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class GestorArchivoContingencia {
+
+    public static final int MAXIMO_PENDIENTES_POR_DEFECTO = 1000;
 
     private static final Logger REGISTRO = LoggerFactory.getLogger(GestorArchivoContingencia.class);
     private static final String PREFIJO_CIFRADO = "ENC(";
     private static final String SUFIJO_CIFRADO = ")";
     private static final String OP_REGISTRO = "REGISTRO";
     private static final String OP_ESTADO = "ESTADO";
+    private static final String OP_MARCA = "MARCA";
+    private static final char SEPARADOR_ETIQUETA = '\t';
+    private static final String HMAC = "HmacSHA256";
+    private static final int LARGO_MINIMO_VALOR_SENSIBLE = 6;
     private static final Pattern POSIBLE_TARJETA = Pattern.compile("\\d(?:[ -]?\\d){12,18}");
-    private static final Set<String> CAMPOS_SENSIBLES = Set.of("pan", "cvv", "cvc", "codigoseguridad");
+    private static final Set<String> CAMPOS_SENSIBLES = Set.of("pan", "numero", "cvv", "cvc", "codigoseguridad");
+
+    private static final class EstadoArchivo {
+        final Map<String, RegistroContingencia> porId = new LinkedHashMap<>();
+        final Map<String, Long> secuencias = new HashMap<>();
+        long piso;
+        long maxima;
+        int descartadas;
+    }
 
     private final String rutaArchivo;
     private final AlmacenClaves almacenClaves;
+    private final int maximoPendientes;
     private final Map<String, AlgoritmoCifrado> algoritmosConocidos = new HashMap<>();
     private final ObjectMapper mapeador = new ObjectMapper()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     private AlgoritmoCifrado algoritmo;
     private String idClave;
+    private EstadoArchivo copia;
+    private long tamanoCopia = -1;
+    private long modificadoCopia = -1;
 
     public GestorArchivoContingencia(String rutaArchivo, AlgoritmoCifrado algoritmo, String idClave,
                                      AlmacenClaves almacenClaves) {
+        this(rutaArchivo, algoritmo, idClave, almacenClaves, MAXIMO_PENDIENTES_POR_DEFECTO);
+    }
+
+    public GestorArchivoContingencia(String rutaArchivo, AlgoritmoCifrado algoritmo, String idClave,
+                                     AlmacenClaves almacenClaves, int maximoPendientes) {
+        if (maximoPendientes < 1) {
+            throw new IllegalArgumentException("El maximo de pendientes debe ser positivo.");
+        }
         this.rutaArchivo = Objects.requireNonNull(rutaArchivo);
         this.almacenClaves = Objects.requireNonNull(almacenClaves);
+        this.maximoPendientes = maximoPendientes;
         establecerAlgoritmo(algoritmo, idClave);
     }
 
@@ -81,11 +116,19 @@ public class GestorArchivoContingencia {
             throw new IllegalArgumentException("Entidad, tipo de operacion y contenido son obligatorios.");
         }
         try {
+            EstadoArchivo estado = estado();
+            long ocupados = estado.porId.values().stream()
+                    .filter(r -> r.getEstado() != EstadoRegistroContingencia.SINCRONIZADO).count();
+            if (ocupados >= maximoPendientes) {
+                REGISTRO.warn("El archivo de contingencia alcanzo el maximo de {} operaciones sin sincronizar.", maximoPendientes);
+                return Optional.empty();
+            }
             String clave = almacenClaves.obtenerClave(idClave);
-            String protegido = protegerContenido(contenido, clave);
+            String protegido = PREFIJO_CIFRADO + algoritmo.cifrar(contenido, clave) + SUFIJO_CIFRADO;
+            exigirSinSensiblesEnClaro(contenido, protegido);
             RegistroContingencia registro = new RegistroContingencia(UUID.randomUUID().toString(), FechaHora.ahora(),
                     entidad, tipoOperacion, protegido, algoritmo.obtenerNombre(), idClave);
-            anexar(aLinea(registro));
+            anexarFirmada(estado, aLinea(registro, estado.maxima + 1), claveIntegridad());
             return Optional.of(registro);
         } catch (IOException | RuntimeException e) {
             REGISTRO.warn("No se pudo escribir en el archivo de contingencia ({}).", e.getClass().getSimpleName());
@@ -99,7 +142,7 @@ public class GestorArchivoContingencia {
 
     public synchronized List<RegistroContingencia> leerPorEstado(EstadoRegistroContingencia estado) {
         List<RegistroContingencia> resultado = new ArrayList<>();
-        for (RegistroContingencia almacenado : leerArchivo()) {
+        for (RegistroContingencia almacenado : estado().porId.values()) {
             if (almacenado.getEstado() != estado) {
                 continue;
             }
@@ -125,18 +168,23 @@ public class GestorArchivoContingencia {
     }
 
     public synchronized Integer depurarSincronizados() {
-        List<RegistroContingencia> todos = leerArchivo();
-        StringBuilder nuevo = new StringBuilder();
-        int quitados = 0;
-        for (RegistroContingencia registro : todos) {
-            if (registro.getEstado() == EstadoRegistroContingencia.SINCRONIZADO) {
-                quitados++;
-            } else {
-                nuevo.append(aLinea(registro)).append('\n');
-            }
-        }
+        EstadoArchivo estado = estado();
+        int quitados = (int) estado.porId.values().stream()
+                .filter(r -> r.getEstado() == EstadoRegistroContingencia.SINCRONIZADO).count();
         if (quitados == 0) {
             return 0;
+        }
+        byte[] claveMac = claveIntegridad();
+        long piso = estado.maxima;
+        ObjectNode marca = mapeador.createObjectNode();
+        marca.put("op", OP_MARCA);
+        marca.put("piso", piso);
+        StringBuilder nuevo = new StringBuilder(firmada(marca, claveMac)).append('\n');
+        long secuencia = piso;
+        for (RegistroContingencia registro : estado.porId.values()) {
+            if (registro.getEstado() != EstadoRegistroContingencia.SINCRONIZADO) {
+                nuevo.append(firmada(aLinea(registro, ++secuencia), claveMac)).append('\n');
+            }
         }
         try {
             Path ruta = Path.of(rutaArchivo);
@@ -151,32 +199,37 @@ public class GestorArchivoContingencia {
             }
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo depurar el archivo de contingencia.", e);
+        } finally {
+            copia = null;
         }
         return quitados;
     }
 
-    private void cambiarEstado(String idOperacion, EstadoRegistroContingencia estado) {
-        RegistroContingencia registro = leerArchivo().stream()
-                .filter(r -> r.getIdOperacion().equals(idOperacion))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("No existe el registro de contingencia " + idOperacion + "."));
-        if (registro.getEstado() == estado) {
+    private void cambiarEstado(String idOperacion, EstadoRegistroContingencia nuevoEstado) {
+        EstadoArchivo estado = estado();
+        RegistroContingencia registro = estado.porId.get(idOperacion);
+        if (registro == null) {
+            throw new IllegalArgumentException("No existe el registro de contingencia " + idOperacion + ".");
+        }
+        if (registro.getEstado() == nuevoEstado) {
             return;
         }
         ObjectNode linea = mapeador.createObjectNode();
         linea.put("op", OP_ESTADO);
+        linea.put("secuencia", estado.maxima + 1);
         linea.put("idOperacion", idOperacion);
-        linea.put("estado", estado.name());
+        linea.put("estado", nuevoEstado.name());
         try {
-            anexar(linea.toString());
+            anexarFirmada(estado, linea, claveIntegridad());
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo actualizar el archivo de contingencia.", e);
         }
     }
 
-    private String aLinea(RegistroContingencia registro) {
+    private ObjectNode aLinea(RegistroContingencia registro, long secuencia) {
         ObjectNode linea = mapeador.createObjectNode();
         linea.put("op", OP_REGISTRO);
+        linea.put("secuencia", secuencia);
         linea.put("idOperacion", registro.getIdOperacion());
         linea.put("fechaHora", registro.getFechaHora().toString());
         linea.put("entidad", registro.getEntidad());
@@ -185,46 +238,119 @@ public class GestorArchivoContingencia {
         linea.put("nombreAlgoritmo", registro.getNombreAlgoritmo());
         linea.put("idClave", registro.getIdClave());
         linea.put("estado", registro.getEstado().name());
-        return linea.toString();
+        return linea;
     }
 
-    private List<RegistroContingencia> leerArchivo() {
+    private EstadoArchivo estado() {
         Path ruta = Path.of(rutaArchivo);
         if (!Files.exists(ruta)) {
-            return List.of();
+            copia = null;
+            return new EstadoArchivo();
         }
-        String texto;
         try {
-            texto = new String(Files.readAllBytes(ruta), StandardCharsets.UTF_8);
+            long tamano = Files.size(ruta);
+            long modificado = Files.getLastModifiedTime(ruta).toMillis();
+            if (copia != null && tamano == tamanoCopia && modificado == modificadoCopia) {
+                return copia;
+            }
+            byte[] claveMac;
+            try {
+                claveMac = claveIntegridad();
+            } catch (RuntimeException e) {
+                REGISTRO.warn("No se pudo obtener la clave de integridad del archivo de contingencia ({}).",
+                        e.getClass().getSimpleName());
+                return new EstadoArchivo();
+            }
+            EstadoArchivo leido = leerArchivo(ruta, claveMac);
+            copia = leido;
+            tamanoCopia = tamano;
+            modificadoCopia = modificado;
+            return leido;
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo leer el archivo de contingencia.", e);
         }
-        Map<String, RegistroContingencia> porId = new LinkedHashMap<>();
-        int numero = 0;
+    }
+
+    private EstadoArchivo leerArchivo(Path ruta, byte[] claveMac) throws IOException {
+        String texto = new String(Files.readAllBytes(ruta), StandardCharsets.UTF_8);
+        EstadoArchivo estado = new EstadoArchivo();
         for (String linea : texto.split("\n")) {
-            numero++;
             if (linea.isBlank()) {
                 continue;
             }
-            try {
-                JsonNode nodo = mapeador.readTree(linea);
-                String operacion = nodo.path("op").asText();
-                if (OP_REGISTRO.equals(operacion)) {
-                    RegistroContingencia registro = desdeLinea(nodo);
-                    porId.putIfAbsent(registro.getIdOperacion(), registro);
-                } else if (OP_ESTADO.equals(operacion)) {
-                    RegistroContingencia registro = porId.get(nodo.path("idOperacion").asText());
-                    if (registro != null) {
-                        aplicarEstado(registro, EstadoRegistroContingencia.valueOf(nodo.path("estado").asText()));
-                    }
-                } else {
-                    REGISTRO.warn("Linea {} del archivo de contingencia con operacion desconocida.", numero);
-                }
-            } catch (JsonProcessingException | RuntimeException e) {
-                REGISTRO.warn("Linea {} del archivo de contingencia ilegible.", numero);
+            JsonNode nodo = verificar(linea, claveMac);
+            if (nodo == null || !aplicar(estado, nodo)) {
+                estado.descartadas++;
             }
         }
-        return new ArrayList<>(porId.values());
+        if (estado.descartadas > 0) {
+            REGISTRO.warn("Se descartaron {} lineas del archivo de contingencia por ilegibles o sin etiqueta de integridad valida.",
+                    estado.descartadas);
+        }
+        return estado;
+    }
+
+    private JsonNode verificar(String linea, byte[] claveMac) {
+        int corte = linea.lastIndexOf(SEPARADOR_ETIQUETA);
+        if (corte < 0) {
+            return null;
+        }
+        String json = linea.substring(0, corte);
+        byte[] recibida = linea.substring(corte + 1).trim().getBytes(StandardCharsets.UTF_8);
+        byte[] esperada = etiqueta(json, claveMac).getBytes(StandardCharsets.UTF_8);
+        if (!MessageDigest.isEqual(recibida, esperada)) {
+            return null;
+        }
+        try {
+            return mapeador.readTree(json);
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    private boolean aplicar(EstadoArchivo estado, JsonNode nodo) {
+        try {
+            String operacion = nodo.path("op").asText();
+            if (OP_MARCA.equals(operacion)) {
+                long piso = numero(nodo, "piso");
+                estado.piso = Math.max(estado.piso, piso);
+                estado.maxima = Math.max(estado.maxima, piso);
+                return true;
+            }
+            long secuencia = numero(nodo, "secuencia");
+            if (secuencia <= estado.piso) {
+                return false;
+            }
+            if (OP_REGISTRO.equals(operacion)) {
+                RegistroContingencia registro = desdeLinea(nodo);
+                if (estado.porId.putIfAbsent(registro.getIdOperacion(), registro) != null) {
+                    return false;
+                }
+                estado.secuencias.put(registro.getIdOperacion(), secuencia);
+            } else if (OP_ESTADO.equals(operacion)) {
+                String id = texto(nodo, "idOperacion");
+                RegistroContingencia registro = estado.porId.get(id);
+                if (registro == null || secuencia <= estado.secuencias.get(id)) {
+                    return false;
+                }
+                aplicarEstado(registro, EstadoRegistroContingencia.valueOf(texto(nodo, "estado")));
+                estado.secuencias.put(id, secuencia);
+            } else {
+                return false;
+            }
+            estado.maxima = Math.max(estado.maxima, secuencia);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static long numero(JsonNode nodo, String campo) {
+        JsonNode valor = nodo.get(campo);
+        if (valor == null || !valor.canConvertToLong()) {
+            throw new IllegalArgumentException("Falta el campo " + campo + ".");
+        }
+        return valor.asLong();
     }
 
     private static void aplicarEstado(RegistroContingencia registro, EstadoRegistroContingencia estado) {
@@ -256,6 +382,34 @@ public class GestorArchivoContingencia {
             throw new IllegalArgumentException("Falta el campo " + campo + ".");
         }
         return valor.asText();
+    }
+
+    private byte[] claveIntegridad() {
+        return Base64.getDecoder().decode(almacenClaves.obtenerClave(AlmacenClaves.ID_CLAVE_INTEGRIDAD));
+    }
+
+    private static String etiqueta(String json, byte[] claveMac) {
+        try {
+            Mac mac = Mac.getInstance(HMAC);
+            mac.init(new SecretKeySpec(claveMac, HMAC));
+            return Base64.getEncoder().encodeToString(mac.doFinal(json.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("HmacSHA256 no esta disponible.", e);
+        }
+    }
+
+    private static String firmada(ObjectNode nodo, byte[] claveMac) {
+        String json = nodo.toString();
+        return json + SEPARADOR_ETIQUETA + etiqueta(json, claveMac);
+    }
+
+    private void anexarFirmada(EstadoArchivo estado, ObjectNode nodo, byte[] claveMac) throws IOException {
+        anexar(firmada(nodo, claveMac));
+        aplicar(estado, nodo);
+        Path ruta = Path.of(rutaArchivo);
+        copia = estado;
+        tamanoCopia = Files.size(ruta);
+        modificadoCopia = Files.getLastModifiedTime(ruta).toMillis();
     }
 
     private void anexar(String linea) throws IOException {
@@ -292,25 +446,47 @@ public class GestorArchivoContingencia {
         try {
             if (ruta.getFileSystem().supportedFileAttributeViews().contains("posix")) {
                 Files.createFile(ruta, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-            } else {
-                Files.createFile(ruta);
-                File archivo = ruta.toFile();
-                archivo.setReadable(false, false);
-                archivo.setReadable(true, true);
-                archivo.setWritable(false, false);
-                archivo.setWritable(true, true);
+                return;
             }
+            Files.createFile(ruta);
         } catch (FileAlreadyExistsException e) {
             return;
         }
+        AclFileAttributeView vistaAcl = Files.getFileAttributeView(ruta, AclFileAttributeView.class);
+        if (vistaAcl != null) {
+            try {
+                AclEntry soloPropietario = AclEntry.newBuilder()
+                        .setType(AclEntryType.ALLOW)
+                        .setPrincipal(Files.getOwner(ruta))
+                        .setPermissions(EnumSet.allOf(AclEntryPermission.class))
+                        .build();
+                vistaAcl.setAcl(List.of(soloPropietario));
+                return;
+            } catch (IOException | RuntimeException e) {
+                REGISTRO.warn("No se pudieron restringir los permisos del archivo de contingencia ({}).",
+                        e.getClass().getSimpleName());
+            }
+        }
+        File archivo = ruta.toFile();
+        archivo.setReadable(false, false);
+        archivo.setReadable(true, true);
+        archivo.setWritable(false, false);
+        archivo.setWritable(true, true);
     }
 
-    private String protegerContenido(String contenido, String clave) {
+    private void exigirSinSensiblesEnClaro(String contenido, String protegido) {
+        List<String> valores = new ArrayList<>();
         JsonNode raiz = leerContenido(contenido);
         if (raiz == null) {
-            return envolver(contenido, clave);
+            agregarHoja(contenido, false, valores);
+        } else {
+            recolectarSensibles(raiz, false, valores);
         }
-        return protegerNodo(raiz, clave).toString();
+        for (String valor : valores) {
+            if (valor.length() >= LARGO_MINIMO_VALOR_SENSIBLE && protegido.contains(valor)) {
+                throw new IllegalStateException("Un dato sensible quedaria en claro en el archivo de contingencia.");
+            }
+        }
     }
 
     private JsonNode leerContenido(String contenido) {
@@ -322,52 +498,37 @@ public class GestorArchivoContingencia {
         }
     }
 
-    private JsonNode protegerNodo(JsonNode nodo, String clave) {
+    private static void recolectarSensibles(JsonNode nodo, boolean sensible, List<String> valores) {
         if (nodo.isObject()) {
-            ObjectNode resultado = mapeador.createObjectNode();
             Iterator<Map.Entry<String, JsonNode>> campos = nodo.fields();
             while (campos.hasNext()) {
                 Map.Entry<String, JsonNode> campo = campos.next();
-                if (esCampoSensible(campo.getKey())) {
-                    resultado.put(campo.getKey(), envolver(campo.getValue().toString(), clave));
-                } else {
-                    resultado.set(campo.getKey(), protegerNodo(campo.getValue(), clave));
-                }
+                recolectarSensibles(campo.getValue(), sensible || esCampoSensible(campo.getKey()), valores);
             }
-            return resultado;
-        }
-        if (nodo.isArray()) {
-            ArrayNode resultado = mapeador.createArrayNode();
+        } else if (nodo.isArray()) {
             for (JsonNode elemento : nodo) {
-                resultado.add(protegerNodo(elemento, clave));
+                recolectarSensibles(elemento, sensible, valores);
             }
-            return resultado;
+        } else if (nodo.isTextual() || nodo.isNumber()) {
+            agregarHoja(nodo.asText(), sensible, valores);
         }
-        if (requiereCifrado(nodo)) {
-            return new TextNode(envolver(nodo.toString(), clave));
+    }
+
+    private static void agregarHoja(String texto, boolean sensible, List<String> valores) {
+        if (sensible) {
+            valores.add(texto);
         }
-        return nodo;
+        Matcher coincidencia = POSIBLE_TARJETA.matcher(texto);
+        while (coincidencia.find()) {
+            if (cumpleLuhn(coincidencia.group().replaceAll("[ -]", ""))) {
+                valores.add(coincidencia.group());
+            }
+        }
     }
 
     private static boolean esCampoSensible(String nombre) {
         String normalizado = nombre.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
         return normalizado.contains("tarjeta") || CAMPOS_SENSIBLES.contains(normalizado);
-    }
-
-    private static boolean requiereCifrado(JsonNode hoja) {
-        if (hoja.isTextual() && hoja.asText().startsWith(PREFIJO_CIFRADO)) {
-            return true;
-        }
-        if (!hoja.isTextual() && !hoja.isNumber()) {
-            return false;
-        }
-        Matcher coincidencia = POSIBLE_TARJETA.matcher(hoja.asText());
-        while (coincidencia.find()) {
-            if (cumpleLuhn(coincidencia.group().replaceAll("[ -]", ""))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static boolean cumpleLuhn(String digitos) {
@@ -387,54 +548,16 @@ public class GestorArchivoContingencia {
         return suma % 10 == 0;
     }
 
-    private String envolver(String claro, String clave) {
-        return PREFIJO_CIFRADO + algoritmo.cifrar(claro, clave) + SUFIJO_CIFRADO;
-    }
-
     private String desprotegerContenido(RegistroContingencia registro) {
         AlgoritmoCifrado usado = algoritmosConocidos.get(registro.getNombreAlgoritmo());
         if (usado == null) {
             throw new IllegalStateException("Algoritmo desconocido: " + registro.getNombreAlgoritmo());
         }
-        String clave = almacenClaves.obtenerClave(registro.getIdClave());
-        JsonNode raiz = leerContenido(registro.getContenido());
-        if (raiz == null) {
-            return abrir(registro.getContenido(), usado, clave);
-        }
-        return desprotegerNodo(raiz, usado, clave).toString();
-    }
-
-    private JsonNode desprotegerNodo(JsonNode nodo, AlgoritmoCifrado usado, String clave) {
-        if (nodo.isObject()) {
-            ObjectNode resultado = mapeador.createObjectNode();
-            Iterator<Map.Entry<String, JsonNode>> campos = nodo.fields();
-            while (campos.hasNext()) {
-                Map.Entry<String, JsonNode> campo = campos.next();
-                resultado.set(campo.getKey(), desprotegerNodo(campo.getValue(), usado, clave));
-            }
-            return resultado;
-        }
-        if (nodo.isArray()) {
-            ArrayNode resultado = mapeador.createArrayNode();
-            for (JsonNode elemento : nodo) {
-                resultado.add(desprotegerNodo(elemento, usado, clave));
-            }
-            return resultado;
-        }
-        if (nodo.isTextual() && nodo.asText().startsWith(PREFIJO_CIFRADO)) {
-            try {
-                return mapeador.readTree(abrir(nodo.asText(), usado, clave));
-            } catch (JsonProcessingException e) {
-                throw new IllegalStateException("Valor cifrado con formato invalido.");
-            }
-        }
-        return nodo;
-    }
-
-    private static String abrir(String envuelto, AlgoritmoCifrado usado, String clave) {
+        String envuelto = registro.getContenido();
         if (!envuelto.startsWith(PREFIJO_CIFRADO) || !envuelto.endsWith(SUFIJO_CIFRADO)) {
             throw new IllegalStateException("Valor cifrado con formato invalido.");
         }
+        String clave = almacenClaves.obtenerClave(registro.getIdClave());
         return usado.descifrar(envuelto.substring(PREFIJO_CIFRADO.length(), envuelto.length() - SUFIJO_CIFRADO.length()), clave);
     }
 }

@@ -147,10 +147,13 @@ class ControladorConsultaTicketsTest extends BaseApiTickets {
         assertEquals("ESCALAMIENTO", paraElCliente.get(1).get("tipo").asText());
         paraElCliente.forEach(s -> assertFalse(s.has("registradoPor")));
         assertFalse(paraElCliente.toString().contains(ACCION_INTERNA));
+        assertFalse(paraElCliente.toString().contains("especialista en DNS"));
+        assertEquals(VistaTicket.TEXTO_ESCALAMIENTO_CLIENTE, paraElCliente.get(1).get("descripcion").asText());
 
         JsonNode paraElPersonal = leer(administrador(), RUTA_TICKETS + "/" + id).get("seguimientos");
         assertEquals(3, paraElPersonal.size());
         assertEquals("ACCION", paraElPersonal.get(0).get("tipo").asText());
+        assertEquals("Requiere un especialista en DNS", paraElPersonal.get(2).get("descripcion").asText());
     }
 
     @Test

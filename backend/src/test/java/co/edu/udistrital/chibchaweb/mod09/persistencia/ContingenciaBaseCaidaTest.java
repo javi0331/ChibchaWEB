@@ -51,7 +51,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:pruebascontingenciacaida;DB_CLOSE_DELAY=-1",
-        "chibchaweb.contingencia.ruta=target/contingencia-pruebas/base-caida.log"})
+        "chibchaweb.contingencia.ruta=target/contingencia-pruebas/base-caida.log",
+        "chibchaweb.contingencia.maximo-pendientes=3"})
 @ActiveProfiles("h2")
 @AutoConfigureMockMvc
 @Import(ContingenciaBaseCaidaTest.ClavesPrueba.class)
@@ -183,7 +184,8 @@ class ContingenciaBaseCaidaTest {
         assertFalse(texto.contains(NUMERO_TARJETA));
         assertFalse(texto.contains(CONTRASENIA));
         assertTrue(texto.contains("ENC("));
-        assertTrue(texto.contains("8100000001"));
+        assertFalse(texto.contains("8100000001"));
+        assertFalse(texto.contains("caida.uno@correo.co"));
 
         List<RegistroContingencia> pendientes = gestor.leerPendientes();
         assertEquals(1, pendientes.size());
@@ -293,5 +295,15 @@ class ContingenciaBaseCaidaTest {
         assertNotNull(contenido.get("tarjetas"));
         assertEquals(NUMERO_TARJETA, contenido.get("tarjetas").get(0).get("numero").asText());
         assertEquals("VISA", contenido.get("tarjetas").get(0).get("franquicia").asText());
+    }
+
+    @Test
+    void alLlegarAlTopeDelArchivoElProxyResponde503EnVezDe202() throws Exception {
+        caerBaseDeClientes();
+        for (int i = 1; i <= 3; i++) {
+            registrar(datosRegistro("820000000" + i, "tope" + i + "@correo.co")).andExpect(status().isAccepted());
+        }
+        registrar(datosRegistro("8200000009", "tope9@correo.co")).andExpect(status().isServiceUnavailable());
+        assertEquals(3, gestor.leerPendientes().size());
     }
 }

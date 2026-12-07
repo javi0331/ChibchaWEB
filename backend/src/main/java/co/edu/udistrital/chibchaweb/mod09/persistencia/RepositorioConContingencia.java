@@ -128,7 +128,21 @@ public abstract class RepositorioConContingencia {
         }
     }
 
+    static boolean esSaturacionDelPool(Throwable error) {
+        Set<Throwable> vistos = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable actual = error; actual != null && vistos.add(actual); actual = actual.getCause()) {
+            if (actual instanceof SQLTransientConnectionException && actual.getCause() == null
+                    && actual.getMessage() != null && actual.getMessage().contains("request timed out")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static boolean esCaida(Throwable error) {
+        if (esSaturacionDelPool(error)) {
+            return false;
+        }
         Set<Throwable> vistos = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Throwable actual = error; actual != null && vistos.add(actual); actual = actual.getCause()) {
             if (actual instanceof DataAccessResourceFailureException

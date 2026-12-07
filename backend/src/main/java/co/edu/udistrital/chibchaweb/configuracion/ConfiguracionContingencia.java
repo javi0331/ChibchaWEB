@@ -27,7 +27,8 @@ public class ConfiguracionContingencia {
     public GestorArchivoContingencia gestorArchivoContingencia(
             AlmacenClaves almacenClaves,
             @Value("${chibchaweb.contingencia.ruta:./contingencia/contingencia.log}") String ruta,
-            @Value("${chibchaweb.contingencia.algoritmo:AES-256}") String nombreAlgoritmo) {
+            @Value("${chibchaweb.contingencia.algoritmo:AES-256}") String nombreAlgoritmo,
+            @Value("${chibchaweb.contingencia.maximo-pendientes:1000}") int maximoPendientes) {
         List<AlgoritmoCifrado> disponibles = List.of(
                 new CifradoAes256(), new CifradoChaCha20(), new CifradoTripleDes(), new CifradoTwofish());
         AlgoritmoCifrado elegido = disponibles.stream()
@@ -35,7 +36,8 @@ public class ConfiguracionContingencia {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException(
                         "Algoritmo de contingencia no soportado: " + nombreAlgoritmo + "."));
-        GestorArchivoContingencia gestor = new GestorArchivoContingencia(ruta, elegido, elegido.obtenerNombre(), almacenClaves);
+        GestorArchivoContingencia gestor = new GestorArchivoContingencia(ruta, elegido, elegido.obtenerNombre(), almacenClaves,
+                maximoPendientes);
         disponibles.forEach(gestor::registrarAlgoritmo);
         return gestor;
     }

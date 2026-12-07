@@ -63,4 +63,14 @@ class AlmacenClavesEntornoTest {
         assertThrows(IllegalStateException.class,
                 () -> con(Base64.getEncoder().encodeToString(new byte[16])).obtenerClave("AES-256"));
     }
+
+    @Test
+    void derivaUnaClaveDeIntegridadDistintaDeLasDeCifrado() {
+        AlmacenClavesEntorno almacen = con(MAESTRA);
+        String integridad = almacen.obtenerClave(AlmacenClaves.ID_CLAVE_INTEGRIDAD);
+        assertEquals(32, Base64.getDecoder().decode(integridad).length);
+        for (String algoritmo : List.of("AES-256", "ChaCha20", "3DES", "Twofish")) {
+            assertNotEquals(integridad, almacen.obtenerClave(algoritmo));
+        }
+    }
 }

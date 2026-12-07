@@ -118,14 +118,13 @@ public class CargadorDatosSemilla implements ApplicationRunner {
         if (!repositorioNivel.listarTodos().isEmpty()) {
             return;
         }
-        NivelEspecializado n3 = new NivelEspecializado();
-        repositorioNivel.guardar(n3);
-        NivelIntermedio n2 = new NivelIntermedio();
-        n2.establecerSiguiente(n3);
-        repositorioNivel.guardar(n2);
-        NivelBasico n1 = new NivelBasico();
+        NivelBasico n1 = (NivelBasico) repositorioNivel.guardar(new NivelBasico());
+        NivelIntermedio n2 = (NivelIntermedio) repositorioNivel.guardar(new NivelIntermedio());
+        NivelEspecializado n3 = (NivelEspecializado) repositorioNivel.guardar(new NivelEspecializado());
         n1.establecerSiguiente(n2);
-        repositorioNivel.guardar(n1);
+        repositorioNivel.actualizar(n1);
+        n2.establecerSiguiente(n3);
+        repositorioNivel.actualizar(n2);
         repositorioCategoria.guardar(new CategoriaProblema("Correo",
                 "Cuentas de correo que no envían o no reciben mensajes.", Prioridad.MEDIA, n1));
         repositorioCategoria.guardar(new CategoriaProblema("Facturación y pagos",

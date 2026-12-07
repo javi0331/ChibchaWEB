@@ -18,7 +18,8 @@ public class AlmacenClavesEntorno implements AlmacenClaves {
             "AES-256", 32,
             "ChaCha20", 32,
             "3DES", 24,
-            "Twofish", 32);
+            "Twofish", 32,
+            ID_CLAVE_INTEGRIDAD, 32);
 
     private final String prefijo;
     private final Function<String, String> lectorEntorno;

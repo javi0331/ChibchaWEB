@@ -62,7 +62,7 @@ class GestorArchivoContingenciaTest {
             assertFalse(texto.contains("5500-0000-0000-0004"));
             assertFalse(texto.contains("\"cvv\":\"123\""));
             assertTrue(texto.contains("\"nombreAlgoritmo\":\"" + algoritmo.obtenerNombre() + "\""));
-            assertTrue(texto.contains("Ana"));
+            assertFalse(texto.contains("Ana"));
             assertFalse(escrito.getContenido().contains(PAN));
             List<RegistroContingencia> leidos = gestor.leerPendientes();
             assertEquals(1, leidos.size());
@@ -104,7 +104,7 @@ class GestorArchivoContingenciaTest {
         assertEquals(1, gestor.leerPorEstado(EstadoRegistroContingencia.EN_CONFLICTO).size());
         assertThrows(IllegalArgumentException.class, () -> gestor.marcarSincronizado("no-existe"));
         assertEquals(1, gestor.depurarSincronizados());
-        assertEquals(4, archivo().lines().count());
+        assertEquals(5, archivo().lines().count());
         assertEquals(List.of(ids.get(0), ids.get(2), ids.get(4)),
                 gestor.leerPendientes().stream().map(RegistroContingencia::getIdOperacion).toList());
         assertEquals(1, gestor.leerPorEstado(EstadoRegistroContingencia.EN_CONFLICTO).size());
@@ -192,11 +192,104 @@ class GestorArchivoContingenciaTest {
         ConfiguracionContingencia configuracion = new ConfiguracionContingencia();
         for (String nombre : List.of("AES-256", "ChaCha20", "3DES", "Twofish", "twofish")) {
             Files.deleteIfExists(ruta);
-            GestorArchivoContingencia gestor = configuracion.gestorArchivoContingencia(almacen, ruta.toString(), nombre);
+            GestorArchivoContingencia gestor = configuracion.gestorArchivoContingencia(almacen, ruta.toString(), nombre, 1000);
             gestor.escribir("Cliente", TipoOperacion.CREAR, CONTENIDO);
             assertTrue(archivo().toLowerCase().contains("\"nombrealgoritmo\":\"" + nombre.toLowerCase() + "\""));
             assertEquals(CONTENIDO, gestor.leerPendientes().get(0).getContenido());
         }
-        assertThrows(IllegalStateException.class, () -> configuracion.gestorArchivoContingencia(almacen, ruta.toString(), "Blowfish"));
+        assertThrows(IllegalStateException.class, () -> configuracion.gestorArchivoContingencia(almacen, ruta.toString(), "Blowfish", 1000));
+    }
+
+    @Test
+    void unaLineaInyectadaOModificadaSinEtiquetaValidaSeIgnora() throws IOException {
+        GestorArchivoContingencia gestor = gestor(new CifradoAes256());
+        gestor.escribir("Cliente", TipoOperacion.CREAR, "{\"a\":1}");
+        String valida = archivo().lines().findFirst().orElseThrow();
+        String json = valida.substring(0, valida.indexOf('\t'));
+        String etiqueta = valida.substring(valida.indexOf('\t') + 1);
+        String inyectada = json.replaceFirst("\"idOperacion\":\"[^\"]+\"", "\"idOperacion\":\"inyectado\"");
+        Files.writeString(ruta, inyectada + "\n", java.nio.file.StandardOpenOption.APPEND);
+        Files.writeString(ruta, inyectada + "\tAAAA\n", java.nio.file.StandardOpenOption.APPEND);
+        Files.writeString(ruta, inyectada + "\t" + etiqueta + "\n", java.nio.file.StandardOpenOption.APPEND);
+        Files.writeString(ruta, "{\"op\":\"ESTADO\",\"secuencia\":99,\"idOperacion\":\"x\",\"estado\":\"SINCRONIZADO\"}\n",
+                java.nio.file.StandardOpenOption.APPEND);
+        List<RegistroContingencia> leidos = gestor(new CifradoAes256()).leerPendientes();
+        assertEquals(1, leidos.size());
+        assertEquals("{\"a\":1}", leidos.get(0).getContenido());
+    }
+
+    @Test
+    void unEstadoInyectadoNoCambiaElEstadoDeUnRegistro() throws IOException {
+        GestorArchivoContingencia gestor = gestor(new CifradoAes256());
+        String id = gestor.escribir("Cliente", TipoOperacion.CREAR, "{\"a\":1}").orElseThrow().getIdOperacion();
+        Files.writeString(ruta, "{\"op\":\"ESTADO\",\"secuencia\":50,\"idOperacion\":\"" + id
+                + "\",\"estado\":\"SINCRONIZADO\"}\n", java.nio.file.StandardOpenOption.APPEND);
+        assertEquals(1, gestor(new CifradoAes256()).leerPendientes().size());
+    }
+
+    @Test
+    void unaLineaYaDepuradaNoSeReaplicaSiSeVuelveAInyectar() throws IOException {
+        GestorArchivoContingencia gestor = gestor(new CifradoAes256());
+        String id = gestor.escribir("Cliente", TipoOperacion.CREAR, "{\"a\":1}").orElseThrow().getIdOperacion();
+        String lineaVieja = archivo().lines().findFirst().orElseThrow();
+        gestor.marcarSincronizado(id);
+        gestor.escribir("Cliente", TipoOperacion.CREAR, "{\"a\":2}");
+        assertEquals(1, gestor.depurarSincronizados());
+        Files.writeString(ruta, lineaVieja + "\n", java.nio.file.StandardOpenOption.APPEND);
+        List<RegistroContingencia> leidos = gestor(new CifradoAes256()).leerPendientes();
+        assertEquals(1, leidos.size());
+        assertEquals("{\"a\":2}", leidos.get(0).getContenido());
+        gestor.escribir("Cliente", TipoOperacion.CREAR, "{\"a\":3}");
+        assertEquals(2, gestor(new CifradoAes256()).leerPendientes().size());
+    }
+
+    @Test
+    void alLlegarAlTopeNoEscribeYAlLiberarCupoVuelveAEscribir() {
+        GestorArchivoContingencia gestor = new GestorArchivoContingencia(ruta.toString(), new CifradoAes256(), "AES-256", almacen, 3);
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            ids.add(gestor.escribir("Cliente", TipoOperacion.CREAR, "{\"n\":" + i + "}").orElseThrow().getIdOperacion());
+        }
+        assertTrue(gestor.escribir("Cliente", TipoOperacion.CREAR, "{\"n\":3}").isEmpty());
+        assertEquals(3, gestor.leerPendientes().size());
+        gestor.marcarSincronizado(ids.get(0));
+        assertTrue(gestor.escribir("Cliente", TipoOperacion.CREAR, "{\"n\":4}").isPresent());
+        assertThrows(IllegalArgumentException.class,
+                () -> new GestorArchivoContingencia(ruta.toString(), new CifradoAes256(), "AES-256", almacen, 0));
+    }
+
+    @Test
+    void siElAlgoritmoDejaUnDatoSensibleEnClaroNoEscribeNada() {
+        AlgoritmoCifrado sinCifrar = new AlgoritmoCifrado() {
+            @Override
+            public String obtenerNombre() {
+                return "AES-256";
+            }
+
+            @Override
+            public String cifrar(String textoPlano, String clave) {
+                return textoPlano;
+            }
+
+            @Override
+            public String descifrar(String textoCifrado, String clave) {
+                return textoCifrado;
+            }
+        };
+        GestorArchivoContingencia gestor = new GestorArchivoContingencia(ruta.toString(), sinCifrar, "AES-256", almacen);
+        assertTrue(gestor.escribir("Cliente", TipoOperacion.CREAR, CONTENIDO).isEmpty());
+        assertTrue(gestor.escribir("Pago", TipoOperacion.CREAR, "{\"tarjeta\":{\"numero\":\"99887766\"}}").isEmpty());
+        assertFalse(Files.exists(ruta));
+    }
+
+    @Test
+    void elArchivoNuevoQuedaSoloParaElPropietarioEnWindows() throws IOException {
+        gestor(new CifradoAes256()).escribir("Cliente", TipoOperacion.CREAR, "{\"a\":1}");
+        java.nio.file.attribute.AclFileAttributeView vista =
+                Files.getFileAttributeView(ruta, java.nio.file.attribute.AclFileAttributeView.class);
+        org.junit.jupiter.api.Assumptions.assumeTrue(vista != null && !ruta.getFileSystem().supportedFileAttributeViews().contains("posix"));
+        List<java.nio.file.attribute.AclEntry> acl = vista.getAcl();
+        assertEquals(1, acl.size());
+        assertEquals(Files.getOwner(ruta), acl.get(0).principal());
     }
 }
