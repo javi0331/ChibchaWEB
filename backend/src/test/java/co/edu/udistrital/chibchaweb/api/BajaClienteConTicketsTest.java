@@ -21,15 +21,6 @@ class BajaClienteConTicketsTest extends BaseApiTickets {
     private static final String RUTA_PERFIL = "/api/clientes/mi-perfil";
     private static final String MENSAJE = "No puedes darte de baja mientras tengas tickets de soporte sin cerrar.";
 
-    private int crearSitio(String token, String nombre) throws Exception {
-        String cuerpo = mvc.perform(post("/api/sitios-web").contentType(MediaType.APPLICATION_JSON)
-                        .header("Authorization", "Bearer " + token)
-                        .content(json.writeValueAsString(Map.of("nombre", nombre, "plataforma", "UNIX",
-                                "idPaquete", 2, "idPlan", 2))))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        return json.readTree(cuerpo).get("id").asInt();
-    }
-
     private int radicarDe(String token, int idSitio) throws Exception {
         String cuerpo = radicar(token, datosTicket(idSitio, idCategoria(token, "Correo"),
                 "El correo no envia mensajes desde ayer"))

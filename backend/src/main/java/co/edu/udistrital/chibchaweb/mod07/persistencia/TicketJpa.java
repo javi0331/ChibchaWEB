@@ -25,8 +25,11 @@ public interface TicketJpa extends Repository<Ticket, Integer> {
 
     @Query("""
             select t from Ticket t
-            left join t.nivelActual n
-            left join t.agenteAsignado a
+            join fetch t.reportadoPor
+            join fetch t.sitioAfectado
+            join fetch t.categoria
+            left join fetch t.nivelActual n
+            left join fetch t.agenteAsignado a
             where (:consecutivo is null or t.consecutivo = :consecutivo)
               and (:idContratante is null or t.reportadoPor.id = :idContratante)
               and (:idAgente is null or a.id = :idAgente)

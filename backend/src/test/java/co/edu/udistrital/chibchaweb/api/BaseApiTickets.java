@@ -131,6 +131,22 @@ abstract class BaseApiTickets extends BaseApiSolicitudes {
         return mvc.perform(peticion);
     }
 
+    protected int crearSitio(String token, String nombre) throws Exception {
+        String cuerpo = mvc.perform(post("/api/sitios-web").contentType(MediaType.APPLICATION_JSON)
+                        .header("Authorization", "Bearer " + token)
+                        .content(json.writeValueAsString(Map.of("nombre", nombre, "plataforma", "UNIX",
+                                "idPaquete", 2, "idPlan", 2))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return json.readTree(cuerpo).get("id").asInt();
+    }
+
+    protected int radicarEn(String token, int idSitio, String categoria) throws Exception {
+        String cuerpo = radicar(token, datosTicket(idSitio, idCategoria(token, categoria),
+                "El servicio presenta fallas desde hace horas"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return json.readTree(cuerpo).get("id").asInt();
+    }
+
     protected JsonNode radicarDeLaura(String categoria) throws Exception {
         String token = laura();
         String cuerpo = radicar(token, datosTicket(idSitioLaura(token), idCategoria(token, categoria),

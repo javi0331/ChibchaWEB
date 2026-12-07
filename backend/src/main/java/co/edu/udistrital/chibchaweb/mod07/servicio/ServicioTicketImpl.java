@@ -3,6 +3,7 @@ package co.edu.udistrital.chibchaweb.mod07.servicio;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod02.dominio.AgenteSoporte;
 import co.edu.udistrital.chibchaweb.mod07.dominio.CategoriaProblema;
+import co.edu.udistrital.chibchaweb.mod07.dominio.CriterioBusquedaTicket;
 import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioCategoriaProblema;
 import co.edu.udistrital.chibchaweb.mod07.dominio.RepositorioTicket;
 import co.edu.udistrital.chibchaweb.mod07.dominio.SeguimientoTicket;
@@ -61,6 +62,15 @@ public class ServicioTicketImpl implements ServicioTicket {
     @Transactional(readOnly = true)
     public Optional<Ticket> buscarPorId(Integer idTicket) {
         return repositorioTicket.buscarPorId(idTicket);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Ticket> consultar(CriterioBusquedaTicket criterio) {
+        if (criterio == null) {
+            throw new IllegalArgumentException("El criterio de búsqueda es obligatorio.");
+        }
+        return repositorioTicket.buscarPorCriterio(criterio);
     }
 
     @Override
