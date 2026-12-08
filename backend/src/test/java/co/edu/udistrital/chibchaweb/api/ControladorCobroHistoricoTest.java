@@ -92,6 +92,23 @@ class ControladorCobroHistoricoTest extends BaseApiSolicitudes {
     }
 
     @Test
+    void elFinancieroBuscaAlPagadorPorNombreDocumentoOCorreoYNadieMasPuede() throws Exception {
+        JsonNode porCorreo = leer(tokenFinanciero, "/api/cobros/pagadores?texto=uno@historico");
+        assertEquals(1, porCorreo.size());
+        assertEquals(idUno, porCorreo.get(0).get("id").asInt());
+        assertEquals("CLIENTE", porCorreo.get(0).get("tipo").asText());
+        JsonNode porDocumento = leer(tokenFinanciero, "/api/cobros/pagadores?texto=8400000002");
+        assertEquals(1, porDocumento.size());
+        assertEquals(idDos, porDocumento.get(0).get("id").asInt());
+        assertTrue(leer(tokenFinanciero, "/api/cobros/pagadores?texto=zzzinexistente").isEmpty());
+        mvc.perform(get("/api/cobros/pagadores").param("texto", "  ").header("Authorization", "Bearer " + tokenFinanciero))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/cobros/pagadores?texto=uno").header("Authorization", "Bearer " + tokenUno))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/cobros/pagadores?texto=uno")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void elClienteVeSoloSusPagosConElMedioEnmascarado() throws Exception {
         String cuerpo = mvc.perform(get(HISTORICO).header("Authorization", "Bearer " + tokenUno))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

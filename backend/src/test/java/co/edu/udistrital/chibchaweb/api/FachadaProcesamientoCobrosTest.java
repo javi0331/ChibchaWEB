@@ -39,6 +39,7 @@ class FachadaProcesamientoCobrosTest extends BaseApiSolicitudes {
             "GET /api/ordenes-cobro",
             "GET /api/ordenes-cobro/{id}",
             "GET /api/cobros/historico",
+            "GET /api/cobros/pagadores",
             "POST /api/pagos/{referencia}/verificacion");
 
     @Autowired

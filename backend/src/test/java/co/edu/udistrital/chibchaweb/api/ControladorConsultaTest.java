@@ -188,6 +188,21 @@ class ControladorConsultaTest {
     }
 
     @Test
+    void buscaClientesPorCorreoYPuedeLimitarseALosDirectos() throws Exception {
+        JsonNode porCorreo = lista(empleado(), "/clientes?correo=PAG7@consulta");
+        assertEquals(1, porCorreo.size());
+        assertEquals("pag7@consulta.co", porCorreo.get(0).get("correo").asText());
+        assertEquals(0, lista(empleado(), "/clientes?correo=no.existe@nada").size());
+        JsonNode directos = lista(empleado(), "/clientes?nombre=Paginacion&soloDirectos=true");
+        assertEquals(20, directos.size());
+        directos.forEach(c -> assertTrue(c.get("idDistribuidor").isNull()));
+        assertEquals(1, lista(empleado(), "/clientes?nombre=Paginacion&soloDirectos=true&pagina=2").size());
+        assertEquals(4, lista(empleado(), "/clientes?nombre=Paginacion&soloDirectos=false&idDistribuidor="
+                + idAndina).size() + 1);
+        consultar(empleado(), "/clientes?correo=" + "x".repeat(255)).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void entregaPaginasDeVeinteRegistrosIgnorandoElTamanioPedido() throws Exception {
         JsonNode primera = lista(empleado(), "/clientes?nombre=Paginacion");
         assertEquals(20, primera.size());

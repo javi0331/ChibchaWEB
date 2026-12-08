@@ -9,6 +9,10 @@ public class CriterioBusquedaCliente {
 
     private String nombre;
 
+    private String correo;
+
+    private Boolean soloDirectos = false;
+
     private String codigoPais;
 
     private EstadoContratante estado;
@@ -27,7 +31,7 @@ public class CriterioBusquedaCliente {
     }
 
     public Boolean estaVacio() {
-        return numeroDocumento == null && nombre == null && codigoPais == null && estado == null
+        return numeroDocumento == null && nombre == null && correo == null && !soloDirectos && codigoPais == null && estado == null
                 && idDistribuidor == null;
     }
 
@@ -45,6 +49,22 @@ public class CriterioBusquedaCliente {
 
     public void setNombre(String nombre) {
         this.nombre = nombre;
+    }
+
+    public String getCorreo() {
+        return correo;
+    }
+
+    public void setCorreo(String correo) {
+        this.correo = correo;
+    }
+
+    public Boolean getSoloDirectos() {
+        return soloDirectos;
+    }
+
+    public void setSoloDirectos(Boolean soloDirectos) {
+        this.soloDirectos = soloDirectos != null && soloDirectos;
     }
 
     public String getCodigoPais() {

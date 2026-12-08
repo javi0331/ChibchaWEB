@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSesion } from "@/components/ContextoSesion";
 import { EnConstruccion } from "@/components/EnConstruccion";
+import { BuscadorPersona } from "@/components/BuscadorPersona";
 import { Icono } from "@/components/Icono";
 import { InsigniaEstado } from "@/components/InsigniaEstado";
 import { ErrorApi, llamarApi } from "@/lib/api";
+import { buscarClientes, type Candidato } from "@/lib/busqueda";
 import { TAMANIO_PAGINA, consulta } from "@/lib/gestion";
 import { tieneAlgunRol } from "@/lib/sesion";
 import {
@@ -44,6 +46,7 @@ export default function PaginaBandejaSolicitudes() {
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [filtros, setFiltros] = useState<Filtros>(SIN_FILTROS);
   const [aplicados, setAplicados] = useState<Filtros>(SIN_FILTROS);
+  const [clienteFiltro, setClienteFiltro] = useState<Candidato | null>(null);
   const [pagina, setPagina] = useState(1);
   const [idSeleccionada, setIdSeleccionada] = useState<number | null>(null);
   const [idEnviando, setIdEnviando] = useState<number | null>(null);
@@ -78,6 +81,7 @@ export default function PaginaBandejaSolicitudes() {
 
   function limpiarFiltros() {
     setFiltros(SIN_FILTROS);
+    setClienteFiltro(null);
     setAplicados(SIN_FILTROS);
     setPagina(1);
   }
@@ -144,16 +148,17 @@ export default function PaginaBandejaSolicitudes() {
               ))}
             </select>
           </label>
-          <label className={styles.campoFiltro}>
-            <span>Cliente (número)</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={filtros.idCliente}
-              maxLength={9}
-              onChange={(e) => setFiltros({ ...filtros, idCliente: e.target.value.replace(/\D/g, "") })}
+          <div className={styles.campoFiltro}>
+            <BuscadorPersona
+              etiqueta="Cliente"
+              buscar={(texto) => buscarClientes(texto)}
+              elegido={clienteFiltro}
+              alElegir={(c) => {
+                setClienteFiltro(c);
+                setFiltros({ ...filtros, idCliente: c ? String(c.id) : "" });
+              }}
             />
-          </label>
+          </div>
           <label className={styles.campoFiltro}>
             <span>Desde</span>
             <input type="date" value={filtros.desde} onChange={(e) => setFiltros({ ...filtros, desde: e.target.value })} />

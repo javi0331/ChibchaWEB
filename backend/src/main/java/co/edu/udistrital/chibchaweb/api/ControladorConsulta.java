@@ -72,14 +72,18 @@ public class ControladorConsulta {
             @RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
             @RequestParam(required = false) @Size(max = 20, message = "El documento admite hasta 20 caracteres.") String documento,
             @RequestParam(required = false) @Size(max = 80, message = "El nombre admite hasta 80 caracteres.") String nombre,
+            @RequestParam(required = false) @Size(max = 254, message = "El correo admite hasta 254 caracteres.") String correo,
             @RequestParam(required = false) @Size(max = 2, message = MENSAJE_PAIS) @Pattern(regexp = "^[A-Za-z]*$", message = MENSAJE_PAIS) String codigoPais,
             @RequestParam(required = false) EstadoContratante estado,
             @RequestParam(required = false) Integer idDistribuidor,
+            @RequestParam(required = false) Boolean soloDirectos,
             @RequestParam(defaultValue = "1") @Min(value = 1, message = MENSAJE_PAGINA) @Max(value = PAGINA_MAXIMA, message = MENSAJE_PAGINA) Integer pagina) {
         Alcance alcance = alcanceClientes(sesion, cuenta);
         CriterioBusquedaCliente criterio = new CriterioBusquedaCliente(pagina);
         criterio.setNumeroDocumento(texto(documento));
         criterio.setNombre(texto(nombre));
+        criterio.setCorreo(texto(correo));
+        criterio.setSoloDirectos(soloDirectos);
         criterio.setCodigoPais(texto(codigoPais) == null ? null : texto(codigoPais).toUpperCase());
         criterio.setEstado(estado);
         criterio.setIdDistribuidor(alcance.todos() ? idDistribuidor : alcance.idDistribuidor());

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AccesoDenegado } from "@/components/AccesoDenegado";
 import { useSesion } from "@/components/ContextoSesion";
+import { BuscadorPersona } from "@/components/BuscadorPersona";
 import { Icono } from "@/components/Icono";
 import { InsigniaTono } from "@/components/InsigniaTono";
 import {
@@ -19,6 +20,7 @@ import {
   type VistaOrdenCobro,
   type VistaPago,
 } from "@/lib/cobros";
+import { buscarPagadores, type Candidato } from "@/lib/busqueda";
 import { formatearDinero, formatearFechaIso } from "@/lib/dinero";
 import { formatearFechaHora } from "@/lib/dominios";
 import { tieneAlgunRol } from "@/lib/sesion";
@@ -36,7 +38,7 @@ export default function PaginaCobros() {
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [periodo, setPeriodo] = useState({ desde: "", hasta: "" });
-  const [idPagador, setIdPagador] = useState("");
+  const [pagador, setPagador] = useState<Candidato | null>(null);
   const [pagadorAplicado, setPagadorAplicado] = useState("");
   const [ordenes, setOrdenes] = useState<VistaOrdenCobro[] | null>(null);
   const [pagos, setPagos] = useState<VistaPago[] | null>(null);
@@ -86,13 +88,13 @@ export default function PaginaCobros() {
     }
     setAviso(null);
     setPeriodo({ desde, hasta });
-    setPagadorAplicado(idPagador);
+    setPagadorAplicado(pagador ? String(pagador.id) : "");
   }
 
   function limpiar() {
     setDesde("");
     setHasta("");
-    setIdPagador("");
+    setPagador(null);
     setPeriodo({ desde: "", hasta: "" });
     setPagadorAplicado("");
     setAviso(null);
@@ -211,16 +213,15 @@ export default function PaginaCobros() {
             <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
           </label>
           {puedeCobrar && (
-            <label className={styles.campoFiltro}>
-              <span>Pagador (número) para el historial</span>
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={9}
-                value={idPagador}
-                onChange={(e) => setIdPagador(e.target.value.replace(/\D/g, ""))}
+            <div className={styles.campoFiltro}>
+              <BuscadorPersona
+                etiqueta="Pagador para el historial"
+                buscar={buscarPagadores}
+                elegido={pagador}
+                alElegir={setPagador}
+                ayuda="Busca por nombre, documento o correo del cliente o distribuidor."
               />
-            </label>
+            </div>
           )}
           <button type="submit" className={styles.botonEnviar}>
             <Icono nombre="buscar" tamanio={16} />
@@ -303,7 +304,7 @@ export default function PaginaCobros() {
 
         <h2 className={styles.subtitulo}>Historial de pagos</h2>
         {puedeCobrar && !pagadorAplicado && (
-          <p className={styles.vacio}>Indica el número del pagador y presiona Buscar para ver su historial.</p>
+          <p className={styles.vacio}>Busca al pagador, elígelo y presiona Buscar para ver su historial.</p>
         )}
         {errorPagos && (
           <div className={styles.alertaError} role="alert">

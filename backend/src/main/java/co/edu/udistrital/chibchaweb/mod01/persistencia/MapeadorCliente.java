@@ -61,6 +61,13 @@ public class MapeadorCliente implements RepositorioCliente {
                         constructor.concat(raiz.<String>get("nombres"), " "), raiz.<String>get("apellidos"));
                 condiciones.add(constructor.like(constructor.lower(nombreCompleto), patron, '\\'));
             }
+            if (criterio.getCorreo() != null) {
+                String patron = "%" + escapar(criterio.getCorreo().toLowerCase()) + "%";
+                condiciones.add(constructor.like(constructor.lower(raiz.<String>get("correo")), patron, '\\'));
+            }
+            if (criterio.getSoloDirectos()) {
+                condiciones.add(constructor.isNull(raiz.get("idDistribuidor")));
+            }
             if (criterio.getCodigoPais() != null) {
                 condiciones.add(constructor.equal(raiz.get("direccion").get("codigoPais"), criterio.getCodigoPais()));
             }

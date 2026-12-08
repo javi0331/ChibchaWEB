@@ -1,7 +1,10 @@
 package co.edu.udistrital.chibchaweb.api;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.CriterioBusquedaCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
+import co.edu.udistrital.chibchaweb.mod02.dominio.CriterioBusquedaDistribuidor;
+import co.edu.udistrital.chibchaweb.mod03.servicio.ServicioConsulta;
 import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
 import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
@@ -19,6 +22,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.util.ArrayList;
 import java.util.List;
 
 @RestController
@@ -28,11 +34,16 @@ public class ControladorCobro {
     private static final String MENSAJE_NO_ENCONTRADA = "No encontramos esa orden de cobro.";
     private static final String MENSAJE_HISTORICO_NO_ENCONTRADO = "No encontramos pagos para ese cliente.";
 
+    private static final int TAMANIO_BUSQUEDA = 10;
+
     private final ServicioCobro servicioCobro;
     private final ServicioAutenticacion servicioAutenticacion;
     private final Clock reloj;
+    private final ServicioConsulta servicioConsulta;
 
-    public ControladorCobro(ServicioCobro servicioCobro, ServicioAutenticacion servicioAutenticacion, Clock reloj) {
+    public ControladorCobro(ServicioCobro servicioCobro, ServicioAutenticacion servicioAutenticacion, Clock reloj,
+                            ServicioConsulta servicioConsulta) {
+        this.servicioConsulta = servicioConsulta;
         this.servicioCobro = servicioCobro;
         this.servicioAutenticacion = servicioAutenticacion;
         this.reloj = reloj;
@@ -109,6 +120,38 @@ public class ControladorCobro {
                 .filter(orden -> alcance.todos() || orden.getPagador().getId().equals(alcance.idPagador()))
                 .map(VistaOrdenCobro::de)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADA));
+    }
+
+    @RequierePermiso(CodigosPermiso.COBRAR)
+    @GetMapping("/cobros/pagadores")
+    public List<VistaPagadorBusqueda> buscarPagadores(
+            @RequestParam @NotBlank(message = "Escribe un nombre, documento o correo.")
+            @Size(max = 254, message = "La búsqueda admite hasta 254 caracteres.") String texto) {
+        String buscado = texto.trim();
+        if (buscado.isEmpty()) {
+            throw new IllegalArgumentException("Escribe un nombre, documento o correo.");
+        }
+        List<VistaPagadorBusqueda> encontrados = new ArrayList<>();
+        CriterioBusquedaCliente clientes = new CriterioBusquedaCliente(1);
+        clientes.setTamanioPagina(TAMANIO_BUSQUEDA);
+        CriterioBusquedaDistribuidor distribuidores = new CriterioBusquedaDistribuidor(1);
+        distribuidores.setTamanioPagina(TAMANIO_BUSQUEDA);
+        if (buscado.contains("@")) {
+            clientes.setCorreo(buscado);
+        } else if (buscado.chars().allMatch(c -> Character.isLetterOrDigit(c) && c < 128)
+                && buscado.chars().anyMatch(Character::isDigit)) {
+            clientes.setNumeroDocumento(buscado);
+            distribuidores.setNit(buscado);
+        } else {
+            clientes.setNombre(buscado);
+            distribuidores.setRazonSocial(buscado);
+        }
+        servicioConsulta.consultarClientes(clientes).forEach(c -> encontrados.add(VistaPagadorBusqueda.de(c)));
+        if (!buscado.contains("@")) {
+            servicioConsulta.consultarDistribuidores(distribuidores)
+                    .forEach(d -> encontrados.add(VistaPagadorBusqueda.de(d)));
+        }
+        return encontrados;
     }
 
     @RequierePermiso({CodigosPermiso.CONSULTAR_PAGOS, CodigosPermiso.COBRAR})

@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { BuscadorPersona } from "@/components/BuscadorPersona";
 import { InsigniaTono } from "@/components/InsigniaTono";
+import { buscarDistribuidores, type Candidato } from "@/lib/busqueda";
 import {
   nombreCompleto,
   validarEntero,
@@ -53,6 +55,7 @@ export function PestanaClientes({ esPersonal }: PropiedadesPestana) {
   const [version, setVersion] = useState(0);
   const [errores, setErrores] = useState<ErroresFiltros>({});
   const [seleccionado, setSeleccionado] = useState<number | null>(null);
+  const [distribuidor, setDistribuidor] = useState<Candidato | null>(null);
 
   function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -65,6 +68,7 @@ export function PestanaClientes({ esPersonal }: PropiedadesPestana) {
 
   function limpiar() {
     setBorrador(SIN_FILTROS);
+    setDistribuidor(null);
     setAplicados(SIN_FILTROS);
     setErrores({});
     setVersion((v) => v + 1);
@@ -89,7 +93,18 @@ export function PestanaClientes({ esPersonal }: PropiedadesPestana) {
           </select>
         </div>
         {esPersonal && (
-          <CampoTexto id="cli-distribuidor" etiqueta="Número de distribuidor" valor={borrador.idDistribuidor} maximo={9} error={errores.idDistribuidor ?? null} alCambiar={(v) => setBorrador({ ...borrador, idDistribuidor: v })} />
+          <div className={gestion.campo}>
+            <BuscadorPersona
+              etiqueta="Distribuidor"
+              buscar={buscarDistribuidores}
+              elegido={distribuidor}
+              alElegir={(d) => {
+                setDistribuidor(d);
+                setBorrador({ ...borrador, idDistribuidor: d ? String(d.id) : "" });
+              }}
+              ayuda="Busca por razón social o NIT."
+            />
+          </div>
         )}
         <AccionesFiltro alLimpiar={limpiar} />
       </form>

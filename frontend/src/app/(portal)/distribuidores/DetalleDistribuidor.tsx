@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { BuscadorPersona } from "@/components/BuscadorPersona";
 import { Icono } from "@/components/Icono";
 import { llamarApi } from "@/lib/api";
+import { buscarClientes, type Candidato } from "@/lib/busqueda";
 import { formatearTelefono } from "@/lib/dominios";
 import {
   ETIQUETA_CATEGORIA,
@@ -25,7 +27,7 @@ interface Aviso {
 export function DetalleDistribuidor({ id, alCambiar }: PropiedadesDetalle) {
   const [distribuidor, setDistribuidor] = useState<VistaDistribuidor | null>(null);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
-  const [idCliente, setIdCliente] = useState("");
+  const [cliente, setCliente] = useState<Candidato | null>(null);
   const [trabajando, setTrabajando] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
 
@@ -48,20 +50,19 @@ export function DetalleDistribuidor({ id, alCambiar }: PropiedadesDetalle) {
   async function asociar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     setAviso(null);
-    const numero = Number(idCliente);
-    if (!Number.isInteger(numero) || numero <= 0) {
-      setAviso({ tipo: "error", texto: "Escribe el número de cliente, un entero positivo." });
+    if (!cliente) {
+      setAviso({ tipo: "error", texto: "Busca y elige el cliente que vas a asociar." });
       return;
     }
     setTrabajando(true);
     try {
       const actualizado = await llamarApi<VistaDistribuidor>(`/distribuidores/${id}/clientes`, {
         method: "POST",
-        body: JSON.stringify({ idCliente: numero }),
+        body: JSON.stringify({ idCliente: cliente.id }),
       });
       setDistribuidor(actualizado);
-      setIdCliente("");
-      setAviso({ tipo: "exito", texto: `Asociamos al cliente ${numero} a la cartera.` });
+      setCliente(null);
+      setAviso({ tipo: "exito", texto: `Asociamos a ${cliente.nombre} a la cartera.` });
       alCambiar();
     } catch (e) {
       setAviso({ tipo: "error", texto: mensajeDeError(e, "No pudimos asociar al cliente.") });
@@ -132,17 +133,16 @@ export function DetalleDistribuidor({ id, alCambiar }: PropiedadesDetalle) {
       </dl>
 
       <form onSubmit={asociar} className={styles.filtros} noValidate>
-        <label className={styles.campo}>
-          <span className={styles.etiqueta}>Asociar cliente (número)</span>
-          <input
-            type="text"
-            inputMode="numeric"
-            value={idCliente}
-            onChange={(e) => setIdCliente(e.target.value.replace(/\D/g, ""))}
-            maxLength={9}
-            autoComplete="off"
+        <div className={styles.campo}>
+          <BuscadorPersona
+            etiqueta="Asociar cliente"
+            buscar={(texto) => buscarClientes(texto, { soloDirectos: "true", estado: "ACTIVO" })}
+            elegido={cliente}
+            alElegir={setCliente}
+            ayuda="Solo aparecen clientes activos que no tienen distribuidor."
+            sinResultados="No hay clientes directos activos con esa búsqueda."
           />
-        </label>
+        </div>
         <button type="submit" className={styles.botonPrimario} disabled={trabajando}>
           Asociar cliente
         </button>
