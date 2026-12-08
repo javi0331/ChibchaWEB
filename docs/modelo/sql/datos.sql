@@ -298,6 +298,75 @@ INSERT INTO registro_auditoria (id, fecha_hora_utc, nombre_usuario, rol, operaci
 (5, '2026-11-01 01:58:20+00', 'SISTEMA', 'SISTEMA', 'MOD09.CONTINGENCIA', 'PENDIENTE_SINCRONIZACION', 'Base de datos sin respuesta por 5 s; 2 operaciones guardadas en el archivo de contingencia'),
 (6, '2026-11-01 02:03:47+00', 'SISTEMA', 'SISTEMA', 'MOD09.SINCRONIZACION', 'EXITOSA', '2 operaciones reintegradas en orden cronológico');
 
+INSERT INTO contratante (id, tipo_documento, numero_documento, correo, telefono, direccion_linea, direccion_ciudad, direccion_region, direccion_codigo_postal, direccion_codigo_pais, estado, fecha_registro) OVERRIDING SYSTEM VALUE VALUES
+(11, 'CC', '1010111211', 'camilo.herrera@correo.co', '+573101110011', 'Calle 85 # 15-20, oficina 301', 'Bogotá D.C.', 'Bogotá D.C.', '110221', 'CO', 'ACTIVO', '2026-02-10'),
+(12, 'CC', '1020222322', 'luisa.ortiz@correo.co', '+573102220022', 'Carrera 43A # 1-50, local 12', 'Medellín', 'Antioquia', '050021', 'CO', 'ACTIVO', '2026-02-24'),
+(13, 'CC', '1030333433', 'marcos.bernal@correo.co', '+573103330033', 'Carrera 27 # 36-14', 'Bucaramanga', 'Santander', '680003', 'CO', 'ACTIVO', '2026-03-12'),
+(14, 'CC', '40111222', 'diana.rojas@correo.co', '+573104440044', 'Carrera 10 # 19-65, local 4', 'Tunja', 'Boyacá', '150001', 'CO', 'ACTIVO', '2026-04-06'),
+(15, 'CC', '74333444', 'sergio.moreno@correo.co', '+573105550055', 'Calle 24 # 19-30', 'Paipa', 'Boyacá', '150210', 'CO', 'ACTIVO', '2026-04-21');
+
+INSERT INTO cliente (id, nombres, apellidos, id_distribuidor) VALUES
+(11, 'Camilo Andrés', 'Herrera Duarte', 1),
+(12, 'Luisa Fernanda', 'Ortiz Parra', 1),
+(13, 'Marcos Julián', 'Bernal Silva', 1),
+(14, 'Diana Patricia', 'Rojas Cely', 2),
+(15, 'Sergio Iván', 'Moreno Pinzón', 2);
+
+INSERT INTO autorizacion_tratamiento_datos (id, id_titular, version_politica, fecha_aceptacion) OVERRIDING SYSTEM VALUE VALUES
+(7, 11, '2026.1', '2026-02-10 15:00:00+00'),
+(8, 12, '2026.1', '2026-02-24 16:10:00+00'),
+(9, 13, '2026.1', '2026-03-12 14:30:00+00'),
+(10, 14, '2026.1', '2026-04-06 13:45:00+00'),
+(11, 15, '2026.1', '2026-04-21 17:20:00+00');
+
+INSERT INTO sitio_web (id, id_titular, id_paquete, id_plan, nombre, plataforma, estado, fecha_contratacion, fecha_proximo_cobro) OVERRIDING SYSTEM VALUE VALUES
+(8, 11, 2, 2, 'mayoristadelnorte', 'UNIX', 'ACTIVO', '2026-02-12', '2027-02-15'),
+(9, 12, 3, 1, 'agenciaboreal', 'UNIX', 'ACTIVO', '2026-02-26', '2026-12-01'),
+(10, 13, 3, 1, 'colegiosagradocorazon', 'UNIX', 'ACTIVO', '2026-03-14', '2026-12-01'),
+(11, 14, 1, 1, 'distribuidoraandina', 'UNIX', 'ACTIVO', '2026-04-08', '2026-12-01'),
+(12, 15, 2, 3, 'cafeboyaca', 'UNIX', 'ACTIVO', '2026-04-23', '2027-05-22');
+
+INSERT INTO dominio (id, id_sitio_web, nombre, estado, fecha_registro, fecha_vencimiento) OVERRIDING SYSTEM VALUE
+SELECT n + 6,
+       CASE WHEN n <= 40 THEN 8 WHEN n <= 80 THEN 9 ELSE 10 END,
+       'cartera' || lpad(n::text, 3, '0') || '.com.co',
+       'ACTIVO',
+       DATE '2026-02-15' + n,
+       (DATE '2026-02-15' + n + INTERVAL '2 years')::date
+FROM generate_series(1, 110) AS n;
+
+INSERT INTO dominio (id, id_sitio_web, nombre, estado, fecha_registro, fecha_vencimiento) OVERRIDING SYSTEM VALUE
+SELECT n + 116,
+       CASE WHEN n <= 6 THEN 11 ELSE 12 END,
+       'andina' || lpad(n::text, 2, '0') || '.co',
+       CASE WHEN n = 12 THEN 'VENCIDO' ELSE 'ACTIVO' END,
+       CASE WHEN n = 12 THEN DATE '2025-10-01' ELSE DATE '2026-04-10' + n END,
+       CASE WHEN n = 12 THEN DATE '2026-10-01' ELSE (DATE '2026-04-10' + n + INTERVAL '1 year')::date END
+FROM generate_series(1, 12) AS n;
+
+INSERT INTO orden_cobro (id, numero, fecha_generacion, fecha_limite_pago, estado, id_pagador) OVERRIDING SYSTEM VALUE VALUES
+(7, 'OC-2026-000601', '2026-11-01', '2026-11-10', 'PAGADA', 1),
+(8, 'OC-2026-000602', '2026-11-15', '2026-11-25', 'PAGADA', 1),
+(9, 'OC-2026-000603', '2026-11-01', '2026-11-10', 'PAGADA', 2),
+(10, 'OC-2026-000604', '2026-11-20', '2026-11-30', 'PAGADA', 2);
+
+INSERT INTO linea_cobro (id, id_orden, concepto, periodo_inicio, periodo_fin, valor, valor_moneda, id_sitio_web) OVERRIDING SYSTEM VALUE VALUES
+(8, 7, 'Chibcha-Platino mensual - agenciaboreal (cartera TecnoRed)', '2026-11-01', '2026-11-30', 79900, 'COP', 9),
+(9, 7, 'Chibcha-Platino mensual - colegiosagradocorazon (cartera TecnoRed)', '2026-11-01', '2026-11-30', 79900, 'COP', 10),
+(10, 8, 'Chibcha-Oro trimestral - mayoristadelnorte (cartera TecnoRed)', '2026-11-15', '2027-02-14', 139900, 'COP', 8),
+(11, 9, 'Chibcha-Plata mensual - distribuidoraandina (cartera RedAndina)', '2026-11-01', '2026-11-30', 29900, 'COP', 11),
+(12, 10, 'Chibcha-Oro semestral - cafeboyaca (cartera RedAndina)', '2026-11-20', '2027-05-19', 269900, 'COP', 12);
+
+INSERT INTO pago (id, id_orden, fecha_hora, monto, monto_moneda, referencia_transaccion, descripcion_medio_pago, estado, codigo_autorizacion, codigo_respuesta, numero_comprobante) OVERRIDING SYSTEM VALUE VALUES
+(6, 7, '2026-11-02 00:36:40+00', 159800, 'COP', 'PG-9A1001', 'MASTERCARD ****', 'RECHAZADO', NULL, '51', NULL),
+(7, 7, '2026-11-03 14:10:22+00', 159800, 'COP', 'PG-9A1002', 'MASTERCARD ****', 'APROBADO', 'C20511', '00', 'CP-2026-00601'),
+(8, 8, '2026-11-18 10:25:47+00', 139900, 'COP', 'PG-9A1003', 'MASTERCARD ****', 'APROBADO', 'C21407', '00', 'CP-2026-00602'),
+(9, 9, '2026-11-05 09:02:11+00', 29900, 'COP', 'PG-9A1004', 'VISA ****', 'APROBADO', 'C20644', '00', 'CP-2026-00603'),
+(10, 10, '2026-11-22 16:48:30+00', 269900, 'COP', 'PG-9A1005', 'VISA ****', 'APROBADO', 'C21766', '00', 'CP-2026-00604');
+
+INSERT INTO liquidacion_comision (id, numero, periodo_inicio, periodo_fin, numero_dominios, base_comision, base_comision_moneda, categoria_aplicada, tasa_aplicada, valor_comision, valor_comision_moneda, estado, fecha_generacion, fecha_aprobacion, id_distribuidor, id_aprobador) OVERRIDING SYSTEM VALUE VALUES
+(7, 'LQ-2026-0040', '2026-08-01', '2026-08-31', 9, 3100000, 'COP', 'BASICO', 0.10, 310000, 'COP', 'ANULADA', '2026-09-01', NULL, 2, NULL);
+
 DO $$
 DECLARE
     t record;
