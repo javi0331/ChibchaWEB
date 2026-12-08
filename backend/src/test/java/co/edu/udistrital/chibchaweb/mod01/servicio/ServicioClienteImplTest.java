@@ -146,6 +146,14 @@ class ServicioClienteImplTest {
     }
 
     @Test
+    void rechazaRegistrarDosVecesLaMismaTarjeta() throws Exception {
+        Cliente c = existente(0);
+        assertThrows(IllegalStateException.class, () -> servicio.agregarMedioPago(7, tarjeta("4111111111111111")));
+        assertEquals(1, c.getMediosPago().size());
+        verify(repositorio, never()).actualizar(any());
+    }
+
+    @Test
     void noAgregaTarjetaAUnClienteInexistente() {
         when(repositorio.buscarPorId(99)).thenReturn(Optional.empty());
         assertThrows(java.util.NoSuchElementException.class, () -> servicio.agregarMedioPago(99, tarjeta("4111111111111111")));

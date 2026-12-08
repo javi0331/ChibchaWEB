@@ -5,6 +5,7 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.CriterioBusquedaCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.MedioPago;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaCredito;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import org.springframework.stereotype.Service;
@@ -80,8 +81,19 @@ public class ServicioClienteImpl implements ServicioCliente {
             throw new IllegalArgumentException("El medio de pago no es válido.");
         }
         Cliente cliente = obtener(idCliente);
+        if (medioPago instanceof TarjetaCredito nueva && yaRegistrada(cliente, nueva)) {
+            throw new IllegalStateException("Esa tarjeta ya está registrada en tu perfil.");
+        }
         cliente.agregarMedioPago(medioPago);
         repositorioCliente.actualizar(cliente);
+    }
+
+    private static boolean yaRegistrada(Cliente cliente, TarjetaCredito nueva) {
+        String numero = nueva.obtenerNumeroCompleto();
+        return cliente.getMediosPago().stream()
+                .filter(TarjetaCredito.class::isInstance)
+                .map(m -> ((TarjetaCredito) m).obtenerNumeroCompleto())
+                .anyMatch(existente -> existente != null && existente.equals(numero));
     }
 
     @Override
