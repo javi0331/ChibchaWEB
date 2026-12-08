@@ -159,10 +159,6 @@ export default function PaginaInicioSesion() {
                 <li key={paquete}>{paquete}</li>
               ))}
             </ul>
-            <p className={styles.cifrado}>
-              <Icono nombre="candado" tamanio={20} />
-              Conexión cifrada (TLS 1.2 o superior)
-            </p>
           </div>
         </aside>
       </section>
