@@ -78,7 +78,11 @@ export function normalizarNumeroTarjeta(valor: string): string {
 
 export function detectarFranquicia(numero: string): Franquicia | null {
   if (/^4/.test(numero)) return "VISA";
-  if (/^(5[1-5]|2[2-7])/.test(numero)) return "MASTERCARD";
+  if (/^5[1-5]/.test(numero)) return "MASTERCARD";
+  if (/^\d{4}/.test(numero)) {
+    const prefijo = Number(numero.slice(0, 4));
+    if (prefijo >= 2221 && prefijo <= 2720) return "MASTERCARD";
+  }
   if (/^(36|38|30[0-5])/.test(numero)) return "DINERS";
   return null;
 }

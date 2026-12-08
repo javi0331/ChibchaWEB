@@ -6,6 +6,7 @@ import { AccesoDenegado } from "@/components/AccesoDenegado";
 import { useSesion } from "@/components/ContextoSesion";
 import { Icono } from "@/components/Icono";
 import { ErrorApi } from "@/lib/api";
+import { detectarFranquicia, pasaLuhn } from "@/lib/autenticacion";
 import {
   actualizarDatosPersonales,
   actualizarDireccion,
@@ -187,6 +188,12 @@ function SeccionTarjetas({ perfil, alActualizar }: { perfil: VistaPerfil; alActu
   const [exito, setExito] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
+  function cambiarNumero(valor: string) {
+    setNumero(valor);
+    const detectada = detectarFranquicia(normalizarNumeroTarjeta(valor));
+    if (detectada) setFranquicia(detectada);
+  }
+
   async function agregar(evento: FormEvent) {
     evento.preventDefault();
     setError(null);
@@ -194,6 +201,15 @@ function SeccionTarjetas({ perfil, alActualizar }: { perfil: VistaPerfil; alActu
     const limpio = normalizarNumeroTarjeta(numero);
     if (!/^\d{13,19}$/.test(limpio)) {
       setError("El número de tarjeta debe tener entre 13 y 19 dígitos.");
+      return;
+    }
+    const detectada = detectarFranquicia(limpio);
+    if (!detectada) {
+      setError("Prefijo no válido: solo VISA, MASTERCARD o DINERS.");
+      return;
+    }
+    if (!pasaLuhn(limpio)) {
+      setError("El número de tarjeta no es válido.");
       return;
     }
     const mesNumero = Number(mes);
@@ -210,7 +226,7 @@ function SeccionTarjetas({ perfil, alActualizar }: { perfil: VistaPerfil; alActu
     try {
       alActualizar(
         await agregarTarjeta({
-          franquicia,
+          franquicia: detectada,
           numero: limpio,
           nombreTitular: titular.trim(),
           mesVencimiento: mesNumero,
@@ -288,7 +304,7 @@ function SeccionTarjetas({ perfil, alActualizar }: { perfil: VistaPerfil; alActu
                 ))}
               </select>
             </div>
-            <Campo id="numeroTarjeta" etiqueta="Número de tarjeta" valor={numero} alCambiar={setNumero} deshabilitado={enviando} />
+            <Campo id="numeroTarjeta" etiqueta="Número de tarjeta" valor={numero} alCambiar={cambiarNumero} deshabilitado={enviando} />
             <Campo id="titularTarjeta" etiqueta="Nombre del titular" valor={titular} alCambiar={setTitular} deshabilitado={enviando} completo />
             <Campo id="mesTarjeta" etiqueta="Mes de vencimiento (MM)" valor={mes} alCambiar={setMes} deshabilitado={enviando} />
             <Campo id="anioTarjeta" etiqueta="Año de vencimiento (AAAA)" valor={anio} alCambiar={setAnio} deshabilitado={enviando} />
