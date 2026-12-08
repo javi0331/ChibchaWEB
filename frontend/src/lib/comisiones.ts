@@ -46,6 +46,21 @@ export interface RespuestaCalculoComisiones {
   desde: string;
   hasta: string;
   liquidacionesCalculadas: number;
+  distribuidoresActivos: number;
+  distribuidoresConPagos: number;
+  motivoSinCalculo: string | null;
+}
+
+function iso(fecha: Date): string {
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+  return `${fecha.getFullYear()}-${mes}-${dia}`;
+}
+
+export function mesAnterior(hoy: Date = new Date()): { desde: string; hasta: string } {
+  const primero = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+  const ultimo = new Date(hoy.getFullYear(), hoy.getMonth(), 0);
+  return { desde: iso(primero), hasta: iso(ultimo) };
 }
 
 export function listarLiquidaciones(estado: string): Promise<VistaLiquidacion[]> {

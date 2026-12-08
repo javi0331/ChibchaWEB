@@ -15,6 +15,7 @@ import {
   listarAprobadasSinCheque,
   listarCalculadas,
   listarLiquidaciones,
+  mesAnterior,
   type VistaCheque,
   type VistaLiquidacion,
 } from "@/lib/comisiones";
@@ -43,8 +44,8 @@ export default function PaginaComisiones() {
   const esDistribuidor = tieneAlgunRol(sesion, "DISTRIBUIDOR");
   const [pestania, setPestania] = useState<Pestania>("todas");
   const [estado, setEstado] = useState("");
-  const [desde, setDesde] = useState("");
-  const [hasta, setHasta] = useState("");
+  const [desde, setDesde] = useState(() => mesAnterior().desde);
+  const [hasta, setHasta] = useState(() => mesAnterior().hasta);
   const [filas, setFilas] = useState<VistaLiquidacion[] | null>(null);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
@@ -103,10 +104,15 @@ export default function PaginaComisiones() {
       "calcular",
       async () => {
         const r = await calcularComisiones(desde, hasta);
-        setAviso({
-          tipo: "exito",
-          texto: `Periodo ${formatearFechaIso(r.desde)} a ${formatearFechaIso(r.hasta)}: se calcularon ${r.liquidacionesCalculadas} liquidaciones.`,
-        });
+        const periodo = `Periodo ${formatearFechaIso(r.desde)} a ${formatearFechaIso(r.hasta)}`;
+        setAviso(
+          r.liquidacionesCalculadas > 0
+            ? { tipo: "exito", texto: `${periodo}: se calcularon ${r.liquidacionesCalculadas} liquidaciones.` }
+            : {
+                tipo: "error",
+                texto: `${periodo}: no se calculó ninguna liquidación. ${r.motivoSinCalculo ?? ""}`.trim(),
+              },
+        );
         cargar();
       },
       "No pudimos calcular las comisiones.",
@@ -172,6 +178,14 @@ export default function PaginaComisiones() {
               {ocupado === "calcular" ? "Calculando…" : "Calcular comisiones"}
             </button>
           </form>
+        )}
+
+        {esPersonal && (
+          <p className={styles.vacio}>
+            Por defecto se propone el mes calendario anterior. La base de la comisión son los pagos APROBADOS del
+            distribuidor dentro del periodo (fechas inclusive, hora UTC); si el distribuidor ya tiene una liquidación que
+            cubre ese periodo no se vuelve a calcular.
+          </p>
         )}
 
         {esPersonal && (

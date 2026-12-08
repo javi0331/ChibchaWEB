@@ -2,6 +2,9 @@ package co.edu.udistrital.chibchaweb.api;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
+import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
+import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
+import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
 import co.edu.udistrital.chibchaweb.mod06.dominio.EstadoLiquidacion;
 import co.edu.udistrital.chibchaweb.mod06.servicio.ServicioComision;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
@@ -40,9 +43,13 @@ public class ControladorComision {
     private final ServicioComision servicioComision;
     private final ServicioAutenticacion servicioAutenticacion;
     private final Clock reloj;
+    private final ServicioDistribuidor servicioDistribuidor;
+    private final ServicioCobro servicioCobro;
 
     public ControladorComision(ServicioComision servicioComision, ServicioAutenticacion servicioAutenticacion,
-                               Clock reloj) {
+                               Clock reloj, ServicioDistribuidor servicioDistribuidor, ServicioCobro servicioCobro) {
+        this.servicioDistribuidor = servicioDistribuidor;
+        this.servicioCobro = servicioCobro;
         this.servicioComision = servicioComision;
         this.servicioAutenticacion = servicioAutenticacion;
         this.reloj = reloj;
@@ -57,8 +64,28 @@ public class ControladorComision {
         }
         Periodo periodo = new Periodo(convertirFecha(desde), convertirFecha(hasta));
         validarPeriodoVencido(periodo);
-        return new RespuestaCalculoComisiones(periodo.getInicio().toString(), periodo.getFin().toString(),
-                servicioComision.calcularComisiones(periodo));
+        List<Distribuidor> activos = servicioDistribuidor.listarActivos();
+        int conPagos = (int) activos.stream()
+                .filter(d -> servicioCobro.calcularTotalFacturado(d.getId(), periodo).getMonto().signum() > 0)
+                .count();
+        Integer calculadas = servicioComision.calcularComisiones(periodo);
+        return new RespuestaCalculoComisiones(periodo.getInicio().toString(), periodo.getFin().toString(), calculadas,
+                activos.size(), conPagos, motivoSinCalculo(calculadas, activos.size(), conPagos, periodo));
+    }
+
+    private static String motivoSinCalculo(int calculadas, int activos, int conPagos, Periodo periodo) {
+        if (calculadas > 0) {
+            return null;
+        }
+        if (activos == 0) {
+            return "No hay distribuidores activos.";
+        }
+        if (conPagos == 0) {
+            return "Ningún distribuidor activo tiene pagos APROBADOS entre " + periodo.getInicio() + " y "
+                    + periodo.getFin() + ".";
+        }
+        return "Los " + conPagos + " distribuidores con pagos aprobados en ese periodo ya tienen una liquidación"
+                + " que lo cubre, o no se pudo calcular su comisión.";
     }
 
     @RequierePermiso({CodigosPermiso.CONSULTAR_COMISIONES, CodigosPermiso.CALCULAR_COMISIONES})

@@ -155,7 +155,20 @@ class ControladorComisionTest extends BaseApiSolicitudes {
                         .header("Authorization", "Bearer " + tokenFinanciero))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertEquals(0, json.readTree(cuerpo).get("liquidacionesCalculadas").asInt());
+        assertTrue(json.readTree(cuerpo).get("distribuidoresConPagos").asInt() >= 2);
+        assertTrue(json.readTree(cuerpo).get("motivoSinCalculo").asText().contains("ya tienen una liquidación"));
         assertEquals(1, leer(tokenFinanciero, LIQUIDACIONES + "?idDistribuidor=" + idUno).size());
+    }
+
+    @Test
+    void unPeriodoSinPagosAprobadosExplicaPorQueNoSeCalculoNada() throws Exception {
+        String cuerpo = mvc.perform(post(CALCULAR + "?desde=2020-01-01&hasta=2020-01-31")
+                        .header("Authorization", "Bearer " + tokenFinanciero))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode respuesta = json.readTree(cuerpo);
+        assertEquals(0, respuesta.get("liquidacionesCalculadas").asInt());
+        assertEquals(0, respuesta.get("distribuidoresConPagos").asInt());
+        assertTrue(respuesta.get("motivoSinCalculo").asText().contains("pagos APROBADOS entre 2020-01-01 y 2020-01-31"));
     }
 
     @Test
