@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Icono } from "./Icono";
 import { Logo } from "./Logo";
-import { menuDelRol } from "@/lib/menu";
+import { menuDelRol, opcionActiva } from "@/lib/menu";
 import type { Rol } from "@/lib/sesion";
 import styles from "./BarraLateral.module.css";
 
@@ -15,6 +15,7 @@ interface PropiedadesBarraLateral {
 
 export function BarraLateral({ rol, alCerrarSesion }: PropiedadesBarraLateral) {
   const rutaActual = usePathname();
+  const parametros = useSearchParams();
   const opciones = menuDelRol(rol);
 
   return (
@@ -38,8 +39,7 @@ export function BarraLateral({ rol, alCerrarSesion }: PropiedadesBarraLateral) {
               </li>
             );
           }
-          const raiz = "/" + opcion.ruta.split("/")[1];
-          const activa = rutaActual === opcion.ruta || rutaActual.startsWith(raiz + "/") || rutaActual === raiz;
+          const activa = opcionActiva(opcion, opciones, rutaActual, parametros);
           return (
             <li key={opcion.clave}>
               <Link

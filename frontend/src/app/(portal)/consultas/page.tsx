@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AccesoDenegado } from "@/components/AccesoDenegado";
 import { useSesion } from "@/components/ContextoSesion";
 import { ETIQUETA_PESTANA, alcanceDeConsulta, type PestanaConsulta } from "@/lib/consultas";
@@ -11,10 +12,29 @@ import { SeccionLiquidaciones, SeccionPagos, SeccionTickets } from "./Secciones"
 import gestion from "../gestion.module.css";
 import estilos from "./consultas.module.css";
 
+const PESTANA_POR_PARAMETRO: Record<string, PestanaConsulta> = {
+  pagos: "misPagos",
+  tickets: "misTickets",
+  liquidaciones: "misLiquidaciones",
+};
+
 export default function PaginaConsultas() {
+  return (
+    <Suspense fallback={null}>
+      <ContenidoConsultas />
+    </Suspense>
+  );
+}
+
+function ContenidoConsultas() {
+  const parametro = useSearchParams().get("pestana") ?? "";
+  return <ConsultasConPestana key={parametro} inicial={PESTANA_POR_PARAMETRO[parametro] ?? "clientes"} />;
+}
+
+function ConsultasConPestana({ inicial }: { inicial: PestanaConsulta }) {
   const sesion = useSesion();
   const alcance = alcanceDeConsulta(sesion);
-  const [elegida, setElegida] = useState<PestanaConsulta>("clientes");
+  const [elegida, setElegida] = useState<PestanaConsulta>(inicial);
 
   if (alcance.pestanas.length === 0) {
     return <AccesoDenegado titulo="Consultas" />;

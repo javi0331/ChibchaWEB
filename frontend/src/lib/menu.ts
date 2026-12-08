@@ -21,7 +21,7 @@ const MI_PERFIL: OpcionMenu = { clave: "perfil", etiqueta: "Mi perfil", icono: "
 const PERFIL_CLIENTE: OpcionMenu = { ...MI_PERFIL, ruta: "/perfil" };
 const SITIOS_CLIENTE: OpcionMenu = { clave: "sitios", etiqueta: "Mis sitios web", icono: "capas", ruta: "/sitios" };
 const PAGOS: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta", ruta: "/cobros" };
-const PAGOS_DISTRIBUIDOR: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta" };
+const PAGOS_DISTRIBUIDOR: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta", ruta: "/consultas?pestana=pagos" };
 const COBROS: OpcionMenu = { clave: "cobros", etiqueta: "Cobros", icono: "tarjeta", ruta: "/cobros" };
 const SOPORTE: OpcionMenu = { clave: "soporte", etiqueta: "Soporte", icono: "soporte" };
 const SOPORTE_CLIENTE: OpcionMenu = { ...SOPORTE, ruta: "/tickets/nuevo" };
@@ -89,6 +89,35 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
 
 export function menuDelRol(rol: Rol): OpcionMenu[] {
   return MENU_POR_ROL[rol] ?? [INICIO];
+}
+
+function separarRuta(ruta: string): { camino: string; consulta: URLSearchParams } {
+  const [camino, consulta = ""] = ruta.split("?");
+  return { camino, consulta: new URLSearchParams(consulta) };
+}
+
+function coincideConsulta(requerida: URLSearchParams, actual: URLSearchParams): boolean {
+  return Array.from(requerida.entries()).every(([clave, valor]) => actual.get(clave) === valor);
+}
+
+export function opcionActiva(
+  opcion: OpcionMenu,
+  opciones: OpcionMenu[],
+  rutaActual: string,
+  parametros: URLSearchParams,
+): boolean {
+  if (!opcion.ruta) return false;
+  const propia = separarRuta(opcion.ruta);
+  const raiz = "/" + propia.camino.split("/")[1];
+  const enRuta = rutaActual === propia.camino || rutaActual === raiz || rutaActual.startsWith(raiz + "/");
+  if (!enRuta) return false;
+  const hermanas = opciones.filter((otra) => otra !== opcion && otra.ruta && separarRuta(otra.ruta).camino === propia.camino);
+  const hermanaActiva = hermanas.some((otra) => {
+    const consulta = separarRuta(otra.ruta as string).consulta;
+    return Array.from(consulta.keys()).length > 0 && coincideConsulta(consulta, parametros);
+  });
+  if (Array.from(propia.consulta.keys()).length > 0) return coincideConsulta(propia.consulta, parametros);
+  return !hermanaActiva;
 }
 
 const MIGAS: Record<string, string[]> = {
