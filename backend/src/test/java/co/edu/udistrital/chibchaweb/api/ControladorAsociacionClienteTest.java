@@ -1,6 +1,7 @@
 package co.edu.udistrital.chibchaweb.api;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -100,7 +101,15 @@ class ControladorAsociacionClienteTest {
                 .andExpect(jsonPath("$.id").value(distribuidor))
                 .andExpect(jsonPath("$.totalClientes").value(1))
                 .andExpect(jsonPath("$.totalDominiosActivos").value(0))
-                .andExpect(jsonPath("$.categoria").value("BASICO"));
+                .andExpect(jsonPath("$.categoria").value("BASICO"))
+                .andExpect(jsonPath("$.cartera.length()").value(1))
+                .andExpect(jsonPath("$.cartera[0].id").value(cliente))
+                .andExpect(jsonPath("$.cartera[0].numeroDocumento").value("7000000001"))
+                .andExpect(jsonPath("$.cartera[0].dominiosActivos").value(0));
+        mvc.perform(get("/api/distribuidores/" + distribuidor).header("Authorization", "Bearer " + administrador()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cartera.length()").value(1))
+                .andExpect(jsonPath("$.cartera[0].correo").value("cliente.uno@asoc.co"));
         asociar(administrador(), distribuidor, cliente).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalClientes").value(1));
     }

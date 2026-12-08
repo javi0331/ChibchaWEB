@@ -62,7 +62,10 @@ export function DetalleDistribuidor({ id, alCambiar }: PropiedadesDetalle) {
       });
       setDistribuidor(actualizado);
       setCliente(null);
-      setAviso({ tipo: "exito", texto: `Asociamos a ${cliente.nombre} a la cartera.` });
+      setAviso({
+        tipo: "exito",
+        texto: `Asociamos a ${cliente.nombre} a la cartera de ${actualizado.razonSocial}. Ahora tiene ${actualizado.totalClientes ?? 0} cliente(s) y ${actualizado.totalDominiosActivos ?? 0} dominio(s) activo(s).`,
+      });
       alCambiar();
     } catch (e) {
       setAviso({ tipo: "error", texto: mensajeDeError(e, "No pudimos asociar al cliente.") });
@@ -131,6 +134,36 @@ export function DetalleDistribuidor({ id, alCambiar }: PropiedadesDetalle) {
         <dt>Beneficiario del cheque</dt>
         <dd>{distribuidor.beneficiarioCheque}</dd>
       </dl>
+
+      <h4 className={styles.subtitulo}>Cartera de clientes</h4>
+      {!distribuidor.cartera || distribuidor.cartera.length === 0 ? (
+        <p className={styles.vacio}>Este distribuidor todavía no tiene clientes asociados.</p>
+      ) : (
+        <div className={styles.contenedorTabla}>
+          <table className={styles.tabla}>
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Documento</th>
+                <th>Correo</th>
+                <th>Estado</th>
+                <th>Dominios activos</th>
+              </tr>
+            </thead>
+            <tbody>
+              {distribuidor.cartera.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.nombre}</td>
+                  <td>{c.numeroDocumento}</td>
+                  <td>{c.correo}</td>
+                  <td>{c.estado === "ACTIVO" ? "Activo" : "Inactivo"}</td>
+                  <td>{c.dominiosActivos}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <form onSubmit={asociar} className={styles.filtros} noValidate>
         <div className={styles.campo}>

@@ -66,6 +66,16 @@ export interface VistaDistribuidor {
   fechaVigenciaCategoria: string;
   totalClientes: number | null;
   totalDominiosActivos: number | null;
+  cartera?: VistaClienteCartera[] | null;
+}
+
+export interface VistaClienteCartera {
+  id: number;
+  nombre: string;
+  numeroDocumento: string;
+  correo: string;
+  estado: string;
+  dominiosActivos: number;
 }
 
 export interface RespuestaCreacionDistribuidor {
