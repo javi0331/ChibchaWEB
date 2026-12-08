@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
@@ -30,6 +31,7 @@ public record DatosAgenteSoporte(
         @NotBlank(message = "Escribe la especialidad.") @Size(max = 60, message = "La especialidad admite hasta 60 caracteres.")
         String especialidad,
         @NotNull(message = "Indica la fecha de ingreso.") LocalDate fechaIngreso,
+        @Positive(message = "El nivel de soporte no es válido.") Integer idNivel,
         @NotBlank(message = "Escribe una contraseña inicial.") @Size(max = 128, message = "La contraseña es demasiado larga.")
         String contrasenia) {
 }

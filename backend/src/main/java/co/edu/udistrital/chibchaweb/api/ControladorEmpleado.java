@@ -6,6 +6,7 @@ import co.edu.udistrital.chibchaweb.mod02.dominio.CriterioBusquedaEmpleado;
 import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
 import co.edu.udistrital.chibchaweb.mod02.dominio.EstadoEmpleado;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioEmpleado;
+import co.edu.udistrital.chibchaweb.mod07.servicio.ServicioEnrutamiento;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import jakarta.validation.Valid;
@@ -33,14 +34,17 @@ public class ControladorEmpleado {
 
     private static final String ROL_EMPLEADO = "EMPLEADO";
     private static final String ROL_AGENTE = "AGENTE_SOPORTE";
-    private static final Set<String> ROLES_PERMITIDOS = Set.of(ROL_EMPLEADO, "RESPONSABLE_FINANCIERO");
+    private static final Set<String> ROLES_PERMITIDOS = Set.of(ROL_EMPLEADO, "RESPONSABLE_FINANCIERO", "ADMINISTRADOR");
 
     private final ServicioEmpleado servicioEmpleado;
     private final ServicioControlAcceso servicioControlAcceso;
+    private final ServicioEnrutamiento servicioEnrutamiento;
 
-    public ControladorEmpleado(ServicioEmpleado servicioEmpleado, ServicioControlAcceso servicioControlAcceso) {
+    public ControladorEmpleado(ServicioEmpleado servicioEmpleado, ServicioControlAcceso servicioControlAcceso,
+                              ServicioEnrutamiento servicioEnrutamiento) {
         this.servicioEmpleado = servicioEmpleado;
         this.servicioControlAcceso = servicioControlAcceso;
+        this.servicioEnrutamiento = servicioEnrutamiento;
     }
 
     @RequierePermiso(CodigosPermiso.GESTIONAR_EMPLEADOS)
@@ -50,7 +54,7 @@ public class ControladorEmpleado {
     public RespuestaCreacionEmpleado crear(@Valid @RequestBody DatosEmpleado datos) {
         String rol = datos.rol() == null || datos.rol().isBlank() ? ROL_EMPLEADO : datos.rol().trim().toUpperCase();
         if (!ROLES_PERMITIDOS.contains(rol)) {
-            throw new IllegalArgumentException("El rol debe ser EMPLEADO o RESPONSABLE_FINANCIERO.");
+            throw new IllegalArgumentException("El rol debe ser EMPLEADO, RESPONSABLE_FINANCIERO o ADMINISTRADOR; los agentes de soporte se crean con su especialidad.");
         }
         Empleado empleado = new Empleado(datos.tipoDocumento(), datos.numeroDocumento().trim(),
                 datos.nombres().trim(), datos.apellidos().trim(), datos.correo().trim(), datos.telefono(),
@@ -66,7 +70,11 @@ public class ControladorEmpleado {
         AgenteSoporte agente = new AgenteSoporte(datos.tipoDocumento(), datos.numeroDocumento().trim(),
                 datos.nombres().trim(), datos.apellidos().trim(), datos.correo().trim(), datos.telefono(),
                 datos.area().trim(), fecha(datos.fechaIngreso()), datos.especialidad().trim());
-        return registrar(agente, datos.contrasenia(), ROL_AGENTE);
+        RespuestaCreacionEmpleado respuesta = registrar(agente, datos.contrasenia(), ROL_AGENTE);
+        if (datos.idNivel() != null) {
+            servicioEnrutamiento.asignarNivelAgente(respuesta.id(), datos.idNivel());
+        }
+        return respuesta;
     }
 
     private RespuestaCreacionEmpleado registrar(Empleado empleado, String contrasenia, String rol) {

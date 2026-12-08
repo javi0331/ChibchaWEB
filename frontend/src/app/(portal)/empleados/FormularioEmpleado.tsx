@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Icono } from "@/components/Icono";
 import { llamarApi } from "@/lib/api";
+import { NIVELES_SOPORTE } from "@/lib/tickets";
 import {
   ETIQUETA_ROL_EMPLEADO,
   TIPOS_DOCUMENTO,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/gestion";
 import styles from "../gestion.module.css";
 
-type TipoAlta = "EMPLEADO" | "RESPONSABLE_FINANCIERO" | "AGENTE_SOPORTE";
+type TipoAlta = "EMPLEADO" | "RESPONSABLE_FINANCIERO" | "AGENTE_SOPORTE" | "ADMINISTRADOR";
 
 interface Formulario {
   tipoDocumento: string;
@@ -25,6 +26,7 @@ interface Formulario {
   cargo: string;
   area: string;
   especialidad: string;
+  idNivel: string;
   fechaIngreso: string;
   contrasenia: string;
 }
@@ -39,11 +41,22 @@ const VACIO: Formulario = {
   cargo: "",
   area: "",
   especialidad: "",
+  idNivel: String(NIVELES_SOPORTE[0].id),
   fechaIngreso: hoyIso(),
   contrasenia: "",
 };
 
-const TIPOS_ALTA: TipoAlta[] = ["EMPLEADO", "RESPONSABLE_FINANCIERO", "AGENTE_SOPORTE"];
+const TIPOS_ALTA: TipoAlta[] = ["EMPLEADO", "RESPONSABLE_FINANCIERO", "AGENTE_SOPORTE", "ADMINISTRADOR"];
+
+const CARGOS_SUGERIDOS = [
+  "Analista",
+  "Asistente administrativo",
+  "Asesor comercial",
+  "Contador",
+  "Coordinador",
+  "Auxiliar de tesorería",
+  "Administrador de sistemas",
+];
 
 interface PropiedadesFormulario {
   alCrear: () => void;
@@ -109,7 +122,7 @@ export function FormularioEmpleado({ alCrear }: PropiedadesFormulario) {
           method: "POST",
           body: JSON.stringify(
             esAgente
-              ? { ...base, especialidad: f.especialidad.trim() }
+              ? { ...base, especialidad: f.especialidad.trim(), idNivel: Number(f.idNivel) }
               : { ...base, cargo: f.cargo.trim(), rol: tipoAlta },
           ),
         },
@@ -138,15 +151,21 @@ export function FormularioEmpleado({ alCrear }: PropiedadesFormulario) {
       </header>
 
       <form onSubmit={crear} className={styles.formulario} noValidate>
-        <fieldset className={styles.radios}>
-          <legend className={styles.oculto}>Tipo de empleado</legend>
-          {TIPOS_ALTA.map((tipo) => (
-            <label key={tipo}>
-              <input type="radio" name="tipoAlta" checked={tipoAlta === tipo} onChange={() => setTipoAlta(tipo)} />
-              {ETIQUETA_ROL_EMPLEADO[tipo]}
-            </label>
-          ))}
-        </fieldset>
+        <div className={styles.fila}>
+          <label className={styles.campo}>
+            <span className={styles.etiqueta}>
+              Rol en el sistema <span className={styles.obligatorio}>*</span>
+            </span>
+            <select value={tipoAlta} onChange={(e) => setTipoAlta(e.target.value as TipoAlta)}>
+              {TIPOS_ALTA.map((tipo) => (
+                <option key={tipo} value={tipo}>
+                  {ETIQUETA_ROL_EMPLEADO[tipo]}
+                </option>
+              ))}
+            </select>
+            <span className={styles.ayuda}>Define qué podrá hacer al ingresar; se crea su cuenta con este rol.</span>
+          </label>
+        </div>
 
         <div className={styles.fila}>
           <label className={styles.campo}>
@@ -239,7 +258,19 @@ export function FormularioEmpleado({ alCrear }: PropiedadesFormulario) {
               <span className={styles.etiqueta}>
                 Cargo <span className={styles.obligatorio}>*</span>
               </span>
-              <input type="text" value={f.cargo} onChange={(e) => cambiar("cargo", e.target.value)} maxLength={60} />
+              <input
+                type="text"
+                list="cargos-sugeridos"
+                value={f.cargo}
+                onChange={(e) => cambiar("cargo", e.target.value)}
+                maxLength={60}
+              />
+              <datalist id="cargos-sugeridos">
+                {CARGOS_SUGERIDOS.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+              <span className={styles.ayuda}>Descriptivo: elige una sugerencia o escribe otro</span>
             </label>
           )}
           {esAgente && (
@@ -253,6 +284,20 @@ export function FormularioEmpleado({ alCrear }: PropiedadesFormulario) {
                 onChange={(e) => cambiar("especialidad", e.target.value)}
                 maxLength={60}
               />
+            </label>
+          )}
+          {esAgente && (
+            <label className={styles.campo}>
+              <span className={styles.etiqueta}>
+                Nivel inicial <span className={styles.obligatorio}>*</span>
+              </span>
+              <select value={f.idNivel} onChange={(e) => cambiar("idNivel", e.target.value)}>
+                {NIVELES_SOPORTE.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.codigo} · {n.nombre}
+                  </option>
+                ))}
+              </select>
             </label>
           )}
           <label className={styles.campo}>

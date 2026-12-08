@@ -92,16 +92,39 @@ class ControladorEmpleadoTest {
     }
 
     @Test
-    void creaUnResponsableFinancieroYRechazaRolesNoPermitidos() throws Exception {
+    void creaUnResponsableFinancieroUnAdministradorYRechazaRolesInexistentes() throws Exception {
         String admin = admin();
         Map<String, Object> financiero = datos("6000000002", "financiero@chibcha.co");
         financiero.put("rol", "responsable_financiero");
         enviar(RUTA, admin, financiero).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.rol").value("RESPONSABLE_FINANCIERO"));
-        Map<String, Object> escalada = datos("6000000003", "escalada@chibcha.co");
-        escalada.put("rol", "ADMINISTRADOR");
-        enviar(RUTA, admin, escalada).andExpect(status().isBadRequest());
-        enviar(RUTA, admin, datos("6000000003", "escalada@chibcha.co")).andExpect(status().isCreated());
+        Map<String, Object> inexistente = datos("6000000003", "escalada@chibcha.co");
+        inexistente.put("rol", "SUPERUSUARIO");
+        enviar(RUTA, admin, inexistente).andExpect(status().isBadRequest());
+        Map<String, Object> agenteSinEspecialidad = datos("6000000003", "escalada@chibcha.co");
+        agenteSinEspecialidad.put("rol", "AGENTE_SOPORTE");
+        enviar(RUTA, admin, agenteSinEspecialidad).andExpect(status().isBadRequest());
+        Map<String, Object> administrador = datos("6000000003", "otro.admin@chibcha.co");
+        administrador.put("rol", "ADMINISTRADOR");
+        enviar(RUTA, admin, administrador).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rol").value("ADMINISTRADOR"));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("correo", "otro.admin@chibcha.co",
+                                "contrasenia", CONTRASENIA))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("ADMINISTRADOR"));
+    }
+
+    @Test
+    void elAgenteQuedaEnElNivelInicialElegidoYUnNivelInexistenteNoDejaNada() throws Exception {
+        String admin = admin();
+        Map<String, Object> conNivel = datosAgente("6000000020", "agente.nivel@chibcha.co");
+        conNivel.put("idNivel", 2);
+        enviar(RUTA + "/agentes-soporte", admin, conNivel).andExpect(status().isCreated());
+        Map<String, Object> malNivel = datosAgente("6000000021", "agente.mal@chibcha.co");
+        malNivel.put("idNivel", 999);
+        enviar(RUTA + "/agentes-soporte", admin, malNivel).andExpect(status().isNotFound());
+        enviar(RUTA + "/agentes-soporte", admin, datosAgente("6000000021", "agente.mal@chibcha.co"))
+                .andExpect(status().isCreated());
     }
 
     @Test

@@ -91,6 +91,7 @@ export const ETIQUETA_ROL_EMPLEADO: Record<string, string> = {
   EMPLEADO: "Empleado",
   RESPONSABLE_FINANCIERO: "Responsable financiero",
   AGENTE_SOPORTE: "Agente de soporte",
+  ADMINISTRADOR: "Administrador",
 };
 
 export function mensajeDeError(e: unknown, respaldo: string): string {
