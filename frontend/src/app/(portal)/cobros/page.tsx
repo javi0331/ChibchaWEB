@@ -9,16 +9,19 @@ import { InsigniaTono } from "@/components/InsigniaTono";
 import {
   ETIQUETA_ORDEN,
   ETIQUETA_PAGO,
+  ETIQUETA_RESULTADO,
   TONO_ESTADO,
   cobrarOrden,
   cobrarPendientes,
   generarCiclo,
   listarHistorico,
   listarOrdenes,
+  listarPagos,
   textoError,
   verificarPago,
   type VistaOrdenCobro,
   type VistaPago,
+  type VistaResultadoCobro,
 } from "@/lib/cobros";
 import { buscarPagadores, type Candidato } from "@/lib/busqueda";
 import { formatearDinero, formatearFechaIso } from "@/lib/dinero";
@@ -37,7 +40,10 @@ export default function PaginaCobros() {
   const puedeConsultar = puedeCobrar || tieneAlgunRol(sesion, "CONTRATANTE", "CLIENTE");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
-  const [periodo, setPeriodo] = useState({ desde: "", hasta: "" });
+  const [estado, setEstado] = useState("");
+  const [periodo, setPeriodo] = useState({ desde: "", hasta: "", estado: "" });
+  const [resultados, setResultados] = useState<VistaResultadoCobro[] | null>(null);
+  const [pagosGlobales, setPagosGlobales] = useState<VistaResultadoCobro[] | null>(null);
   const [pagador, setPagador] = useState<Candidato | null>(null);
   const [pagadorAplicado, setPagadorAplicado] = useState("");
   const [ordenes, setOrdenes] = useState<VistaOrdenCobro[] | null>(null);
@@ -61,7 +67,19 @@ export default function PaginaCobros() {
   }, [periodo]);
 
   const cargarPagos = useCallback(() => {
-    listarHistorico(periodo.desde, periodo.hasta, puedeCobrar ? pagadorAplicado : undefined)
+    if (puedeCobrar) {
+      listarPagos(periodo.estado, periodo.desde, periodo.hasta)
+        .then((lista) => {
+          setPagosGlobales(lista);
+          setErrorPagos(null);
+        })
+        .catch((e) => {
+          setPagosGlobales([]);
+          setErrorPagos(textoError(e, "No pudimos cargar el listado de pagos."));
+        });
+      return;
+    }
+    listarHistorico(periodo.desde, periodo.hasta, undefined)
       .then((lista) => {
         setPagos(lista);
         setErrorPagos(null);
@@ -70,15 +88,15 @@ export default function PaginaCobros() {
         setPagos([]);
         setErrorPagos(textoError(e, "No pudimos cargar el historial de pagos."));
       });
-  }, [periodo, pagadorAplicado, puedeCobrar]);
+  }, [periodo, puedeCobrar]);
 
   useEffect(() => {
     if (puedeConsultar) cargarOrdenes();
   }, [puedeConsultar, cargarOrdenes]);
 
   useEffect(() => {
-    if (puedeConsultar && (!puedeCobrar || pagadorAplicado)) cargarPagos();
-  }, [puedeConsultar, puedeCobrar, pagadorAplicado, cargarPagos]);
+    if (puedeConsultar) cargarPagos();
+  }, [puedeConsultar, cargarPagos]);
 
   function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -87,7 +105,7 @@ export default function PaginaCobros() {
       return;
     }
     setAviso(null);
-    setPeriodo({ desde, hasta });
+    setPeriodo({ desde, hasta, estado });
     setPagadorAplicado(pagador ? String(pagador.id) : "");
   }
 
@@ -95,7 +113,8 @@ export default function PaginaCobros() {
     setDesde("");
     setHasta("");
     setPagador(null);
-    setPeriodo({ desde: "", hasta: "" });
+    setEstado("");
+    setPeriodo({ desde: "", hasta: "", estado: "" });
     setPagadorAplicado("");
     setAviso(null);
   }
@@ -129,7 +148,12 @@ export default function PaginaCobros() {
       "pendientes",
       async () => {
         const r = await cobrarPendientes();
-        setAviso({ tipo: "exito", texto: `Cobro del ${formatearFechaIso(r.fecha)}: ${r.ordenesPagadas} órdenes pagadas.` });
+        setResultados(r.resultados);
+        const rechazadas = r.resultados.filter((x) => x.estado !== "APROBADO").length;
+        setAviso({
+          tipo: rechazadas > 0 ? "error" : "exito",
+          texto: `Cobro del ${formatearFechaIso(r.fecha)}: ${r.ordenesPagadas} órdenes pagadas de ${r.resultados.length} procesadas${rechazadas > 0 ? ` (${rechazadas} sin aprobar, ver el detalle)` : ""}.`,
+        });
         cargarOrdenes();
         cargarPagos();
       },
@@ -159,12 +183,12 @@ export default function PaginaCobros() {
     );
   }
 
-  function verificar(pago: VistaPago) {
+  function verificar(referencia: string) {
     return ejecutar(
-      `pago-${pago.referencia}`,
+      `pago-${referencia}`,
       async () => {
-        const actualizado = await verificarPago(pago.referencia);
-        setPagos((actuales) => actuales?.map((p) => (p.referencia === actualizado.referencia ? actualizado : p)) ?? null);
+        const actualizado = await verificarPago(referencia);
+        cargarPagos();
         setAviso({ tipo: "exito", texto: `Pago ${actualizado.referencia}: ${ETIQUETA_PAGO[actualizado.estado]}.` });
       },
       "No pudimos actualizar el estado del pago.",
@@ -176,7 +200,8 @@ export default function PaginaCobros() {
   }
 
   const listaOrdenes = ordenes ?? [];
-  const listaPagos = puedeCobrar && !pagadorAplicado ? [] : (pagos ?? []);
+  const listaPagos = pagos ?? [];
+  const listaGlobal = (pagosGlobales ?? []).filter((p) => !pagadorAplicado || String(p.idPagador) === pagadorAplicado);
 
   return (
     <div className={styles.distribucion}>
@@ -213,9 +238,20 @@ export default function PaginaCobros() {
             <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
           </label>
           {puedeCobrar && (
+            <label className={styles.campoFiltro}>
+              <span>Estado del pago</span>
+              <select value={estado} onChange={(e) => setEstado(e.target.value)}>
+                <option value="">Todos</option>
+                <option value="APROBADO">Aprobado</option>
+                <option value="RECHAZADO">Rechazado</option>
+                <option value="EN_VERIFICACION">En verificación</option>
+              </select>
+            </label>
+          )}
+          {puedeCobrar && (
             <div className={styles.campoFiltro}>
               <BuscadorPersona
-                etiqueta="Pagador para el historial"
+                etiqueta="Pagador"
                 buscar={buscarPagadores}
                 elegido={pagador}
                 alElegir={setPagador}
@@ -237,6 +273,44 @@ export default function PaginaCobros() {
             <Icono nombre={aviso.tipo === "exito" ? "informacion" : "alerta"} tamanio={20} />
             <span>{aviso.texto}</span>
           </div>
+        )}
+
+        {puedeCobrar && resultados && (
+          <>
+            <h2 className={styles.subtitulo}>Resultado del último cobro de pendientes</h2>
+            {resultados.length === 0 ? (
+              <p className={styles.vacio}>No había órdenes pendientes por cobrar.</p>
+            ) : (
+              <div className={styles.contenedorTabla}>
+                <table className={styles.tabla}>
+                  <thead>
+                    <tr>
+                      <th>Orden</th>
+                      <th>Pagador</th>
+                      <th>Monto</th>
+                      <th>Estado</th>
+                      <th>Comprobante</th>
+                      <th>Motivo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {resultados.map((r) => (
+                      <tr key={r.idOrden} className={styles.sinClic}>
+                        <td className={styles.sinCorte}>{r.numeroOrden}</td>
+                        <td>{r.pagador}</td>
+                        <td className={styles.derecha}>{formatearDinero(r.monto, r.moneda)}</td>
+                        <td>
+                          <InsigniaTono tono={TONO_ESTADO[r.estado] ?? "neutro"} texto={ETIQUETA_RESULTADO[r.estado]} />
+                        </td>
+                        <td className={styles.sinCorte}>{r.numeroComprobante ?? "—"}</td>
+                        <td>{r.motivo ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
 
         <h2 className={styles.subtitulo}>Órdenes de cobro</h2>
@@ -302,20 +376,65 @@ export default function PaginaCobros() {
           </div>
         )}
 
-        <h2 className={styles.subtitulo}>Historial de pagos</h2>
-        {puedeCobrar && !pagadorAplicado && (
-          <p className={styles.vacio}>Busca al pagador, elígelo y presiona Buscar para ver su historial.</p>
-        )}
+        <h2 className={styles.subtitulo}>{puedeCobrar ? "Listado de pagos" : "Historial de pagos"}</h2>
         {errorPagos && (
           <div className={styles.alertaError} role="alert">
             <Icono nombre="alerta" tamanio={20} />
             <span>{errorPagos}</span>
           </div>
         )}
-        {pagos && listaPagos.length === 0 && !errorPagos && (!puedeCobrar || pagadorAplicado) && (
-          <p className={styles.vacio}>No hay pagos en el periodo.</p>
+        {puedeCobrar && pagosGlobales && listaGlobal.length === 0 && !errorPagos && (
+          <p className={styles.vacio}>No hay pagos con esos filtros.</p>
         )}
-        {listaPagos.length > 0 && (
+        {puedeCobrar && listaGlobal.length > 0 && (
+          <div className={styles.contenedorTabla}>
+            <table className={styles.tabla}>
+              <thead>
+                <tr>
+                  <th>Orden</th>
+                  <th>Pagador</th>
+                  <th>Fecha</th>
+                  <th>Monto</th>
+                  <th>Estado</th>
+                  <th>Comprobante</th>
+                  <th>Motivo</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listaGlobal.map((p) => (
+                  <tr key={p.referencia ?? p.idOrden} className={styles.sinClic}>
+                    <td className={styles.sinCorte}>{p.numeroOrden}</td>
+                    <td>{p.pagador}</td>
+                    <td className={styles.sinCorte}>{p.fechaHora ? formatearFechaHora(p.fechaHora) : "—"}</td>
+                    <td className={styles.derecha}>{formatearDinero(p.monto, p.moneda)}</td>
+                    <td>
+                      <InsigniaTono tono={TONO_ESTADO[p.estado] ?? "neutro"} texto={ETIQUETA_RESULTADO[p.estado]} />
+                    </td>
+                    <td className={styles.sinCorte}>{p.numeroComprobante ?? "—"}</td>
+                    <td>{p.motivo ?? "—"}</td>
+                    <td className={styles.sinCorte}>
+                      {p.estado === "EN_VERIFICACION" && p.referencia ? (
+                        <button
+                          type="button"
+                          className={styles.botonLimpiar}
+                          onClick={() => void verificar(p.referencia as string)}
+                          disabled={ocupado !== null}
+                        >
+                          {ocupado === `pago-${p.referencia}` ? "Actualizando…" : "Actualizar estado"}
+                        </button>
+                      ) : (
+                        <span className={styles.secundario}>—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {!puedeCobrar && pagos && listaPagos.length === 0 && !errorPagos && <p className={styles.vacio}>No hay pagos en el periodo.</p>}
+        {!puedeCobrar && listaPagos.length > 0 && (
           <div className={styles.contenedorTabla}>
             <table className={styles.tabla}>
               <thead>
@@ -346,7 +465,7 @@ export default function PaginaCobros() {
                           <button
                             type="button"
                             className={styles.botonLimpiar}
-                            onClick={() => void verificar(p)}
+                            onClick={() => void verificar(p.referencia)}
                             disabled={ocupado !== null}
                           >
                             {ocupado === `pago-${p.referencia}` ? "Actualizando…" : "Actualizar estado"}

@@ -186,6 +186,34 @@ class ControladorCobroTarjetaTest extends BaseApiSolicitudes {
         assertEquals("PAGADA", estadoDeLaOrden(uno));
         assertEquals("PAGADA", estadoDeLaOrden(dos));
         assertEquals("PENDIENTE", estadoDeLaOrden(tres));
+        JsonNode aprobadoUno = null;
+        JsonNode rechazadoTres = null;
+        for (JsonNode resultado : respuesta.get("resultados")) {
+            if (resultado.get("estado").asText().equals("APROBADO") && aprobadoUno == null) {
+                aprobadoUno = resultado;
+            }
+            if (resultado.get("estado").asText().equals("RECHAZADO")) {
+                rechazadoTres = resultado;
+            }
+        }
+        assertTrue(aprobadoUno != null && aprobadoUno.get("numeroComprobante").asText().startsWith("CP-"));
+        assertTrue(aprobadoUno.get("numeroOrden").asText().startsWith("OC-"));
+        assertTrue(aprobadoUno.get("motivo").isNull());
+        assertTrue(rechazadoTres != null && rechazadoTres.get("numeroComprobante").isNull());
+        assertTrue(rechazadoTres.get("motivo").asText().contains("Fondos insuficientes"));
+        assertTrue(respuesta.get("resultados").size() >= 3);
+        String pagos = mvc.perform(get("/api/cobros/pagos?estado=RECHAZADO&desde=2020-01-01&hasta=2099-12-31")
+                        .header("Authorization", "Bearer " + financiero))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        for (JsonNode pago : json.readTree(pagos)) {
+            assertEquals("RECHAZADO", pago.get("estado").asText());
+        }
+        assertTrue(json.readTree(pagos).size() >= 1);
+        mvc.perform(get("/api/cobros/pagos?estado=XYZ").header("Authorization", "Bearer " + financiero))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/cobros/pagos").header("Authorization", "Bearer " + tres))
+                .andExpect(status().isForbidden());
+        assertSinDatosDeTarjeta(pagos);
 
         JsonNode segunda = json.readTree(mvc.perform(post("/api/cobros/cobrar")
                         .header("Authorization", "Bearer " + financiero))

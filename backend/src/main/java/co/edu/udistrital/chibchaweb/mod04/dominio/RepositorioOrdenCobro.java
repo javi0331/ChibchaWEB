@@ -16,6 +16,8 @@ public interface RepositorioOrdenCobro {
 
     List<OrdenCobro> buscarPendientes();
 
+    List<OrdenCobro> buscarTodas();
+
     Optional<OrdenCobro> buscarPorReferenciaPago(String referencia);
 
     List<OrdenCobro> buscarPendientesPorPagador(Integer idContratante);

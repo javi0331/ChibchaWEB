@@ -3,6 +3,7 @@ package co.edu.udistrital.chibchaweb.mod04.servicio;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Dinero;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
+import co.edu.udistrital.chibchaweb.mod04.dominio.EstadoPago;
 import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
 import co.edu.udistrital.chibchaweb.mod04.dominio.Pago;
 import co.edu.udistrital.chibchaweb.mod04.integracion.RespuestaPasarela;
@@ -20,6 +21,8 @@ public interface ServicioCobro {
     Optional<OrdenCobro> buscarOrdenPorId(Integer idOrden);
 
     List<OrdenCobro> consultarOrdenes(Integer idPagador, Periodo periodo);
+
+    List<Pago> consultarPagos(EstadoPago estado, Periodo periodo);
 
     List<Pago> consultarHistorico(Integer idContratante, Periodo periodo);
 

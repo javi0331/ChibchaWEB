@@ -5,7 +5,9 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
 import co.edu.udistrital.chibchaweb.mod02.dominio.CriterioBusquedaDistribuidor;
 import co.edu.udistrital.chibchaweb.mod03.servicio.ServicioConsulta;
+import co.edu.udistrital.chibchaweb.mod04.dominio.EstadoPago;
 import co.edu.udistrital.chibchaweb.mod04.dominio.OrdenCobro;
+import co.edu.udistrital.chibchaweb.mod04.dominio.Pago;
 import co.edu.udistrital.chibchaweb.mod04.servicio.ServicioCobro;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
@@ -25,7 +27,12 @@ import java.time.format.DateTimeParseException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @RestController
 @RequestMapping("/api")
@@ -40,9 +47,11 @@ public class ControladorCobro {
     private final ServicioAutenticacion servicioAutenticacion;
     private final Clock reloj;
     private final ServicioConsulta servicioConsulta;
+    private final TransactionTemplate transaccion;
 
     public ControladorCobro(ServicioCobro servicioCobro, ServicioAutenticacion servicioAutenticacion, Clock reloj,
-                            ServicioConsulta servicioConsulta) {
+                            ServicioConsulta servicioConsulta, TransactionTemplate transaccion) {
+        this.transaccion = transaccion;
         this.servicioConsulta = servicioConsulta;
         this.servicioCobro = servicioCobro;
         this.servicioAutenticacion = servicioAutenticacion;
@@ -60,7 +69,52 @@ public class ControladorCobro {
     @PostMapping("/cobros/cobrar")
     public RespuestaCobroPendientes cobrarPendientes(@RequestParam(required = false) String fecha) {
         Fecha fechaCobro = fechaDelDisparo(fecha);
-        return new RespuestaCobroPendientes(fechaCobro.toString(), servicioCobro.cobrarPendientes(fechaCobro));
+        List<OrdenPrevia> previas = transaccion.execute(estado -> servicioCobro.consultarOrdenes(null, null).stream()
+                .filter(orden -> !fechaCobro.esAnterior(orden.getFechaGeneracion()))
+                .map(orden -> new OrdenPrevia(orden.getId(), orden.getPagos().stream()
+                        .map(Pago::getReferenciaTransaccion).collect(Collectors.toSet())))
+                .toList());
+        Integer pagadas = servicioCobro.cobrarPendientes(fechaCobro);
+        List<VistaResultadoCobro> resultados = transaccion.execute(estado -> previas.stream()
+                .map(this::resultadoDe)
+                .toList());
+        return new RespuestaCobroPendientes(fechaCobro.toString(), pagadas, resultados);
+    }
+
+    private record OrdenPrevia(Integer id, Set<String> referencias) {
+    }
+
+    private VistaResultadoCobro resultadoDe(OrdenPrevia previa) {
+        OrdenCobro orden = servicioCobro.buscarOrdenPorId(previa.id()).orElseThrow();
+        List<Pago> pagos = orden.getPagos();
+        Optional<Pago> nuevo = pagos.stream()
+                .filter(pago -> !previa.referencias().contains(pago.getReferenciaTransaccion()))
+                .max(Comparator.comparing(Pago::getId));
+        Optional<Pago> resuelto = pagos.stream()
+                .filter(pago -> previa.referencias().contains(pago.getReferenciaTransaccion()))
+                .max(Comparator.comparing(Pago::getId));
+        return nuevo.or(() -> resuelto).map(VistaResultadoCobro::de)
+                .orElseGet(() -> VistaResultadoCobro.sinIntento(orden));
+    }
+
+    @RequierePermiso(CodigosPermiso.COBRAR)
+    @GetMapping("/cobros/pagos")
+    public List<VistaResultadoCobro> listarPagos(@RequestParam(required = false) String estado,
+                                                 @RequestParam(required = false) String desde,
+                                                 @RequestParam(required = false) String hasta) {
+        EstadoPago filtro = null;
+        if (estado != null && !estado.isBlank()) {
+            try {
+                filtro = EstadoPago.valueOf(estado.trim());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("El estado debe ser APROBADO, RECHAZADO o EN_VERIFICACION.");
+            }
+        }
+        EstadoPago estadoFiltro = filtro;
+        Periodo periodo = periodo(desde, hasta);
+        return transaccion.execute(tx -> servicioCobro.consultarPagos(estadoFiltro, periodo).stream()
+                .map(VistaResultadoCobro::de)
+                .toList());
     }
 
     private Fecha fechaDelDisparo(String texto) {

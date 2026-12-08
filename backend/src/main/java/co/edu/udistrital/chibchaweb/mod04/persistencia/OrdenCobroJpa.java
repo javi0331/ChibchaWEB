@@ -24,6 +24,9 @@ public interface OrdenCobroJpa extends Repository<OrdenCobro, Integer> {
     @Query("select distinct o from OrdenCobro o left join fetch o.pagos where o.estado = co.edu.udistrital.chibchaweb.mod04.dominio.EstadoOrdenCobro.PENDIENTE order by o.fechaGeneracion asc, o.id asc")
     List<OrdenCobro> buscarPendientes();
 
+    @Query("select distinct o from OrdenCobro o left join fetch o.pagos order by o.fechaGeneracion desc, o.id desc")
+    List<OrdenCobro> buscarTodas();
+
     @Query("select distinct o from OrdenCobro o left join fetch o.pagos where o.id = (select p2.orden.id from Pago p2 where p2.referenciaTransaccion = :referencia)")
     Optional<OrdenCobro> buscarPorReferenciaPago(@Param("referencia") String referencia);
 

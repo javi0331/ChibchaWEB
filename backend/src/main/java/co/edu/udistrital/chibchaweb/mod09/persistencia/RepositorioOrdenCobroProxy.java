@@ -82,6 +82,11 @@ public class RepositorioOrdenCobroProxy extends RepositorioConContingencia imple
     }
 
     @Override
+    public List<OrdenCobro> buscarTodas() {
+        return leer(repositorioReal::buscarTodas);
+    }
+
+    @Override
     public Optional<OrdenCobro> buscarPorReferenciaPago(String referencia) {
         return leer(() -> repositorioReal.buscarPorReferenciaPago(referencia));
     }

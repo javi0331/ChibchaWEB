@@ -48,6 +48,11 @@ public class MapeadorOrdenCobro implements RepositorioOrdenCobro {
     }
 
     @Override
+    public List<OrdenCobro> buscarTodas() {
+        return ordenJpa.buscarTodas();
+    }
+
+    @Override
     public Optional<OrdenCobro> buscarPorReferenciaPago(String referencia) {
         return ordenJpa.buscarPorReferenciaPago(referencia);
     }

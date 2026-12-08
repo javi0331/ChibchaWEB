@@ -43,9 +43,26 @@ export interface RespuestaCicloCobro {
   ordenesGeneradas: number;
 }
 
+export type EstadoResultadoCobro = EstadoPago | "SIN_INTENTO";
+
+export interface VistaResultadoCobro {
+  idOrden: number;
+  numeroOrden: string;
+  idPagador: number;
+  pagador: string;
+  monto: number;
+  moneda: string;
+  estado: EstadoResultadoCobro;
+  referencia: string | null;
+  numeroComprobante: string | null;
+  motivo: string | null;
+  fechaHora: string | null;
+}
+
 export interface RespuestaCobroPendientes {
   fecha: string;
   ordenesPagadas: number;
+  resultados: VistaResultadoCobro[];
 }
 
 export const ETIQUETA_ORDEN: Record<string, string> = {
@@ -53,6 +70,13 @@ export const ETIQUETA_ORDEN: Record<string, string> = {
   PAGADA: "Pagada",
   VENCIDA: "Vencida",
   ANULADA: "Anulada",
+};
+
+export const ETIQUETA_RESULTADO: Record<EstadoResultadoCobro, string> = {
+  EN_VERIFICACION: "En verificación",
+  APROBADO: "Aprobado",
+  RECHAZADO: "Rechazado",
+  SIN_INTENTO: "Sin cobrar",
 };
 
 export const ETIQUETA_PAGO: Record<EstadoPago, string> = {
@@ -69,6 +93,7 @@ export const TONO_ESTADO: Record<string, "neutro" | "info" | "alerta" | "exito" 
   EN_VERIFICACION: "info",
   APROBADO: "exito",
   RECHAZADO: "error",
+  SIN_INTENTO: "alerta",
   CONTABILIZADA: "neutro",
   CALCULADA: "info",
   APROBADA: "exito",
@@ -85,6 +110,10 @@ export function listarOrdenes(desde: string, hasta: string): Promise<VistaOrdenC
 
 export function listarHistorico(desde: string, hasta: string, idContratante?: string): Promise<VistaPago[]> {
   return llamarApi<VistaPago[]>(`/cobros/historico${consulta({ desde, hasta, idContratante })}`);
+}
+
+export function listarPagos(estado: string, desde: string, hasta: string): Promise<VistaResultadoCobro[]> {
+  return llamarApi<VistaResultadoCobro[]>(`/cobros/pagos${consulta({ estado, desde, hasta })}`);
 }
 
 export function generarCiclo(): Promise<RespuestaCicloCobro> {
