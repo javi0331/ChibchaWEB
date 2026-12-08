@@ -37,6 +37,7 @@ export default function PaginaDetalleTicket() {
   const params = useParams<{ id: string }>();
   const id = params.id;
   const esAgente = tieneAlgunRol(sesion, "AGENTE_SOPORTE");
+  const esContratante = tieneAlgunRol(sesion, "CLIENTE", "CONTRATANTE", "DISTRIBUIDOR");
   const [ticket, setTicket] = useState<VistaTicket | null>(null);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [accion, setAccion] = useState<Accion>("seguimiento");
@@ -212,8 +213,12 @@ export default function PaginaDetalleTicket() {
 
       <section className={gestion.tarjeta}>
         <header className={gestion.encabezado}>
-          <h2>Seguimiento</h2>
-          <p>Historial de acciones y comunicaciones del ticket.</p>
+          <h2>{ticket.estado === "CERRADO" ? "Bitácora del ticket cerrado" : "Seguimiento"}</h2>
+          <p>
+            {esContratante
+              ? "Historial del ticket en orden cronológico: comunicaciones, escalamientos y cierre."
+              : "Historial completo en orden cronológico: acciones, comunicaciones, escalamientos y cierre."}
+          </p>
         </header>
         {ticket.seguimientos.length === 0 && <p className={gestion.vacio}>Todavía no hay seguimientos.</p>}
         <ol className={styles.lineaTiempo}>

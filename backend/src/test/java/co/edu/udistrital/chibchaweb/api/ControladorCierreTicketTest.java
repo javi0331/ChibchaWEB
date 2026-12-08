@@ -109,6 +109,39 @@ class ControladorCierreTicketTest extends BaseApiTickets {
     }
 
     @Test
+    void elTicketCerradoConservaLaBitacoraCompletaParaElAgenteYElCliente() throws Exception {
+        int agenteN1 = agenteEnNivel("N1");
+        int agenteN2 = agenteEnNivel("N2");
+        int id = radicarDeLaura("Correo").get("id").asInt();
+        String tokenN1 = tokenAgente(agenteN1);
+        escalarYSeguir(tokenN1, id, "seguimientos", Map.of("tipo", "ACCION", "descripcion", "Revise el DNS"))
+                .andExpect(status().isCreated());
+        escalarYSeguir(tokenN1, id, "seguimientos", Map.of("tipo", "COMUNICACION", "descripcion", "Llame al cliente"))
+                .andExpect(status().isCreated());
+        escalarYSeguir(tokenN1, id, "escalamiento", Map.of("motivo", "Requiere nivel superior")).andExpect(status().isOk());
+        String tokenN2 = tokenAgente(agenteN2);
+        escalarYSeguir(tokenN2, id, "seguimientos", Map.of("tipo", "ACCION", "descripcion", "Reinicie el servicio"))
+                .andExpect(status().isCreated());
+        cerrar(tokenN2, id).andExpect(status().isOk());
+
+        JsonNode paraAgente = leer(tokenN2, RUTA_TICKETS + "/" + id);
+        assertEquals("CERRADO", paraAgente.get("estado").asText());
+        assertEquals(java.util.List.of("ACCION", "COMUNICACION", "ESCALAMIENTO", "ACCION", "CIERRE"),
+                tipos(paraAgente));
+        assertEquals("Revise el DNS", paraAgente.get("seguimientos").get(0).get("descripcion").asText());
+
+        JsonNode paraCliente = consultar(id);
+        assertEquals(java.util.List.of("COMUNICACION", "ESCALAMIENTO", "CIERRE"), tipos(paraCliente));
+        assertEquals(SOLUCION, paraCliente.get("seguimientos").get(2).get("descripcion").asText());
+    }
+
+    private static java.util.List<String> tipos(JsonNode vista) {
+        java.util.List<String> tipos = new java.util.ArrayList<>();
+        vista.get("seguimientos").forEach(s -> tipos.add(s.get("tipo").asText()));
+        return tipos;
+    }
+
+    @Test
     void laSolucionEsObligatoriaYAcotada() throws Exception {
         int agente = agenteEnNivel("N1");
         int id = radicarDeLaura("Correo").get("id").asInt();
