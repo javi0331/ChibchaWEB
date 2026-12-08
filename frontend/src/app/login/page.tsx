@@ -129,8 +129,8 @@ export default function PaginaInicioSesion() {
             <div className={styles.avisoBloqueo}>
               <Icono nombre="candado" tamanio={20} />
               <span>
-                Por seguridad, después de 5 intentos fallidos seguidos la cuenta se bloquea y enviamos al
-                correo del titular un enlace para desbloquearla.
+                Por seguridad, después de 5 intentos fallidos seguidos la cuenta se bloquea durante 15
+                minutos. También puedes desbloquearla recuperando tu contraseña.
               </span>
             </div>
 
