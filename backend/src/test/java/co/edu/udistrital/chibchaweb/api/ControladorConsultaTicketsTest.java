@@ -178,13 +178,13 @@ class ControladorConsultaTicketsTest extends BaseApiTickets {
     }
 
     @Test
-    void exigeSesionYPermisoDeConsulta() throws Exception {
+    void exigeSesionYElDistribuidorSoloVeSusTickets() throws Exception {
         mvc.perform(get(RUTA_TICKETS)).andExpect(status().isUnauthorized());
         crearDistribuidor("9011112220", "consulta.distribuidor@correo.co");
         String distribuidor = entrar("consulta.distribuidor@correo.co", CONTRASENIA);
         mvc.perform(get(RUTA_TICKETS).header("Authorization", "Bearer " + distribuidor))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get(RUTA_TICKETS + "/1").header("Authorization", "Bearer " + distribuidor))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
     }
 }

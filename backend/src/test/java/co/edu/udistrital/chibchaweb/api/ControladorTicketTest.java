@@ -125,12 +125,12 @@ class ControladorTicketTest extends BaseApiTickets {
     }
 
     @Test
-    void unDistribuidorNoPuedeRadicarPorqueNoEsCliente() throws Exception {
+    void unDistribuidorNoPuedeRadicarSobreUnSitioFueraDeSuCartera() throws Exception {
         String token = laura();
         crearDistribuidor("900555111", "soporte.dist@andina.co");
         String distribuidor = entrar("soporte.dist@andina.co", CONTRASENIA);
         radicar(distribuidor, datosTicket(idSitioLaura(token), idCategoria(token, "Correo"),
-                "El correo no envia mensajes")).andExpect(status().isForbidden());
+                "El correo no envia mensajes")).andExpect(status().isBadRequest());
     }
 
     @Test
