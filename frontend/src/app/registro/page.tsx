@@ -145,7 +145,7 @@ export default function PaginaRegistro() {
   const [errores, setErrores] = useState<Errores>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [registrado, setRegistrado] = useState(false);
+  const [registrado, setRegistrado] = useState<"creado" | "pendiente" | null>(null);
 
   const anioActual = new Date().getFullYear();
   const anios = Array.from({ length: 13 }, (_, i) => anioActual + i);
@@ -172,7 +172,7 @@ export default function PaginaRegistro() {
     const numero = normalizarNumeroTarjeta(f.numeroTarjeta);
     setEnviando(true);
     try {
-      await registrarCliente({
+      const resultado = await registrarCliente({
         tipoDocumento: f.tipoDocumento,
         numeroDocumento: f.numeroDocumento.trim(),
         nombres: f.nombres.trim(),
@@ -197,7 +197,7 @@ export default function PaginaRegistro() {
         contrasenia: f.contrasenia,
       });
       setF(INICIAL);
-      setRegistrado(true);
+      setRegistrado(resultado.pendiente ? "pendiente" : "creado");
     } catch (e) {
       setErrorGeneral(e instanceof ErrorApi ? e.message : "Ocurrió un error inesperado. Inténtalo de nuevo.");
     } finally {
@@ -222,7 +222,17 @@ export default function PaginaRegistro() {
               Los campos con * son obligatorios. La dirección y la tarjeta se validan antes de guardar.
             </p>
 
-            {registrado ? (
+            {registrado === "pendiente" ? (
+              <div className={styles.alertaExito} role="status">
+                <span>
+                  Recibimos tu registro, pero el servicio de datos no está disponible en este momento. Quedó
+                  guardado como pendiente y se completará automáticamente cuando el servicio se restablezca.
+                </span>
+                <button type="button" className={styles.botonPrimario} onClick={() => router.replace("/login")}>
+                  Volver al inicio
+                </button>
+              </div>
+            ) : registrado === "creado" ? (
               <div className={styles.alertaExito} role="status">
                 <span>Tu cuenta fue creada. Ya puedes iniciar sesión con tu correo y contraseña.</span>
                 <button type="button" className={styles.botonPrimario} onClick={() => router.replace("/login")}>

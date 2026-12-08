@@ -48,11 +48,16 @@ export function restablecerContrasenia(token: string, nuevaContrasenia: string):
   });
 }
 
-export function registrarCliente(solicitud: SolicitudRegistroCliente): Promise<unknown> {
-  return llamarApi<unknown>("/clientes/registro", {
+export interface ResultadoRegistroCliente {
+  pendiente: boolean;
+}
+
+export async function registrarCliente(solicitud: SolicitudRegistroCliente): Promise<ResultadoRegistroCliente> {
+  const cuerpo = await llamarApi<{ estado?: string } | null>("/clientes/registro", {
     method: "POST",
     body: JSON.stringify(solicitud),
   });
+  return { pendiente: cuerpo?.estado === "PENDIENTE_SINCRONIZACION" };
 }
 
 export interface ReglasContrasenia {

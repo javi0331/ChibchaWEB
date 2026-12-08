@@ -34,6 +34,7 @@ import org.springframework.dao.TransientDataAccessResourceException;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.orm.jpa.vendor.HibernateJpaDialect;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 public abstract class RepositorioConContingencia {
@@ -42,6 +43,7 @@ public abstract class RepositorioConContingencia {
     private static final String MENSAJE_NO_DISPONIBLE = "El servicio no esta disponible en este momento. Intenta de nuevo mas tarde.";
 
     private static final HibernateJpaDialect TRADUCTOR = new HibernateJpaDialect();
+    private static final Object MARCA_CAIDA = new Object();
 
     protected static final ObjectMapper JSON = new ObjectMapper();
 
@@ -71,6 +73,10 @@ public abstract class RepositorioConContingencia {
     }
 
     protected <T> T escribir(Supplier<T> operacion, TipoOperacion tipoOperacion, Supplier<String> contenido) {
+        if (caidaDetectadaEnTransaccion()) {
+            throw new OperacionPendienteSincronizacion(registrarPendiente(tipoOperacion,
+                    serializar(contenido, new BaseDatosNoDisponible(MENSAJE_NO_DISPONIBLE))));
+        }
         try {
             T resultado = operacion.get();
             if (TransactionSynchronizationManager.isActualTransactionActive()) {
@@ -82,6 +88,7 @@ public abstract class RepositorioConContingencia {
             if (!esCaida(error)) {
                 throw error;
             }
+            recordarCaidaEnTransaccion();
             REGISTRO.warn("Base de datos no disponible en {} ({}); la operacion pasa al archivo de contingencia.",
                     obtenerEntidad(), error.getClass().getSimpleName());
             throw new OperacionPendienteSincronizacion(registrarPendiente(tipoOperacion, serializar(contenido, error)));
@@ -89,27 +96,54 @@ public abstract class RepositorioConContingencia {
     }
 
     protected <T> T leer(Supplier<T> operacion) {
+        if (caidaDetectadaEnTransaccion()) {
+            throw new BaseDatosNoDisponible(MENSAJE_NO_DISPONIBLE);
+        }
         try {
             return operacion.get();
         } catch (RuntimeException e) {
             if (!esCaida(e)) {
                 throw e;
             }
+            recordarCaidaEnTransaccion();
             throw new BaseDatosNoDisponible(MENSAJE_NO_DISPONIBLE, e);
         }
     }
 
     protected <T> T leerOmitiendoCaida(Supplier<T> operacion, T valorSiCaida) {
+        if (caidaDetectadaEnTransaccion()) {
+            return valorSiCaida;
+        }
         try {
             return operacion.get();
         } catch (RuntimeException e) {
             if (!esCaida(e)) {
                 throw e;
             }
+            recordarCaidaEnTransaccion();
             REGISTRO.warn("Base de datos no disponible en {} ({}); la verificacion queda para la sincronizacion.",
                     obtenerEntidad(), e.getClass().getSimpleName());
             return valorSiCaida;
         }
+    }
+
+    private static boolean caidaDetectadaEnTransaccion() {
+        return TransactionSynchronizationManager.isSynchronizationActive()
+                && TransactionSynchronizationManager.hasResource(MARCA_CAIDA);
+    }
+
+    private static void recordarCaidaEnTransaccion() {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()
+                || TransactionSynchronizationManager.hasResource(MARCA_CAIDA)) {
+            return;
+        }
+        TransactionSynchronizationManager.bindResource(MARCA_CAIDA, Boolean.TRUE);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int estado) {
+                TransactionSynchronizationManager.unbindResourceIfPossible(MARCA_CAIDA);
+            }
+        });
     }
 
     private static RuntimeException traducir(RuntimeException error) {
