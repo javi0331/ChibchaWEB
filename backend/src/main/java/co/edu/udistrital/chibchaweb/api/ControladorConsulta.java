@@ -35,6 +35,7 @@ public class ControladorConsulta {
     private static final String MENSAJE_PAGINA = "La página debe ser mayor o igual a 1.";
     private static final String MENSAJE_PAIS = "El país debe ser un código ISO de 2 letras.";
     private static final String MENSAJE_SIN_CARTERA = "Tu cuenta no tiene una cartera de clientes.";
+    private static final String MENSAJE_SOLO_DISTRIBUIDOR = "Esta consulta es solo para distribuidores.";
     private static final String MENSAJE_CLIENTE = "El cliente no existe.";
     private static final String MENSAJE_EMPLEADO = "El empleado no existe.";
     private static final String MENSAJE_DISTRIBUIDOR = "El distribuidor no existe.";
@@ -221,6 +222,37 @@ public class ControladorConsulta {
         if (servicioConsulta.consultarDetalleDistribuidor(id).isEmpty()) {
             throw new NoSuchElementException(MENSAJE_DISTRIBUIDOR);
         }
+    }
+
+    private Integer idDistribuidorPropio(CuentaUsuario cuenta) {
+        if (cuenta.getTipoTitular() == TipoTitular.CONTRATANTE
+                && servicioConsulta.consultarDetalleDistribuidor(cuenta.getIdTitular()).isPresent()) {
+            return cuenta.getIdTitular();
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, MENSAJE_SOLO_DISTRIBUIDOR);
+    }
+
+    @RequierePermiso(CodigosPermiso.CONSULTAR_PAGOS)
+    @GetMapping("/mis-pagos")
+    public List<VistaPago> misPagos(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta) {
+        return servicioConsulta.consultarPagos(idDistribuidorPropio(cuenta)).stream().map(VistaPago::de).toList();
+    }
+
+    @RequierePermiso(CodigosPermiso.CONSULTAR_TICKETS)
+    @GetMapping("/mis-tickets")
+    public List<VistaTicketResumen> misTickets(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta) {
+        Integer id = idDistribuidorPropio(cuenta);
+        return transaccion.execute(estado -> servicioConsulta.consultarTickets(id).stream()
+                .map(VistaTicketResumen::de).toList());
+    }
+
+    @RequierePermiso(CodigosPermiso.CONSULTAR_COMISIONES)
+    @GetMapping("/mis-liquidaciones")
+    public List<VistaLiquidacion> misLiquidaciones(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta) {
+        Integer id = idDistribuidorPropio(cuenta);
+        return transaccion.execute(estado -> servicioConsulta.consultarLiquidaciones(id).stream()
+                .filter(l -> ControladorComision.ESTADOS_VISIBLES_AL_DISTRIBUIDOR.contains(l.getEstado()))
+                .map(VistaLiquidacion::de).toList());
     }
 
     private static String texto(String valor) {

@@ -155,7 +155,7 @@ export interface VistaPagoConsulta {
   moneda: string;
 }
 
-export type PestanaConsulta = "clientes" | "empleados" | "distribuidores";
+export type PestanaConsulta = "clientes" | "empleados" | "distribuidores" | "misPagos" | "misTickets" | "misLiquidaciones";
 
 export interface AlcanceConsulta {
   pestanas: PestanaConsulta[];
@@ -169,7 +169,7 @@ export function alcanceDeConsulta(sesion: Pick<{ rol: Rol; roles: Rol[] }, "rol"
     return { pestanas: ["clientes", "empleados", "distribuidores"], esPersonal: true };
   }
   if (tieneAlgunRol(sesion, "DISTRIBUIDOR")) {
-    return { pestanas: ["clientes"], esPersonal: false };
+    return { pestanas: ["clientes", "misPagos", "misTickets", "misLiquidaciones"], esPersonal: false };
   }
   return { pestanas: [], esPersonal: false };
 }
@@ -178,6 +178,9 @@ export const ETIQUETA_PESTANA: Record<PestanaConsulta, string> = {
   clientes: "Clientes",
   empleados: "Empleados",
   distribuidores: "Distribuidores",
+  misPagos: "Mis pagos",
+  misTickets: "Mis tickets",
+  misLiquidaciones: "Mis liquidaciones",
 };
 
 export function nombreCompleto(nombres: string, apellidos: string): string {

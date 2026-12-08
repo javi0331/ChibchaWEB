@@ -7,6 +7,7 @@ import { ETIQUETA_PESTANA, alcanceDeConsulta, type PestanaConsulta } from "@/lib
 import { PestanaClientes } from "./PestanaClientes";
 import { PestanaDistribuidores } from "./PestanaDistribuidores";
 import { PestanaEmpleados } from "./PestanaEmpleados";
+import { SeccionLiquidaciones, SeccionPagos, SeccionTickets } from "./Secciones";
 import gestion from "../gestion.module.css";
 import estilos from "./consultas.module.css";
 
@@ -28,7 +29,7 @@ export default function PaginaConsultas() {
         <p>
           {alcance.esPersonal
             ? "Busca clientes, empleados y distribuidores y revisa su detalle. Las tarjetas se muestran enmascaradas."
-            : "Consulta los clientes de tu cartera, sus sitios web y dominios."}
+            : "Consulta los clientes de tu cartera, sus sitios web y dominios, y tus propios pagos, tickets y liquidaciones."}
         </p>
       </header>
 
@@ -55,6 +56,9 @@ export default function PaginaConsultas() {
         {activa === "clientes" && <PestanaClientes esPersonal={alcance.esPersonal} />}
         {activa === "empleados" && <PestanaEmpleados />}
         {activa === "distribuidores" && <PestanaDistribuidores />}
+        {activa === "misPagos" && <SeccionPagos ruta="/consultas/mis-pagos" />}
+        {activa === "misTickets" && <SeccionTickets ruta="/consultas/mis-tickets" titulo="Mis tickets" />}
+        {activa === "misLiquidaciones" && <SeccionLiquidaciones ruta="/consultas/mis-liquidaciones" />}
       </div>
     </section>
   );

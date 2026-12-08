@@ -34,7 +34,7 @@ public class ControladorComision {
     private static final String MENSAJE_NO_ENCONTRADO = "No encontramos liquidaciones para ese distribuidor.";
 
     private static final int MESES_MAXIMOS_PERIODO = 12;
-    private static final Set<EstadoLiquidacion> ESTADOS_VISIBLES_AL_DISTRIBUIDOR = EnumSet.of(
+    static final Set<EstadoLiquidacion> ESTADOS_VISIBLES_AL_DISTRIBUIDOR = EnumSet.of(
             EstadoLiquidacion.APROBADA, EstadoLiquidacion.GIRADA, EstadoLiquidacion.ANULADA);
 
     private final ServicioComision servicioComision;
