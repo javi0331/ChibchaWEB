@@ -35,6 +35,7 @@ class FachadaSoporteTicketsTest extends BaseApiTickets {
             "POST /api/tickets",
             "GET /api/tickets",
             "GET /api/tickets/categorias",
+            "GET /api/tickets/sitios-cartera",
             "GET /api/tickets/{id}",
             "POST /api/tickets/{id}/escalamiento",
             "POST /api/tickets/{id}/seguimientos",
