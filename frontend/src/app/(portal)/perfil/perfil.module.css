@@ -47,3 +47,9 @@
 .lectura {
   color: var(--texto-suave);
 }
+
+.ayuda {
+  font-size: 13px;
+  color: var(--texto-suave);
+  font-weight: 400;
+}

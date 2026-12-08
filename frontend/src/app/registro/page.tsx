@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Icono } from "@/components/Icono";
 import { Logo } from "@/components/Logo";
 import { ErrorApi } from "@/lib/api";
+import { AYUDAS, ayudaFranquicia } from "@/lib/ayudasFormulario";
 import {
   VERSION_POLITICA,
   detectarFranquicia,
@@ -263,11 +264,11 @@ export default function PaginaRegistro() {
                       onChange={(e) => cambiar("numeroDocumento", e.target.value)}
                     />
                   </Campo>
-                  <Campo etiqueta="Teléfono" error={errores.telefono} ayuda="Con indicativo del país">
+                  <Campo etiqueta="Teléfono" error={errores.telefono} ayuda={AYUDAS.telefono}>
                     <input
                       className={clase("telefono")}
                       type="tel"
-                      placeholder="+57 300 123 4567"
+                      placeholder={AYUDAS.telefonoEjemplo}
                       value={f.telefono}
                       onChange={(e) => cambiar("telefono", e.target.value)}
                     />
@@ -286,7 +287,7 @@ export default function PaginaRegistro() {
                       onChange={(e) => cambiar("apellidos", e.target.value)}
                     />
                   </Campo>
-                  <Campo etiqueta="Correo electrónico" error={errores.correo} ayuda="Será tu usuario de ingreso">
+                  <Campo etiqueta="Correo electrónico" error={errores.correo} ayuda={AYUDAS.correo}>
                     <input
                       className={clase("correo")}
                       type="email"
@@ -336,7 +337,7 @@ export default function PaginaRegistro() {
                   <Campo
                     etiqueta="Código postal"
                     obligatorio={false}
-                    ayuda="Opcional; se exige solo si el país lo usa"
+                    ayuda={AYUDAS.codigoPostal}
                   >
                     <input
                       className={styles.control}
@@ -351,14 +352,14 @@ export default function PaginaRegistro() {
                   <Campo
                     etiqueta="Número de tarjeta"
                     error={errores.numeroTarjeta}
-                    ayuda={franquicia ? `Franquicia detectada: ${franquicia}` : undefined}
+                    ayuda={ayudaFranquicia(franquicia)}
                   >
                     <input
                       className={clase("numeroTarjeta")}
                       type="text"
                       inputMode="numeric"
                       autoComplete="off"
-                      placeholder="4111 1111 1111 1111"
+                      placeholder={AYUDAS.numeroTarjetaEjemplo}
                       value={f.numeroTarjeta}
                       onChange={(e) => cambiar("numeroTarjeta", e.target.value)}
                     />

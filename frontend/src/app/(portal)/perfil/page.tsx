@@ -7,6 +7,7 @@ import { useSesion } from "@/components/ContextoSesion";
 import { Icono } from "@/components/Icono";
 import { ErrorApi } from "@/lib/api";
 import { detectarFranquicia, pasaLuhn } from "@/lib/autenticacion";
+import { AYUDAS, ayudaFranquicia } from "@/lib/ayudasFormulario";
 import {
   actualizarDatosPersonales,
   actualizarDireccion,
@@ -53,6 +54,8 @@ function Campo({
   deshabilitado,
   completo,
   tipo = "text",
+  ayuda,
+  ejemplo,
 }: {
   id: string;
   etiqueta: string;
@@ -61,6 +64,8 @@ function Campo({
   deshabilitado?: boolean;
   completo?: boolean;
   tipo?: string;
+  ayuda?: string;
+  ejemplo?: string;
 }) {
   return (
     <div className={`${estilosComunes.campo} ${completo ? styles.completo : ""}`}>
@@ -70,9 +75,11 @@ function Campo({
         type={tipo}
         value={valor}
         onChange={(e) => alCambiar?.(e.target.value)}
+        placeholder={ejemplo}
         disabled={deshabilitado}
         autoComplete="off"
       />
+      {ayuda && <span className={styles.ayuda}>{ayuda}</span>}
     </div>
   );
 }
@@ -118,7 +125,7 @@ function SeccionDatos({ perfil, alActualizar }: { perfil: VistaPerfil; alActuali
         <div className={styles.rejilla}>
           <Campo id="nombres" etiqueta="Nombres *" valor={nombres} alCambiar={setNombres} deshabilitado={enviando} />
           <Campo id="apellidos" etiqueta="Apellidos" valor={apellidos} alCambiar={setApellidos} deshabilitado={enviando} />
-          <Campo id="telefono" etiqueta="Teléfono" valor={telefono} alCambiar={setTelefono} deshabilitado={enviando} tipo="tel" />
+          <Campo id="telefono" etiqueta="Teléfono" valor={telefono} alCambiar={setTelefono} deshabilitado={enviando} tipo="tel" ayuda={AYUDAS.telefono} ejemplo={AYUDAS.telefonoEjemplo} />
         </div>
         <Mensajes error={error} exito={exito} />
         <div className={estilosComunes.acciones}>
@@ -163,7 +170,7 @@ function SeccionDireccion({ perfil, alActualizar }: { perfil: VistaPerfil; alAct
           <Campo id="linea" etiqueta="Dirección" valor={direccion.lineaDireccion} alCambiar={poner("lineaDireccion")} deshabilitado={enviando} completo />
           <Campo id="ciudad" etiqueta="Ciudad" valor={direccion.ciudad} alCambiar={poner("ciudad")} deshabilitado={enviando} />
           <Campo id="region" etiqueta="Departamento o región" valor={direccion.region} alCambiar={poner("region")} deshabilitado={enviando} />
-          <Campo id="postal" etiqueta="Código postal" valor={direccion.codigoPostal} alCambiar={poner("codigoPostal")} deshabilitado={enviando} />
+          <Campo id="postal" etiqueta="Código postal" valor={direccion.codigoPostal} alCambiar={poner("codigoPostal")} deshabilitado={enviando} ayuda={AYUDAS.codigoPostal} />
           <Campo id="pais" etiqueta="País (código)" valor={direccion.codigoPais} alCambiar={poner("codigoPais")} deshabilitado={enviando} />
         </div>
         <Mensajes error={error} exito={exito} />
@@ -304,7 +311,7 @@ function SeccionTarjetas({ perfil, alActualizar }: { perfil: VistaPerfil; alActu
                 ))}
               </select>
             </div>
-            <Campo id="numeroTarjeta" etiqueta="Número de tarjeta" valor={numero} alCambiar={cambiarNumero} deshabilitado={enviando} />
+            <Campo id="numeroTarjeta" etiqueta="Número de tarjeta" valor={numero} alCambiar={cambiarNumero} deshabilitado={enviando} ayuda={ayudaFranquicia(detectarFranquicia(normalizarNumeroTarjeta(numero)))} ejemplo={AYUDAS.numeroTarjetaEjemplo} />
             <Campo id="titularTarjeta" etiqueta="Nombre del titular" valor={titular} alCambiar={setTitular} deshabilitado={enviando} completo />
             <Campo id="mesTarjeta" etiqueta="Mes de vencimiento (MM)" valor={mes} alCambiar={setMes} deshabilitado={enviando} />
             <Campo id="anioTarjeta" etiqueta="Año de vencimiento (AAAA)" valor={anio} alCambiar={setAnio} deshabilitado={enviando} />
