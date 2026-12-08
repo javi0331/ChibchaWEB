@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { AccesoDenegado } from "@/components/AccesoDenegado";
 import { useSesion } from "@/components/ContextoSesion";
 import { Icono } from "@/components/Icono";
@@ -9,9 +9,11 @@ import { mensajeDeError } from "@/lib/gestion";
 import {
   ETIQUETA_CLASIFICACION,
   ETIQUETA_ESTADO_LOTE,
+  formatearTamano,
   pasoDelLote,
   validarNombreArchivo,
   type ClasificacionRegistro,
+  type RespuestaArchivos,
   type LineaRechazada,
   type RespuestaCarga,
   type VistaLote,
@@ -22,7 +24,7 @@ import gestion from "../gestion.module.css";
 import estilos from "./migracion.module.css";
 
 const PASOS = ["Cargar", "Validar", "Consolidar"];
-type Accion = "carga" | "validacion" | "consolidacion" | "registros";
+type Accion = "carga" | "subida" | "validacion" | "consolidacion" | "registros";
 
 function clasePorClasificacion(clasificacion: ClasificacionRegistro): string {
   if (clasificacion === "CONFIABLE") return gestion.insigniaVerde;
@@ -51,6 +53,34 @@ export default function PaginaMigracion() {
   const [ocupado, setOcupado] = useState<Accion | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState(false);
+  const [disponibles, setDisponibles] = useState<RespuestaArchivos | null>(null);
+
+  const listarArchivos = useCallback(async (seleccionar?: string) => {
+    try {
+      const respuesta = await llamarApi<RespuestaArchivos>("/migracion/archivos");
+      setDisponibles(respuesta);
+      setNombre((actual) => seleccionar ?? (respuesta.archivos.some((a) => a.nombre === actual) ? actual : respuesta.archivos[0]?.nombre ?? ""));
+    } catch (e) {
+      setError(mensajeMigracion(e, "No pudimos listar los archivos disponibles."));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!tieneAlgunRol(sesion, "ADMINISTRADOR")) return;
+    let vigente = true;
+    llamarApi<RespuestaArchivos>("/migracion/archivos")
+      .then((respuesta) => {
+        if (!vigente) return;
+        setDisponibles(respuesta);
+        setNombre((actual) => actual || (respuesta.archivos[0]?.nombre ?? ""));
+      })
+      .catch((e) => {
+        if (vigente) setError(mensajeMigracion(e, "No pudimos listar los archivos disponibles."));
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [sesion]);
 
   if (!tieneAlgunRol(sesion, "ADMINISTRADOR")) {
     return <AccesoDenegado titulo="Migración de datos legados" />;
@@ -64,6 +94,33 @@ export default function PaginaMigracion() {
       setRegistros(await llamarApi<VistaRegistroLegado[]>(`/migracion/lotes/${id}/inconsistencias`));
     } catch (e) {
       setError(mensajeMigracion(e, "No pudimos cargar los registros del lote."));
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function subir(evento: ChangeEvent<HTMLInputElement>) {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = "";
+    if (!archivo) return;
+    const problema = validarNombreArchivo(archivo.name);
+    if (problema) {
+      setError(problema);
+      return;
+    }
+    if (disponibles && archivo.size > disponibles.tamanoMaximoBytes) {
+      setError(`El archivo supera el tamaño máximo de ${formatearTamano(disponibles.tamanoMaximoBytes)}.`);
+      return;
+    }
+    setError(null);
+    setOcupado("subida");
+    try {
+      const datos = new FormData();
+      datos.append("archivo", archivo);
+      await llamarApi("/migracion/archivos", { method: "POST", body: datos });
+      await listarArchivos(archivo.name);
+    } catch (e) {
+      setError(mensajeMigracion(e, "No pudimos subir el archivo."));
     } finally {
       setOcupado(null);
     }
@@ -148,28 +205,47 @@ export default function PaginaMigracion() {
       </ol>
 
       <form className={gestion.formulario} onSubmit={cargar} noValidate>
+        {disponibles && disponibles.archivos.length === 0 ? (
+          <p className={gestion.vacio} role="status">
+            No hay archivos disponibles. Copia el archivo exportado del sistema legado (.csv o .txt) en la carpeta{" "}
+            <strong>backend/{disponibles.carpeta}</strong> del servidor y recarga la lista, o súbelo desde aquí.
+          </p>
+        ) : (
+          <label className={gestion.campo}>
+            <span className={gestion.etiqueta}>
+              Archivo legado <span className={gestion.obligatorio}>*</span>
+            </span>
+            <select
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              aria-invalid={errorNombre !== null}
+              aria-describedby="ayuda-archivo"
+              disabled={ocupado !== null || disponibles === null}
+            >
+              {(disponibles?.archivos ?? []).map((a) => (
+                <option key={a.nombre} value={a.nombre}>
+                  {a.nombre} ({formatearTamano(a.tamanoBytes)})
+                </option>
+              ))}
+            </select>
+            <span id="ayuda-archivo" className={errorNombre ? estilos.errorCampo : gestion.ayuda} role={errorNombre ? "alert" : undefined}>
+              {errorNombre ?? `Archivos de la carpeta backend/${disponibles?.carpeta ?? "migracion-entrada"}.`}
+            </span>
+          </label>
+        )}
         <label className={gestion.campo}>
-          <span className={gestion.etiqueta}>
-            Nombre del archivo legado <span className={gestion.obligatorio}>*</span>
-          </span>
-          <input
-            type="text"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            placeholder="clientes_legado.csv"
-            maxLength={120}
-            autoComplete="off"
-            aria-invalid={errorNombre !== null}
-            aria-describedby="ayuda-archivo"
-            disabled={ocupado !== null}
-          />
-          <span id="ayuda-archivo" className={errorNombre ? estilos.errorCampo : gestion.ayuda} role={errorNombre ? "alert" : undefined}>
-            {errorNombre ?? "Letras, números, punto, guion y guion bajo. Debe terminar en .csv o .txt."}
+          <span className={gestion.etiqueta}>O sube un archivo (.csv o .txt)</span>
+          <input type="file" accept=".csv,.txt" onChange={subir} disabled={ocupado !== null} />
+          <span className={gestion.ayuda}>
+            Máximo {formatearTamano(disponibles?.tamanoMaximoBytes ?? 5242880)}. Se guarda en la carpeta de migración.
           </span>
         </label>
         <div className={gestion.botones}>
-          <button type="submit" className={gestion.botonPrimario} disabled={ocupado !== null}>
+          <button type="submit" className={gestion.botonPrimario} disabled={ocupado !== null || nombre === ""}>
             {ocupado === "carga" ? "Cargando…" : "Cargar archivo"}
+          </button>
+          <button type="button" className={gestion.botonSecundario} disabled={ocupado !== null} onClick={() => void listarArchivos()}>
+            Actualizar lista
           </button>
         </div>
       </form>

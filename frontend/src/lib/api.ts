@@ -15,7 +15,7 @@ const MENSAJE_SIN_CONEXION =
 export async function llamarApi<T>(ruta: string, opciones: RequestInit = {}): Promise<T> {
   const sesion = leerSesion();
   const encabezados = new Headers(opciones.headers);
-  if (opciones.body && !encabezados.has("Content-Type")) {
+  if (opciones.body && !(opciones.body instanceof FormData) && !encabezados.has("Content-Type")) {
     encabezados.set("Content-Type", "application/json");
   }
   if (sesion) {

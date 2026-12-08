@@ -67,6 +67,11 @@ public class ManejadorErrores {
         return responder(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<RespuestaError> archivoDemasiadoGrande(org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+        return responder(HttpStatus.PAYLOAD_TOO_LARGE, "El archivo supera el tamaño máximo permitido.");
+    }
+
     @ExceptionHandler(ExcepcionConfiguracionCifrado.class)
     public ResponseEntity<RespuestaError> configuracion(ExcepcionConfiguracionCifrado e) {
         REGISTRO.error("Error de configuracion del cifrado: {}", e.getMessage());

@@ -73,3 +73,20 @@ export function pasoDelLote(estado: EstadoLote | null): number {
   if (estado === "CARGADO") return 1;
   return 2;
 }
+
+export interface ArchivoDisponible {
+  nombre: string;
+  tamanoBytes: number;
+}
+
+export interface RespuestaArchivos {
+  carpeta: string;
+  tamanoMaximoBytes: number;
+  archivos: ArchivoDisponible[];
+}
+
+export function formatearTamano(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
