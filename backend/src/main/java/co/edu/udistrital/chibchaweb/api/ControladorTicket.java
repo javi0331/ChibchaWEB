@@ -1,11 +1,15 @@
 package co.edu.udistrital.chibchaweb.api;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Contratante;
+import co.edu.udistrital.chibchaweb.mod01.dominio.EstadoSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Fecha;
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Periodo;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioSitioWeb;
+import co.edu.udistrital.chibchaweb.mod02.dominio.Distribuidor;
+import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioDistribuidor;
 import co.edu.udistrital.chibchaweb.mod07.dominio.CategoriaProblema;
 import co.edu.udistrital.chibchaweb.mod07.dominio.CriterioBusquedaTicket;
 import co.edu.udistrital.chibchaweb.mod07.dominio.EstadoTicket;
@@ -18,6 +22,7 @@ import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioAutenticacion;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,6 +36,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/tickets")
@@ -39,7 +45,8 @@ public class ControladorTicket {
     private static final String PROVISIONAL = "TK-PENDIENTE";
     private static final String MENSAJE_NO_ENCONTRADO = "No encontramos ese ticket.";
     private static final String MENSAJE_SOLO_AGENTE_ASIGNADO = "Solo el agente asignado al ticket puede hacerlo.";
-    private static final String MENSAJE_SOLO_CLIENTES = "Solo los clientes pueden registrar tickets de soporte.";
+    private static final String MENSAJE_SOLO_CLIENTES = "Solo los clientes y distribuidores pueden registrar tickets de soporte.";
+    private static final String MENSAJE_SOLO_DISTRIBUIDOR = "Solo los distribuidores tienen cartera de clientes.";
 
     private static final int TAMANIO_PAGINA_MAXIMO = 100;
     private static final int TAMANIO_PAGINA_PREDETERMINADO = 20;
@@ -49,15 +56,20 @@ public class ControladorTicket {
     private final ServicioSitioWeb servicioSitioWeb;
     private final ResolutorTitular resolutorTitular;
     private final ServicioAutenticacion servicioAutenticacion;
+    private final ServicioDistribuidor servicioDistribuidor;
+    private final TransactionTemplate transaccion;
 
     public ControladorTicket(ServicioTicket servicioTicket, ServicioEnrutamiento servicioEnrutamiento,
                              ServicioSitioWeb servicioSitioWeb, ResolutorTitular resolutorTitular,
-                             ServicioAutenticacion servicioAutenticacion) {
+                             ServicioAutenticacion servicioAutenticacion, ServicioDistribuidor servicioDistribuidor,
+                             TransactionTemplate transaccion) {
         this.servicioTicket = servicioTicket;
         this.servicioEnrutamiento = servicioEnrutamiento;
         this.servicioSitioWeb = servicioSitioWeb;
         this.resolutorTitular = resolutorTitular;
         this.servicioAutenticacion = servicioAutenticacion;
+        this.servicioDistribuidor = servicioDistribuidor;
+        this.transaccion = transaccion;
     }
 
     @RequierePermiso(CodigosPermiso.RADICAR_TICKET)
@@ -65,18 +77,41 @@ public class ControladorTicket {
     @ResponseStatus(HttpStatus.CREATED)
     public VistaTicket registrar(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
                                  @Valid @RequestBody DatosTicket datos) {
-        Cliente cliente = resolutorTitular.cliente(cuenta)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, MENSAJE_SOLO_CLIENTES));
-        SitioWeb sitio = servicioSitioWeb.buscarPorCliente(cliente.getId()).stream()
-                .filter(propio -> propio.getId().equals(datos.idSitioWeb()))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("El sitio web elegido no pertenece al cliente."));
+        Contratante quienReporta;
+        SitioWeb sitio;
+        Optional<Cliente> cliente = resolutorTitular.cliente(cuenta);
+        if (cliente.isPresent()) {
+            quienReporta = cliente.get();
+            sitio = servicioSitioWeb.buscarPorCliente(cliente.get().getId()).stream()
+                    .filter(propio -> propio.getId().equals(datos.idSitioWeb()))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("El sitio web elegido no pertenece al cliente."));
+        } else {
+            Distribuidor distribuidor = distribuidorPropio(cuenta, MENSAJE_SOLO_CLIENTES);
+            quienReporta = distribuidor;
+            sitio = sitiosDeCartera(distribuidor.getId()).stream()
+                    .filter(propio -> propio.sitio().getId().equals(datos.idSitioWeb()))
+                    .map(SitioDeCartera::sitio)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "El sitio web elegido no pertenece a un cliente activo de tu cartera."));
+        }
         CategoriaProblema categoria = servicioTicket.listarCategorias().stream()
                 .filter(activa -> activa.getId().equals(datos.idCategoria()))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("La categoría elegida no existe o no está activa."));
-        Ticket ticket = new Ticket(PROVISIONAL, datos.descripcion(), cliente, sitio, categoria, FechaHora.ahora());
+        Ticket ticket = new Ticket(PROVISIONAL, datos.descripcion(), quienReporta, sitio, categoria, FechaHora.ahora());
         return VistaTicket.de(servicioTicket.registrar(ticket));
+    }
+
+    @RequierePermiso(CodigosPermiso.RADICAR_TICKET)
+    @GetMapping("/sitios-cartera")
+    public List<VistaSitioCartera> sitiosDeLaCartera(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta) {
+        Distribuidor distribuidor = distribuidorPropio(cuenta, MENSAJE_SOLO_DISTRIBUIDOR);
+        return sitiosDeCartera(distribuidor.getId()).stream()
+                .map(propio -> new VistaSitioCartera(propio.sitio().getId(), propio.sitio().getNombre(),
+                        propio.cliente()))
+                .toList();
     }
 
     @RequierePermiso(CodigosPermiso.RADICAR_TICKET)
@@ -168,6 +203,30 @@ public class ControladorTicket {
         return recargar(id);
     }
 
+    private record SitioDeCartera(SitioWeb sitio, String cliente) {
+    }
+
+    public record VistaSitioCartera(Integer id, String nombre, String cliente) {
+    }
+
+    private Distribuidor distribuidorPropio(CuentaUsuario cuenta, String mensajeSiNo) {
+        if (cuenta.getTipoTitular() != TipoTitular.CONTRATANTE) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, mensajeSiNo);
+        }
+        return servicioDistribuidor.buscarPorId(cuenta.getIdTitular())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, mensajeSiNo));
+    }
+
+    private List<SitioDeCartera> sitiosDeCartera(Integer idDistribuidor) {
+        return transaccion.execute(estado -> servicioDistribuidor.buscarPorId(idDistribuidor).orElseThrow()
+                .getCartera().stream()
+                .filter(Cliente::estaActivo)
+                .flatMap(cliente -> servicioSitioWeb.buscarPorCliente(cliente.getId()).stream()
+                        .filter(sitio -> sitio.getEstado() == EstadoSitioWeb.ACTIVO)
+                        .map(sitio -> new SitioDeCartera(sitio, cliente.obtenerNombreCompleto())))
+                .toList());
+    }
+
     private Integer exigirAgenteAsignado(CuentaUsuario cuenta, Integer idTicket) {
         Ticket ticket = servicioTicket.buscarPorId(idTicket)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADO));
@@ -202,7 +261,9 @@ public class ControladorTicket {
     }
 
     private Alcance alcanceDe(String sesion, CuentaUsuario cuenta) {
-        if (resolutorTitular.cliente(cuenta).isPresent()
+        if (cuenta.getTipoTitular() == TipoTitular.CONTRATANTE
+                && (resolutorTitular.cliente(cuenta).isPresent()
+                || servicioDistribuidor.buscarPorId(cuenta.getIdTitular()).isPresent())
                 && (servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.CONSULTAR_TICKETS)
                 || servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.RADICAR_TICKET))) {
             return new Alcance(cuenta.getIdTitular(), null);
