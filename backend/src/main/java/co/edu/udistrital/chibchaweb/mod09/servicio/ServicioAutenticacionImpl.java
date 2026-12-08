@@ -80,32 +80,46 @@ public class ServicioAutenticacionImpl implements ServicioAutenticacion {
             return Optional.empty();
         }
         if (encontrada.get().getEstado() != EstadoCuenta.ACTIVA && !bloqueoVencido(encontrada.get())) {
+            if (encontrada.get().getEstado() == EstadoCuenta.BLOQUEADA && encontrada.get().getFechaBloqueo() != null) {
+                throw new ExcepcionAutenticacion(ExcepcionAutenticacion.CUENTA_BLOQUEADA);
+            }
             return Optional.empty();
         }
-        return transaccionEscritura.execute(estado -> abrirSesion(usuario, hashCalculado));
+        ResultadoApertura resultado = transaccionEscritura.execute(estado -> abrirSesion(usuario, hashCalculado));
+        if (resultado.bloqueada()) {
+            throw new ExcepcionAutenticacion(ExcepcionAutenticacion.CUENTA_BLOQUEADA);
+        }
+        return resultado.sesion();
     }
 
-    private Optional<Sesion> abrirSesion(String usuario, String hashCalculado) {
+    private record ResultadoApertura(Optional<Sesion> sesion, boolean bloqueada) {
+    }
+
+    private ResultadoApertura abrirSesion(String usuario, String hashCalculado) {
         Optional<CuentaUsuario> encontrada = repositorioCuenta.buscarPorNombreUsuarioConBloqueo(usuario);
         if (encontrada.isEmpty()) {
-            return Optional.empty();
+            return new ResultadoApertura(Optional.empty(), false);
         }
         CuentaUsuario cuenta = encontrada.get();
         cuenta.desbloquearSiVencido(ahora(), bloqueoMinutos);
         if (cuenta.getEstado() != EstadoCuenta.ACTIVA) {
-            return Optional.empty();
+            return new ResultadoApertura(Optional.empty(), estaBloqueadaConFecha(cuenta));
         }
         if (!cuenta.coincideContrasenia(hashCalculado)) {
             cuenta.registrarIntentoFallido(intentosMaximos);
             repositorioCuenta.actualizar(cuenta);
-            return Optional.empty();
+            return new ResultadoApertura(Optional.empty(), estaBloqueadaConFecha(cuenta));
         }
         String token = generarToken();
         FechaHora inicio = ahora();
         FechaHora vencimiento = inicio.sumarMinutos(duracionMinutos(cuenta));
         cuenta.iniciarSesion(huella(token), inicio, vencimiento);
         repositorioCuenta.actualizar(cuenta);
-        return Optional.of(new Sesion(token, inicio, vencimiento));
+        return new ResultadoApertura(Optional.of(new Sesion(token, inicio, vencimiento)), false);
+    }
+
+    private boolean estaBloqueadaConFecha(CuentaUsuario cuenta) {
+        return cuenta.getEstado() == EstadoCuenta.BLOQUEADA && cuenta.getFechaBloqueo() != null;
     }
 
     private boolean bloqueoVencido(CuentaUsuario cuenta) {

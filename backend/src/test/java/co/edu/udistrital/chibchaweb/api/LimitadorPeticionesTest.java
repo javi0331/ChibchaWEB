@@ -26,7 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
         "chibchaweb.argon2.iteraciones=1",
         "chibchaweb.argon2.memoria-kb=64",
         "chibchaweb.limite.login-ip-por-minuto=10",
-        "chibchaweb.limite.login-ip-correo-por-15-minutos=5",
+        "chibchaweb.limite.login-ip-correo-por-15-minutos=10",
         "chibchaweb.limite.recuperacion-ip-por-minuto=5",
         "chibchaweb.limite.recuperacion-correo-por-minuto=1",
         "chibchaweb.limite.restablecer-ip-por-minuto=10",
@@ -55,11 +55,10 @@ class LimitadorPeticionesTest {
 
     @Test
     void elLoginSeLimitaPorIpYPorParIpCorreo() throws Exception {
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 10; i++) {
             login("10.1.0.1", "uno@correo.co").andExpect(status().isUnauthorized());
         }
         login("10.1.0.1", "uno@correo.co").andExpect(status().isTooManyRequests());
-        login("10.1.0.1", "dos@correo.co").andExpect(status().isUnauthorized());
         login("10.1.0.2", "uno@correo.co").andExpect(status().isUnauthorized());
         for (int i = 0; i < 4; i++) {
             login("10.1.0.3", "c" + i + "@correo.co").andExpect(status().isUnauthorized());

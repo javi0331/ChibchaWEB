@@ -92,9 +92,10 @@ class ServicioRecuperacionContraseniaTest {
     }
 
     private void bloquear(String correo) {
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 4; i++) {
             assertTrue(servicio.autenticar(correo, "equivocada").isEmpty());
         }
+        assertThrows(ExcepcionAutenticacion.class, () -> servicio.autenticar(correo, "equivocada"));
         assertEquals("BLOQUEADA", estado(correo));
     }
 
@@ -107,7 +108,7 @@ class ServicioRecuperacionContraseniaTest {
     void desbloqueaLaCuentaBloqueadaYPermiteEntrarConLaNuevaContrasenia() {
         String correo = crear();
         bloquear(correo);
-        assertTrue(servicio.autenticar(correo, CONTRASENIA).isEmpty());
+        assertThrows(ExcepcionAutenticacion.class, () -> servicio.autenticar(correo, CONTRASENIA));
         String token = solicitar(correo);
         servicio.restablecerContrasenia(token, NUEVA);
         assertEquals("ACTIVA", estado(correo));

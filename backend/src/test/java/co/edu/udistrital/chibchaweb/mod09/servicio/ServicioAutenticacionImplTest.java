@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
@@ -87,10 +88,10 @@ class ServicioAutenticacionImplTest {
             assertTrue(servicio.autenticar(correo, "mala").isEmpty());
             assertEquals("ACTIVA", estado(correo));
         }
-        assertTrue(servicio.autenticar(correo, "mala").isEmpty());
+        assertEquals(ExcepcionAutenticacion.CUENTA_BLOQUEADA, assertThrows(ExcepcionAutenticacion.class, () -> servicio.autenticar(correo, "mala")).getMessage());
         assertEquals("BLOQUEADA", estado(correo));
         assertEquals(5, intentos(correo));
-        assertTrue(servicio.autenticar(correo, CONTRASENIA).isEmpty());
+        assertThrows(ExcepcionAutenticacion.class, () -> servicio.autenticar(correo, CONTRASENIA));
         assertEquals(5, intentos(correo));
     }
 
@@ -105,9 +106,10 @@ class ServicioAutenticacionImplTest {
 
     private String bloquear() {
         String correo = crear("CLIENTE");
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 4; i++) {
             assertTrue(servicio.autenticar(correo, "mala").isEmpty());
         }
+        assertThrows(ExcepcionAutenticacion.class, () -> servicio.autenticar(correo, "mala"));
         return correo;
     }
 
@@ -122,7 +124,7 @@ class ServicioAutenticacionImplTest {
     void duranteElBloqueoNiLaContraseniaCorrectaEntra() {
         String correo = bloquear();
         retrocederBloqueo(correo, 14);
-        assertTrue(servicio.autenticar(correo, CONTRASENIA).isEmpty());
+        assertThrows(ExcepcionAutenticacion.class, () -> servicio.autenticar(correo, CONTRASENIA));
         assertEquals("BLOQUEADA", estado(correo));
         assertEquals(5, intentos(correo));
     }
@@ -336,7 +338,11 @@ class ServicioAutenticacionImplTest {
         for (int i = 0; i < hilos; i++) {
             futuros.add(pool.submit(() -> {
                 salida.await();
-                return servicio.autenticar(correo, "equivocada").isPresent();
+                try {
+                    return servicio.autenticar(correo, "equivocada").isPresent();
+                } catch (ExcepcionAutenticacion e) {
+                    return false;
+                }
             }));
         }
         salida.countDown();
@@ -346,7 +352,7 @@ class ServicioAutenticacionImplTest {
         pool.shutdown();
         assertEquals("BLOQUEADA", estado(correo));
         assertEquals(5, intentos(correo));
-        assertTrue(servicio.autenticar(correo, CONTRASENIA).isEmpty());
+        assertThrows(ExcepcionAutenticacion.class, () -> servicio.autenticar(correo, CONTRASENIA));
     }
 
     @Test

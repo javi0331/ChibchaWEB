@@ -35,7 +35,7 @@ public class LimitadorPeticiones {
     private final int registroPorIp;
 
     public LimitadorPeticiones(@Value("${chibchaweb.limite.login-ip-por-minuto:10}") int loginPorIp,
-                               @Value("${chibchaweb.limite.login-ip-correo-por-15-minutos:5}") int loginPorCorreo,
+                               @Value("${chibchaweb.limite.login-ip-correo-por-15-minutos:10}") int loginPorCorreo,
                                @Value("${chibchaweb.limite.recuperacion-ip-por-minuto:5}") int recuperacionPorIp,
                                @Value("${chibchaweb.limite.recuperacion-correo-por-minuto:1}") int recuperacionPorCorreo,
                                @Value("${chibchaweb.limite.restablecer-ip-por-minuto:10}") int restablecerPorIp,

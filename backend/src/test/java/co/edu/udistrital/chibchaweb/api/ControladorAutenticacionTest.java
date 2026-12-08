@@ -92,16 +92,27 @@ class ControladorAutenticacionTest {
     }
 
     @Test
-    void elQuintoFalloBloqueaYLaRespuestaSigueSiendoLaMisma() throws Exception {
-        jdbc.update("update cuenta_usuario set intentos_fallidos = 0, estado = 'ACTIVA' where nombre_usuario = ?", CLIENTE);
-        for (int i = 0; i < 5; i++) {
+    void elCicloDeBloqueoMuestraCredencialesInvalidasHastaElCuartoYElMensajeDeBloqueoDesdeElQuinto() throws Exception {
+        jdbc.update("update cuenta_usuario set intentos_fallidos = 0, estado = 'ACTIVA', fecha_bloqueo = null where nombre_usuario = ?", CLIENTE);
+        try {
+            for (int i = 0; i < 4; i++) {
+                entrar(CLIENTE, "equivocada").andExpect(status().isUnauthorized())
+                        .andExpect(jsonPath("$.mensaje").value(ExcepcionAutenticacion.CREDENCIALES_INCORRECTAS));
+            }
+            assertEquals(1, jdbc.queryForObject("select count(*) from cuenta_usuario where nombre_usuario = ? and fecha_bloqueo is null",
+                    Integer.class, CLIENTE));
             entrar(CLIENTE, "equivocada").andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.mensaje").value(ExcepcionAutenticacion.CREDENCIALES_INCORRECTAS));
+                    .andExpect(jsonPath("$.mensaje").value(ExcepcionAutenticacion.CUENTA_BLOQUEADA));
+            assertEquals("BLOQUEADA", jdbc.queryForObject("select estado from cuenta_usuario where nombre_usuario = ?", String.class, CLIENTE));
+            assertEquals(1, jdbc.queryForObject("select count(*) from cuenta_usuario where nombre_usuario = ? and fecha_bloqueo is not null",
+                    Integer.class, CLIENTE));
+            entrar(CLIENTE, "equivocada").andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.mensaje").value(ExcepcionAutenticacion.CUENTA_BLOQUEADA));
+            entrar(CLIENTE, CONTRASENIA).andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.mensaje").value(ExcepcionAutenticacion.CUENTA_BLOQUEADA));
+        } finally {
+            jdbc.update("update cuenta_usuario set intentos_fallidos = 0, estado = 'ACTIVA', fecha_bloqueo = null where nombre_usuario = ?", CLIENTE);
         }
-        assertEquals("BLOQUEADA", jdbc.queryForObject("select estado from cuenta_usuario where nombre_usuario = ?", String.class, CLIENTE));
-        entrar(CLIENTE, CONTRASENIA).andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.mensaje").value(ExcepcionAutenticacion.CREDENCIALES_INCORRECTAS));
-        jdbc.update("update cuenta_usuario set intentos_fallidos = 0, estado = 'ACTIVA' where nombre_usuario = ?", CLIENTE);
     }
 
     @Test
