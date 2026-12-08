@@ -78,10 +78,7 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
     DOMINIOS_BANDEJA,
     EMPLEADOS,
     NIVELES_SOPORTE,
-    { clave: "catalogo", etiqueta: "Catálogo", icono: "caja" },
     MIGRACION,
-    { clave: "seguridad", etiqueta: "Seguridad", icono: "escudo" },
-    { clave: "registradores", etiqueta: "Registradores", icono: "servidor" },
   ],
   AGENTE_SOPORTE: [
     INICIO,
