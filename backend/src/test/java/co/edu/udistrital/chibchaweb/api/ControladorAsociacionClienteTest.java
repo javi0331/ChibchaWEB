@@ -176,6 +176,11 @@ class ControladorAsociacionClienteTest {
         asociar(admin, distribuidor, cliente).andExpect(status().isOk());
         reclasificar(admin, distribuidor).andExpect(status().isOk())
                 .andExpect(jsonPath("$.cambio").value(false))
+                .andExpect(jsonPath("$.totalDominiosActivos").value(0))
+                .andExpect(jsonPath("$.umbral").value(100))
+                .andExpect(jsonPath("$.categoriaAnterior").value("BASICO"))
+                .andExpect(jsonPath("$.categoriaNueva").value("BASICO"))
+                .andExpect(jsonPath("$.fechaVigenciaCategoria").isNotEmpty())
                 .andExpect(jsonPath("$.distribuidor.categoria").value("BASICO"))
                 .andExpect(jsonPath("$.distribuidor.totalDominiosActivos").value(0));
         reclasificar(admin, 99999).andExpect(status().isNotFound());

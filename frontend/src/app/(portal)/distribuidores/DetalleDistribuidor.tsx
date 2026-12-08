@@ -30,6 +30,7 @@ export function DetalleDistribuidor({ id, alCambiar }: PropiedadesDetalle) {
   const [cliente, setCliente] = useState<Candidato | null>(null);
   const [trabajando, setTrabajando] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [evidencia, setEvidencia] = useState<RespuestaReclasificacion | null>(null);
 
   useEffect(() => {
     let vigente = true;
@@ -76,12 +77,14 @@ export function DetalleDistribuidor({ id, alCambiar }: PropiedadesDetalle) {
 
   async function reclasificar() {
     setAviso(null);
+    setEvidencia(null);
     setTrabajando(true);
     try {
       const respuesta = await llamarApi<RespuestaReclasificacion>(`/distribuidores/${id}/reclasificacion`, {
         method: "POST",
       });
       setDistribuidor(respuesta.distribuidor);
+      setEvidencia(respuesta);
       setAviso({
         tipo: "exito",
         texto: respuesta.cambio
@@ -183,6 +186,21 @@ export function DetalleDistribuidor({ id, alCambiar }: PropiedadesDetalle) {
           Reclasificar
         </button>
       </form>
+
+      {evidencia && (
+        <dl className={styles.datos} aria-label="Evidencia de la reclasificación">
+          <dt>Dominios activos</dt>
+          <dd>{evidencia.totalDominiosActivos}</dd>
+          <dt>Umbral para Premium</dt>
+          <dd>Más de {evidencia.umbral} dominios activos</dd>
+          <dt>Categoría anterior</dt>
+          <dd>{ETIQUETA_CATEGORIA[evidencia.categoriaAnterior]}</dd>
+          <dt>Categoría nueva</dt>
+          <dd>{ETIQUETA_CATEGORIA[evidencia.categoriaNueva]}</dd>
+          <dt>Vigente desde</dt>
+          <dd>{evidencia.fechaVigenciaCategoria}</dd>
+        </dl>
+      )}
 
       {aviso && (
         <div className={aviso.tipo === "exito" ? styles.alertaExito : styles.alertaError} role="status">

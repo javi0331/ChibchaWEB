@@ -89,6 +89,11 @@ export interface RespuestaCreacionDistribuidor {
 
 export interface RespuestaReclasificacion {
   cambio: boolean;
+  totalDominiosActivos: number;
+  umbral: number;
+  categoriaAnterior: CategoriaDistribuidor;
+  categoriaNueva: CategoriaDistribuidor;
+  fechaVigenciaCategoria: string;
   distribuidor: VistaDistribuidor;
 }
 

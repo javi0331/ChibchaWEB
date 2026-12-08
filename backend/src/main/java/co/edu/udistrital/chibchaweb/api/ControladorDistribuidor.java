@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -36,9 +37,12 @@ public class ControladorDistribuidor {
     private final ServicioDistribuidor servicioDistribuidor;
     private final ServicioControlAcceso servicioControlAcceso;
     private final TransactionTemplate transaccion;
+    private final Integer umbralPremium;
 
     public ControladorDistribuidor(ServicioDistribuidor servicioDistribuidor,
-                                   ServicioControlAcceso servicioControlAcceso, TransactionTemplate transaccion) {
+                                   ServicioControlAcceso servicioControlAcceso, TransactionTemplate transaccion,
+                                   @Value("${chibchaweb.distribuidor.umbral-premium}") Integer umbralPremium) {
+        this.umbralPremium = umbralPremium;
         this.transaccion = transaccion;
         this.servicioDistribuidor = servicioDistribuidor;
         this.servicioControlAcceso = servicioControlAcceso;
@@ -77,10 +81,17 @@ public class ControladorDistribuidor {
     @RequierePermiso(CodigosPermiso.GESTIONAR_DISTRIBUIDORES)
     @PostMapping("/{id}/reclasificacion")
     public RespuestaReclasificacion reclasificar(@PathVariable Integer id) {
+        String anterior = transaccion.execute(estado -> servicioDistribuidor.buscarPorId(id)
+                .orElseThrow(() -> new NoSuchElementException("El distribuidor no existe."))
+                .getCategoria().name());
         Boolean cambio = servicioDistribuidor.reclasificar(id, FechaHora.ahora().getFecha());
-        return transaccion.execute(estado -> new RespuestaReclasificacion(cambio, VistaDistribuidor.detalle(
-                servicioDistribuidor.buscarPorId(id).orElseThrow(
-                        () -> new NoSuchElementException("El distribuidor no existe.")))));
+        return transaccion.execute(estado -> {
+            Distribuidor distribuidor = servicioDistribuidor.buscarPorId(id).orElseThrow(
+                    () -> new NoSuchElementException("El distribuidor no existe."));
+            return new RespuestaReclasificacion(cambio, distribuidor.getTotalDominiosActivos(), umbralPremium,
+                    anterior, distribuidor.getCategoria().name(),
+                    distribuidor.getFechaVigenciaCategoria().toString(), VistaDistribuidor.detalle(distribuidor));
+        });
     }
 
     @RequierePermiso(CodigosPermiso.GESTIONAR_DISTRIBUIDORES)
