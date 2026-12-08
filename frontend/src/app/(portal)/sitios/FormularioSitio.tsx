@@ -20,9 +20,10 @@ interface PropiedadesFormularioSitio {
   sitio: SitioCliente | null;
   alGuardar: (sitio: SitioCliente) => void;
   alDarDeBaja: (ultimoSitio: boolean) => void;
+  alCancelar: () => void;
 }
 
-export function FormularioSitio({ catalogo, sitio, alGuardar, alDarDeBaja }: PropiedadesFormularioSitio) {
+export function FormularioSitio({ catalogo, sitio, alGuardar, alDarDeBaja, alCancelar }: PropiedadesFormularioSitio) {
   const paqueteInicial = catalogo.paquetes.find((p) => p.nombre === sitio?.paquete) ?? catalogo.paquetes[0];
   const planInicial = catalogo.planes.find((p) => p.nombre === sitio?.plan) ?? catalogo.planes[0];
   const [nombre, setNombre] = useState(sitio?.nombre ?? "");
@@ -185,6 +186,9 @@ export function FormularioSitio({ catalogo, sitio, alGuardar, alDarDeBaja }: Pro
           </div>
         ) : (
           <div className={styles.acciones}>
+            <button type="button" className={styles.secundario} onClick={alCancelar} disabled={enviando}>
+              Cerrar
+            </button>
             {edicion && !bloqueado && (
               <button type="button" className={styles.peligro} onClick={() => setConfirmandoBaja(true)} disabled={enviando}>
                 Dar de baja

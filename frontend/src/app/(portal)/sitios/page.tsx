@@ -17,7 +17,7 @@ import { ListaSitios } from "./ListaSitios";
 import { FormularioSitio } from "./FormularioSitio";
 import styles from "./sitios.module.css";
 
-type Seleccion = { tipo: "nuevo" } | { tipo: "editar"; id: number };
+type Seleccion = { tipo: "nuevo" } | { tipo: "editar"; id: number } | null;
 
 export default function PaginaSitios() {
   const sesion = useSesion();
@@ -25,7 +25,7 @@ export default function PaginaSitios() {
   const [sitios, setSitios] = useState<SitioCliente[] | null>(null);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
   const [error, setError] = useState<ErrorApi | null>(null);
-  const [seleccion, setSeleccion] = useState<Seleccion>({ tipo: "nuevo" });
+  const [seleccion, setSeleccion] = useState<Seleccion>(null);
   const [ofrecerBaja, setOfrecerBaja] = useState(false);
   const [errorBaja, setErrorBaja] = useState<string | null>(null);
   const [procesandoBaja, setProcesandoBaja] = useState(false);
@@ -63,14 +63,14 @@ export default function PaginaSitios() {
   }
 
   const sitioEditado =
-    seleccion.tipo === "editar" ? (sitios?.find((s) => s.id === seleccion.id) ?? null) : null;
+    seleccion?.tipo === "editar" ? (sitios?.find((s) => s.id === seleccion.id) ?? null) : null;
 
   return (
     <div className={styles.distribucion}>
       <ListaSitios
         sitios={sitios}
         error={error?.message ?? null}
-        idSeleccionado={seleccion.tipo === "editar" ? seleccion.id : null}
+        idSeleccionado={seleccion?.tipo === "editar" ? seleccion.id : null}
         alSeleccionar={(id) => setSeleccion({ tipo: "editar", id })}
         alCrear={() => setSeleccion({ tipo: "nuevo" })}
         ofrecerBaja={ofrecerBaja}
@@ -79,18 +79,19 @@ export default function PaginaSitios() {
         alConfirmarBajaCliente={confirmarBajaCliente}
         alRechazarBajaCliente={() => setOfrecerBaja(false)}
       />
-      {catalogo && (
+      {catalogo && seleccion && (
         <FormularioSitio
           key={sitioEditado ? sitioEditado.id : "nuevo"}
           catalogo={catalogo}
           sitio={sitioEditado}
+          alCancelar={() => setSeleccion(null)}
           alGuardar={(guardado) => {
             cargar();
             setSeleccion({ tipo: "editar", id: guardado.id });
           }}
           alDarDeBaja={(ultimoSitio) => {
             cargar();
-            setSeleccion({ tipo: "nuevo" });
+            setSeleccion(null);
             setOfrecerBaja(ultimoSitio);
           }}
         />
