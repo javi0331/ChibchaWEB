@@ -15,10 +15,18 @@ import styles from "../tickets.module.css";
 
 const MINIMO_DESCRIPCION = 10;
 
+interface SitioDeCartera {
+  id: number;
+  nombre: string;
+  cliente: string;
+}
+
 export default function PaginaRadicarTicket() {
   const sesion = useSesion();
-  const esCliente = tieneAlgunRol(sesion, "CLIENTE", "CONTRATANTE");
-  const [sitios, setSitios] = useState<VistaSitioWeb[]>([]);
+  const esDistribuidor = tieneAlgunRol(sesion, "DISTRIBUIDOR");
+  const esCliente = esDistribuidor || tieneAlgunRol(sesion, "CLIENTE", "CONTRATANTE");
+  const [sitios, setSitios] = useState<Pick<VistaSitioWeb, "id" | "nombre">[]>([]);
+  const [clientesPorSitio, setClientesPorSitio] = useState<Record<number, string>>({});
   const [categorias, setCategorias] = useState<VistaCategoria[]>([]);
   const [tickets, setTickets] = useState<VistaTicketResumen[] | null>(null);
   const [errorLista, setErrorLista] = useState<string | null>(null);
@@ -43,12 +51,21 @@ export default function PaginaRadicarTicket() {
 
   useEffect(() => {
     if (!esCliente) return;
-    llamarApi<VistaSitioWeb[]>("/sitios-web/mios").then(setSitios).catch(() => setSitios([]));
+    if (esDistribuidor) {
+      llamarApi<SitioDeCartera[]>("/tickets/sitios-cartera")
+        .then((lista) => {
+          setSitios(lista);
+          setClientesPorSitio(Object.fromEntries(lista.map((s) => [s.id, s.cliente])));
+        })
+        .catch(() => setSitios([]));
+    } else {
+      llamarApi<VistaSitioWeb[]>("/sitios-web/mios").then(setSitios).catch(() => setSitios([]));
+    }
     llamarApi<VistaCategoria[]>("/tickets/categorias")
       .then(setCategorias)
       .catch((e) => setError(mensajeDeError(e, "No pudimos cargar las categorías de problema.")));
     cargarTickets();
-  }, [esCliente, cargarTickets]);
+  }, [esCliente, esDistribuidor, cargarTickets]);
 
   if (!esCliente) {
     return <EnConstruccion titulo="Nuevo ticket de soporte" detalle="" rolRequerido="CLIENTE" />;
@@ -63,7 +80,11 @@ export default function PaginaRadicarTicket() {
     setError(null);
     setExito(null);
     if (!sitioElegido) {
-      setError("Necesitas un sitio web registrado para radicar un ticket.");
+      setError(
+        esDistribuidor
+          ? "Tu cartera no tiene sitios web activos para radicar un ticket."
+          : "Necesitas un sitio web registrado para radicar un ticket.",
+      );
       return;
     }
     if (!categoriaElegida) {
@@ -106,7 +127,11 @@ export default function PaginaRadicarTicket() {
             <Icono nombre="soporte" tamanio={22} />
             Nuevo ticket de soporte
           </h1>
-          <p>Cuéntanos el problema de tu sitio web. Lo clasificamos y lo asignamos a un agente automáticamente.</p>
+          <p>
+            {esDistribuidor
+              ? "Elige un sitio web de un cliente de tu cartera y cuéntanos el problema. Lo clasificamos y lo asignamos a un agente automáticamente."
+              : "Cuéntanos el problema de tu sitio web. Lo clasificamos y lo asignamos a un agente automáticamente."}
+          </p>
         </header>
 
         <form className={gestion.formulario} onSubmit={radicar} noValidate>
@@ -115,10 +140,12 @@ export default function PaginaRadicarTicket() {
               Sitio web afectado <span className={gestion.obligatorio}>*</span>
             </span>
             <select value={sitioElegido} onChange={(e) => setIdSitio(e.target.value)}>
-              {sitios.length === 0 && <option value="">No tienes sitios registrados</option>}
+              {sitios.length === 0 && (
+                <option value="">{esDistribuidor ? "Tu cartera no tiene sitios activos" : "No tienes sitios registrados"}</option>
+              )}
               {sitios.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.nombre}
+                  {esDistribuidor && clientesPorSitio[s.id] ? s.nombre + " (" + clientesPorSitio[s.id] + ")" : s.nombre}
                 </option>
               ))}
             </select>

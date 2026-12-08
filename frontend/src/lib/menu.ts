@@ -62,7 +62,7 @@ const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
     { clave: "cartera", etiqueta: "Mi cartera", icono: "usuarios", ruta: "/consultas" },
     PAGOS_DISTRIBUIDOR,
     COMISIONES,
-    SOPORTE,
+    SOPORTE_CLIENTE,
   ],
   EMPLEADO: OPCIONES_EMPLEADO,
   RESPONSABLE_FINANCIERO: [
