@@ -52,10 +52,25 @@ export function guardarSesion(sesion: DatosSesion): void {
   notificar();
 }
 
-export function borrarSesion(): void {
+export function limpiarRastroLocal(): void {
   try {
-    window.sessionStorage.removeItem(CLAVE);
+    window.sessionStorage.clear();
   } catch {}
+  try {
+    window.localStorage.clear();
+  } catch {}
+  if (typeof window.caches !== "undefined") {
+    window.caches
+      .keys()
+      .then((nombres) => Promise.all(nombres.map((nombre) => window.caches.delete(nombre))))
+      .catch(() => {});
+  }
+  textoEnCache = null;
+  sesionEnCache = null;
+}
+
+export function borrarSesion(): void {
+  limpiarRastroLocal();
   notificar();
 }
 

@@ -141,3 +141,15 @@ export function migasDeRuta(ruta: string): string[] {
   if (ruta.startsWith("/tickets/") && /^\d+$/.test(ruta.slice("/tickets/".length))) return ["Soporte", "Detalle del ticket"];
   return MIGAS[ruta] ?? ["Inicio"];
 }
+
+export function rutaPermitida(rol: Rol, ruta: string): boolean {
+  const camino = ruta.split("?")[0]!.replace(/\/+$/, "") || "/";
+  if (camino === "/inicio") return true;
+  const opciones = menuDelRol(rol);
+  const caminos = opciones.map((opcion) => (opcion.ruta ? separarRuta(opcion.ruta).camino : null));
+  if (caminos.includes(camino)) return true;
+  if (/^\/tickets\/\d+$/.test(camino)) {
+    return caminos.includes("/tickets") || caminos.includes("/tickets/nuevo");
+  }
+  return false;
+}
