@@ -17,14 +17,12 @@ const DOMINIOS_SOLICITUD: OpcionMenu = {
 };
 const DOMINIOS_BANDEJA: OpcionMenu = { ...DOMINIOS_SOLICITUD, ruta: "/dominios/bandeja" };
 
-const MI_PERFIL: OpcionMenu = { clave: "perfil", etiqueta: "Mi perfil", icono: "usuario" };
-const PERFIL_CLIENTE: OpcionMenu = { ...MI_PERFIL, ruta: "/perfil" };
+const PERFIL_CLIENTE: OpcionMenu = { clave: "perfil", etiqueta: "Mi perfil", icono: "usuario", ruta: "/perfil" };
 const SITIOS_CLIENTE: OpcionMenu = { clave: "sitios", etiqueta: "Mis sitios web", icono: "capas", ruta: "/sitios" };
 const PAGOS: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta", ruta: "/cobros" };
 const PAGOS_DISTRIBUIDOR: OpcionMenu = { clave: "pagos", etiqueta: "Pagos", icono: "tarjeta", ruta: "/consultas?pestana=pagos" };
 const COBROS: OpcionMenu = { clave: "cobros", etiqueta: "Cobros", icono: "tarjeta", ruta: "/cobros" };
-const SOPORTE: OpcionMenu = { clave: "soporte", etiqueta: "Soporte", icono: "soporte" };
-const SOPORTE_CLIENTE: OpcionMenu = { ...SOPORTE, ruta: "/tickets/nuevo" };
+const SOPORTE_CLIENTE: OpcionMenu = { clave: "soporte", etiqueta: "Soporte", icono: "soporte", ruta: "/tickets/nuevo" };
 const BANDEJA_TICKETS: OpcionMenu = { clave: "tickets", etiqueta: "Bandeja de tickets", icono: "bandeja", ruta: "/tickets" };
 const NIVELES_SOPORTE: OpcionMenu = {
   clave: "niveles",
@@ -33,7 +31,12 @@ const NIVELES_SOPORTE: OpcionMenu = {
   ruta: "/tickets/niveles",
 };
 const COMISIONES: OpcionMenu = { clave: "comisiones", etiqueta: "Comisiones", icono: "cheque", ruta: "/comisiones" };
-const CLIENTES: OpcionMenu = { clave: "clientes", etiqueta: "Clientes", icono: "usuarios" };
+const CLIENTES: OpcionMenu = {
+  clave: "clientes",
+  etiqueta: "Clientes",
+  icono: "usuarios",
+  ruta: "/consultas?pestana=clientes",
+};
 const DISTRIBUIDORES: OpcionMenu = {
   clave: "distribuidores",
   etiqueta: "Distribuidores",
@@ -48,7 +51,7 @@ const MIGRACION: OpcionMenu = { clave: "migracion", etiqueta: "Migración", icon
 const OPCIONES_EMPLEADO = [INICIO, CLIENTES, DISTRIBUIDORES, CONSULTAS, DOMINIOS_BANDEJA, BANDEJA_TICKETS];
 
 const MENU_POR_ROL: Record<Rol, OpcionMenu[]> = {
-  CONTRATANTE: [INICIO, MI_PERFIL, PAGOS, SOPORTE_CLIENTE],
+  CONTRATANTE: [INICIO, PAGOS, SOPORTE_CLIENTE],
   CLIENTE: [
     INICIO,
     PERFIL_CLIENTE,

@@ -13,6 +13,7 @@ import gestion from "../gestion.module.css";
 import estilos from "./consultas.module.css";
 
 const PESTANA_POR_PARAMETRO: Record<string, PestanaConsulta> = {
+  clientes: "clientes",
   pagos: "misPagos",
   tickets: "misTickets",
   liquidaciones: "misLiquidaciones",
