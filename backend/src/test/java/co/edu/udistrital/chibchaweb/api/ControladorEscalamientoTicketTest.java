@@ -207,4 +207,33 @@ class ControladorEscalamientoTicketTest extends BaseApiTickets {
         assertEquals("N1", consultar(laura(), id).get("nivel").asText());
         escalar(token, id, Map.of("motivo", "a".repeat(2000))).andExpect(status().isOk());
     }
+
+    @Test
+    void elAgenteQueEscaloVeElDetalleCerradoPeroNoLoModificaYElClienteLoVe() throws Exception {
+        int agenteN1 = agenteEnNivel("N1");
+        int agenteN2 = agenteEnNivel("N2");
+        int ajeno = agenteEnNivel("N1");
+        int id = radicarDeLaura("Correo").get("id").asInt();
+        int primero = servicioTicket.buscarPorId(id).orElseThrow().getAgenteAsignado().getId();
+        int quienEscala = primero == agenteN1 ? agenteN1 : ajeno;
+        int sinParticipar = quienEscala == agenteN1 ? ajeno : agenteN1;
+        escalar(tokenAgente(quienEscala), id).andExpect(status().isOk());
+        mvc.perform(post(RUTA_TICKETS + "/" + id + "/cierre").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("solucion", "Se corrigio la zona DNS del dominio")))
+                        .header("Authorization", "Bearer " + tokenAgente(agenteN2)))
+                .andExpect(status().isOk());
+        JsonNode vistaAgente = consultar(tokenAgente(quienEscala), id);
+        assertEquals("CERRADO", vistaAgente.get("estado").asText());
+        assertEquals("ESCALAMIENTO", vistaAgente.get("seguimientos").get(0).get("tipo").asText());
+        assertEquals("CIERRE", vistaAgente.get("seguimientos").get(1).get("tipo").asText());
+        mvc.perform(post(RUTA_TICKETS + "/" + id + "/seguimientos").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("tipo", "ACCION", "descripcion", "Intento de modificar")))
+                        .header("Authorization", "Bearer " + tokenAgente(quienEscala)))
+                .andExpect(status().isForbidden());
+        escalar(tokenAgente(quienEscala), id).andExpect(status().isForbidden());
+        JsonNode vistaCliente = consultar(laura(), id);
+        assertEquals(2, vistaCliente.get("seguimientos").size());
+        mvc.perform(get(RUTA_TICKETS + "/" + id).header("Authorization", "Bearer " + tokenAgente(sinParticipar)))
+                .andExpect(status().isNotFound());
+    }
 }

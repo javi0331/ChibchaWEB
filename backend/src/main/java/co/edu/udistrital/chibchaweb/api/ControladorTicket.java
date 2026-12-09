@@ -243,7 +243,7 @@ public class ControladorTicket {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, MENSAJE_NO_ENCONTRADO));
     }
 
-    private record Alcance(Integer idContratante, Integer idAgente) {
+    private record Alcance(Integer idContratante, Integer idAgente, String usuarioAgente) {
 
         boolean esCliente() {
             return idContratante != null;
@@ -254,7 +254,10 @@ public class ControladorTicket {
                 return ticket.getReportadoPor().getId().equals(idContratante);
             }
             if (idAgente != null) {
-                return ticket.getAgenteAsignado() != null && ticket.getAgenteAsignado().getId().equals(idAgente);
+                boolean asignado = ticket.getAgenteAsignado() != null
+                        && ticket.getAgenteAsignado().getId().equals(idAgente);
+                return asignado || ticket.getSeguimientos().stream()
+                        .anyMatch(seguimiento -> usuarioAgente != null && usuarioAgente.equals(seguimiento.getRegistradoPor()));
             }
             return true;
         }
@@ -266,14 +269,14 @@ public class ControladorTicket {
                 || servicioDistribuidor.buscarPorId(cuenta.getIdTitular()).isPresent())
                 && (servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.CONSULTAR_TICKETS)
                 || servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.RADICAR_TICKET))) {
-            return new Alcance(cuenta.getIdTitular(), null);
+            return new Alcance(cuenta.getIdTitular(), null, null);
         }
         if (cuenta.getTipoTitular() == TipoTitular.EMPLEADO) {
             if (servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.ATENDER_TICKET)) {
-                return new Alcance(null, cuenta.getIdTitular());
+                return new Alcance(null, cuenta.getIdTitular(), cuenta.getNombreUsuario());
             }
             if (servicioAutenticacion.verificarPermiso(sesion, CodigosPermiso.CONSULTAR_TICKETS)) {
-                return new Alcance(null, null);
+                return new Alcance(null, null, null);
             }
         }
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tu rol no puede consultar tickets.");
