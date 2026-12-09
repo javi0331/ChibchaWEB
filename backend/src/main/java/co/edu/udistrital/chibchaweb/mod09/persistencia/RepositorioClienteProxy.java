@@ -13,6 +13,7 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
 import co.edu.udistrital.chibchaweb.mod09.dominio.ContextoCuentaPendiente;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CredencialCuenta;
+import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioCuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -39,14 +40,17 @@ public class RepositorioClienteProxy extends RepositorioConContingencia implemen
 
     private final RepositorioCliente repositorioReal;
     private final ServicioControlAcceso servicioControlAcceso;
+    private final RepositorioCuentaUsuario repositorioCuenta;
 
     public RepositorioClienteProxy(@Qualifier("mapeadorCliente") RepositorioCliente repositorioReal,
                                    GestorArchivoContingencia gestor,
                                    @Value("${chibchaweb.contingencia.timeout-segundos:5}") Integer tiempoMaximoEsperaSegundos,
-                                   EntityManager entityManager, ServicioControlAcceso servicioControlAcceso) {
+                                   EntityManager entityManager, ServicioControlAcceso servicioControlAcceso,
+                                   RepositorioCuentaUsuario repositorioCuenta) {
         super(gestor, tiempoMaximoEsperaSegundos, entityManager);
         this.repositorioReal = repositorioReal;
         this.servicioControlAcceso = servicioControlAcceso;
+        this.repositorioCuenta = repositorioCuenta;
     }
 
     @Override
@@ -98,18 +102,21 @@ public class RepositorioClienteProxy extends RepositorioConContingencia implemen
         TipoDocumento tipoDocumento = TipoDocumento.valueOf(texto(contenido, "tipoDocumento"));
         Optional<Cliente> existente = repositorioReal.buscarPorDocumento(tipoDocumento, texto(contenido, "numeroDocumento"));
         if (existente.isPresent()) {
-            return existente.get().getCorreo().equalsIgnoreCase(texto(contenido, "correo"));
+            Cliente cliente = existente.get();
+            return cliente.getCorreo().equalsIgnoreCase(texto(contenido, "correo"))
+                    && repositorioCuenta.buscarPorTitular(cliente.getId(), TipoTitular.CONTRATANTE).isPresent();
+        }
+        JsonNode cuenta = contenido.get("cuenta");
+        if (cuenta == null || !cuenta.isObject()) {
+            return false;
         }
         Cliente cliente = reconstruir(contenido, tipoDocumento);
         Cliente guardado = repositorioReal.guardar(cliente);
-        crearCuentaPendiente(guardado, contenido.get("cuenta"));
+        crearCuentaPendiente(guardado, cuenta);
         return true;
     }
 
     private void crearCuentaPendiente(Cliente cliente, JsonNode cuenta) {
-        if (cuenta == null || !cuenta.isObject()) {
-            return;
-        }
         CredencialCuenta credencial = new CredencialCuenta(texto(cuenta, "hashContrasenia"), texto(cuenta, "salContrasenia"));
         servicioControlAcceso.crearCuenta(cliente.getId(), TipoTitular.CONTRATANTE, cliente.getCorreo(), credencial,
                 ROL_CLIENTE);

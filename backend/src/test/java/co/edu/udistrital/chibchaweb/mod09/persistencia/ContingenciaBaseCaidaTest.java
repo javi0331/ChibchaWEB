@@ -11,11 +11,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import co.edu.udistrital.chibchaweb.mod01.dominio.AutorizacionTratamientoDatos;
 import co.edu.udistrital.chibchaweb.mod01.dominio.Cliente;
+import co.edu.udistrital.chibchaweb.mod01.dominio.Direccion;
+import co.edu.udistrital.chibchaweb.mod01.dominio.FechaHora;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioSitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.SitioWeb;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaCredito;
+import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
 import co.edu.udistrital.chibchaweb.mod01.persistencia.MapeadorCliente;
 import co.edu.udistrital.chibchaweb.mod01.persistencia.MapeadorSitioWeb;
@@ -329,6 +333,42 @@ class ContingenciaBaseCaidaTest {
         assertEquals(2, sincronizacion.sincronizar());
         assertEquals(Set.of("CLIENTE"), rolesDeCuenta("falsificado@correo.co"));
         assertEquals(Set.of("CLIENTE"), rolesDeCuenta("caida.seis@correo.co"));
+    }
+
+    @Test
+    void unRegistroSinCuentaQuedaEnConflictoSinCrearElClienteNiPerderLaCredencial() throws Exception {
+        ObjectNode contenido = contenidoPendienteConCuenta("8100000008", "caida.ocho@correo.co");
+        Mockito.reset(mapeadorCliente);
+        contenido.put("numeroDocumento", "8100000009");
+        contenido.put("correo", "sincuenta@correo.co");
+        contenido.remove("cuenta");
+        gestor.escribir("Cliente", TipoOperacion.CREAR, contenido.toString());
+
+        assertEquals(1, sincronizacion.sincronizar());
+        assertEquals(1, gestor.leerPorEstado(EstadoRegistroContingencia.EN_CONFLICTO).size());
+        assertTrue(repositorioCliente.buscarPorDocumento(TipoDocumento.CC, "8100000009").isEmpty());
+    }
+
+    @Test
+    void unClienteExistenteSinCuentaConElMismoCorreoQuedaEnConflicto() throws Exception {
+        ObjectNode contenido = contenidoPendienteConCuenta("8100000010", "caida.diez@correo.co");
+        Mockito.reset(mapeadorCliente);
+        contenido.put("numeroDocumento", "8100000011");
+        contenido.put("correo", "huerfano@correo.co");
+        contenido.remove("cuenta");
+        transaccion.executeWithoutResult(estado -> proxyCliente.guardar(clienteHuerfano()));
+        gestor.escribir("Cliente", TipoOperacion.CREAR, contenido.toString());
+
+        assertEquals(1, sincronizacion.sincronizar());
+        assertEquals(1, gestor.leerPorEstado(EstadoRegistroContingencia.EN_CONFLICTO).size());
+        assertTrue(repositorioCuenta.buscarPorNombreUsuario("huerfano@correo.co").isEmpty());
+    }
+
+    private static Cliente clienteHuerfano() {
+        return new Cliente(TipoDocumento.CC, "8100000011", "Huerfano", "Prueba", "huerfano@correo.co", "+573001112233",
+                new Direccion("Carrera 7 # 40-62", "Bogota", "Cundinamarca", "110111", "CO"),
+                new TarjetaVisa(NUMERO_TARJETA, "CLIENTE HUERFANO", 12, LocalDate.now().getYear() + 2),
+                new AutorizacionTratamientoDatos("2026.1", FechaHora.ahora()));
     }
 
     @Test
