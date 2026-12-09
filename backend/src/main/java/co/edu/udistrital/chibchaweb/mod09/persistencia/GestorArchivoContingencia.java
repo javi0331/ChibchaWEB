@@ -62,7 +62,7 @@ public class GestorArchivoContingencia {
     private static final String HMAC = "HmacSHA256";
     private static final int LARGO_MINIMO_VALOR_SENSIBLE = 6;
     private static final Pattern POSIBLE_TARJETA = Pattern.compile("\\d(?:[ -]?\\d){12,18}");
-    private static final Set<String> CAMPOS_SENSIBLES = Set.of("pan", "numero", "cvv", "cvc", "codigoseguridad");
+    private static final Set<String> CAMPOS_SENSIBLES = Set.of("pan", "numero", "cvv", "cvc", "codigoseguridad", "hashcontrasenia", "salcontrasenia");
 
     private static final class EstadoArchivo {
         final Map<String, RegistroContingencia> porId = new LinkedHashMap<>();

@@ -11,6 +11,10 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaDiners;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaMastercard;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
+import co.edu.udistrital.chibchaweb.mod09.dominio.ContextoCuentaPendiente;
+import co.edu.udistrital.chibchaweb.mod09.dominio.CredencialCuenta;
+import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
+import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -32,13 +36,15 @@ public class RepositorioClienteProxy extends RepositorioConContingencia implemen
     private static final String ENTIDAD = "Cliente";
 
     private final RepositorioCliente repositorioReal;
+    private final ServicioControlAcceso servicioControlAcceso;
 
     public RepositorioClienteProxy(@Qualifier("mapeadorCliente") RepositorioCliente repositorioReal,
                                    GestorArchivoContingencia gestor,
                                    @Value("${chibchaweb.contingencia.timeout-segundos:5}") Integer tiempoMaximoEsperaSegundos,
-                                   EntityManager entityManager) {
+                                   EntityManager entityManager, ServicioControlAcceso servicioControlAcceso) {
         super(gestor, tiempoMaximoEsperaSegundos, entityManager);
         this.repositorioReal = repositorioReal;
+        this.servicioControlAcceso = servicioControlAcceso;
     }
 
     @Override
@@ -48,7 +54,7 @@ public class RepositorioClienteProxy extends RepositorioConContingencia implemen
 
     @Override
     public Cliente guardar(Cliente cliente) {
-        return escribir(() -> repositorioReal.guardar(cliente), TipoOperacion.CREAR, () -> instantanea(cliente));
+        return escribir(() -> repositorioReal.guardar(cliente), TipoOperacion.CREAR, () -> instantaneaConCuenta(cliente));
     }
 
     @Override
@@ -93,8 +99,18 @@ public class RepositorioClienteProxy extends RepositorioConContingencia implemen
             return existente.get().getCorreo().equalsIgnoreCase(texto(contenido, "correo"));
         }
         Cliente cliente = reconstruir(contenido, tipoDocumento);
-        repositorioReal.guardar(cliente);
+        Cliente guardado = repositorioReal.guardar(cliente);
+        crearCuentaPendiente(guardado, contenido.get("cuenta"));
         return true;
+    }
+
+    private void crearCuentaPendiente(Cliente cliente, JsonNode cuenta) {
+        if (cuenta == null || !cuenta.isObject()) {
+            return;
+        }
+        CredencialCuenta credencial = new CredencialCuenta(texto(cuenta, "hashContrasenia"), texto(cuenta, "salContrasenia"));
+        servicioControlAcceso.crearCuenta(cliente.getId(), TipoTitular.CONTRATANTE, cliente.getCorreo(), credencial,
+                texto(cuenta, "rol"));
     }
 
     private Boolean reintegrarActualizacion(JsonNode contenido) {
@@ -182,6 +198,17 @@ public class RepositorioClienteProxy extends RepositorioConContingencia implemen
             case "DINERS" -> new TarjetaDiners(numero, titular, mes, anio);
             default -> throw new IllegalArgumentException("Franquicia de tarjeta desconocida.");
         };
+    }
+
+    private static String instantaneaConCuenta(Cliente cliente) {
+        ObjectNode nodo = (ObjectNode) leerJson(instantanea(cliente));
+        ContextoCuentaPendiente.actual().ifPresent(contexto -> {
+            ObjectNode cuenta = nodo.putObject("cuenta");
+            cuenta.put("hashContrasenia", contexto.getCredencial().hash());
+            cuenta.put("salContrasenia", contexto.getCredencial().sal());
+            cuenta.put("rol", contexto.getNombreRol());
+        });
+        return nodo.toString();
     }
 
     private static String instantanea(Cliente cliente) {

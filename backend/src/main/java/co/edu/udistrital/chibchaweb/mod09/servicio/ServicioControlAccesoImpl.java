@@ -1,5 +1,6 @@
 package co.edu.udistrital.chibchaweb.mod09.servicio;
 
+import co.edu.udistrital.chibchaweb.mod09.dominio.CredencialCuenta;
 import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioCuentaUsuario;
 import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioRol;
@@ -30,13 +31,25 @@ public class ServicioControlAccesoImpl implements ServicioControlAcceso {
     @Transactional
     public CuentaUsuario crearCuenta(Integer idTitular, TipoTitular tipoTitular, String nombreUsuario,
                                      String contrasenia, String nombreRol) {
-        if (idTitular == null || tipoTitular == null) {
-            throw new IllegalArgumentException("La cuenta necesita un titular.");
-        }
-        if (nombreUsuario == null || nombreUsuario.isBlank()) {
-            throw new IllegalArgumentException("El nombre de usuario es obligatorio.");
-        }
+        validarTitular(idTitular, tipoTitular, nombreUsuario);
+        return crearCuenta(idTitular, tipoTitular, nombreUsuario, prepararCredencial(contrasenia), nombreRol);
+    }
+
+    @Override
+    public CredencialCuenta prepararCredencial(String contrasenia) {
         validarContrasenia(contrasenia);
+        String sal = funcionHash.generarSal();
+        return new CredencialCuenta(funcionHash.calcular(contrasenia, sal), sal);
+    }
+
+    @Override
+    @Transactional
+    public CuentaUsuario crearCuenta(Integer idTitular, TipoTitular tipoTitular, String nombreUsuario,
+                                     CredencialCuenta credencial, String nombreRol) {
+        validarTitular(idTitular, tipoTitular, nombreUsuario);
+        if (credencial == null) {
+            throw new IllegalArgumentException("La credencial es obligatoria.");
+        }
         Rol rol = repositorioRol.buscarPorNombre(nombreRol)
                 .orElseThrow(() -> new IllegalArgumentException("El rol indicado no existe."));
         String usuario = nombreUsuario.trim();
@@ -46,9 +59,17 @@ public class ServicioControlAccesoImpl implements ServicioControlAcceso {
         if (repositorioCuenta.buscarPorTitular(idTitular, tipoTitular).isPresent()) {
             throw new IllegalStateException("El titular ya tiene una cuenta.");
         }
-        String sal = funcionHash.generarSal();
-        String hash = funcionHash.calcular(contrasenia, sal);
-        return repositorioCuenta.guardar(new CuentaUsuario(usuario, hash, sal, idTitular, tipoTitular, rol));
+        return repositorioCuenta.guardar(new CuentaUsuario(usuario, credencial.hash(), credencial.sal(), idTitular,
+                tipoTitular, rol));
+    }
+
+    private static void validarTitular(Integer idTitular, TipoTitular tipoTitular, String nombreUsuario) {
+        if (idTitular == null || tipoTitular == null) {
+            throw new IllegalArgumentException("La cuenta necesita un titular.");
+        }
+        if (nombreUsuario == null || nombreUsuario.isBlank()) {
+            throw new IllegalArgumentException("El nombre de usuario es obligatorio.");
+        }
     }
 
     @Override

@@ -9,6 +9,8 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaDiners;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaMastercard;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaVisa;
 import co.edu.udistrital.chibchaweb.mod01.servicio.ServicioCliente;
+import co.edu.udistrital.chibchaweb.mod09.dominio.ContextoCuentaPendiente;
+import co.edu.udistrital.chibchaweb.mod09.dominio.CredencialCuenta;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import jakarta.servlet.http.HttpServletRequest;
@@ -46,13 +48,15 @@ public class ControladorCliente {
         limitador.exigirRegistro(peticion);
         String franquicia = datos.tarjeta().franquicia().trim().toUpperCase();
         String correo = datos.correo().trim();
-        Cliente cliente = servicioCliente.crear(new Cliente(datos.tipoDocumento(), datos.numeroDocumento().trim(),
-                datos.nombres().trim(), datos.apellidos() == null ? "" : datos.apellidos().trim(), correo,
-                datos.telefono(), direccion(datos.direccion()), tarjeta(franquicia, datos.tarjeta()),
-                new AutorizacionTratamientoDatos(datos.autorizacion().versionPolitica(), FechaHora.ahora())));
-        servicioControlAcceso.crearCuenta(cliente.getId(), TipoTitular.CONTRATANTE, correo, datos.contrasenia(),
-                ROL_CLIENTE);
-        return RespuestaRegistroCliente.de(cliente, cliente.getCorreo(), ROL_CLIENTE, franquicia);
+        CredencialCuenta credencial = servicioControlAcceso.prepararCredencial(datos.contrasenia());
+        try (ContextoCuentaPendiente contexto = ContextoCuentaPendiente.abrir(credencial, ROL_CLIENTE)) {
+            Cliente cliente = servicioCliente.crear(new Cliente(datos.tipoDocumento(), datos.numeroDocumento().trim(),
+                    datos.nombres().trim(), datos.apellidos() == null ? "" : datos.apellidos().trim(), correo,
+                    datos.telefono(), direccion(datos.direccion()), tarjeta(franquicia, datos.tarjeta()),
+                    new AutorizacionTratamientoDatos(datos.autorizacion().versionPolitica(), FechaHora.ahora())));
+            servicioControlAcceso.crearCuenta(cliente.getId(), TipoTitular.CONTRATANTE, correo, credencial, ROL_CLIENTE);
+            return RespuestaRegistroCliente.de(cliente, cliente.getCorreo(), ROL_CLIENTE, franquicia);
+        }
     }
 
     private static Direccion direccion(DatosRegistroCliente.DatosDireccion datos) {

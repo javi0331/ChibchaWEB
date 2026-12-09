@@ -227,7 +227,7 @@ export default function PaginaRegistro() {
               <div className={styles.alertaExito} role="status">
                 <span>
                   Recibimos tu registro, pero el servicio de datos no está disponible en este momento. Quedó
-                  guardado como pendiente y se completará automáticamente cuando el servicio se restablezca.
+                  guardado como pendiente y se completará automáticamente cuando el servicio se restablezca. Podrás iniciar sesión con tu correo y contraseña cuando el registro se confirme.
                 </span>
                 <button type="button" className={styles.botonPrimario} onClick={() => router.replace("/login")}>
                   Volver al inicio

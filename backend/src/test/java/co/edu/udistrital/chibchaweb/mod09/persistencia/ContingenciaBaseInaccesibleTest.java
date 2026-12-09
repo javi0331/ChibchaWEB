@@ -9,6 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import co.edu.udistrital.chibchaweb.mod01.dominio.RepositorioCliente;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
+import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioCuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
+import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -168,6 +171,12 @@ class ContingenciaBaseInaccesibleTest {
     private RepositorioCliente repositorioCliente;
 
     @Autowired
+    private RepositorioCuentaUsuario repositorioCuenta;
+
+    @Autowired
+    private ServicioControlAcceso controlAcceso;
+
+    @Autowired
     private Environment entorno;
 
     private BaseConmutable base() {
@@ -185,13 +194,13 @@ class ContingenciaBaseInaccesibleTest {
         base().levantar();
     }
 
-    private Map<String, Object> datosRegistro() {
+    private Map<String, Object> datosRegistro(String documento, String correo) {
         Map<String, Object> cuerpo = new LinkedHashMap<>();
         cuerpo.put("tipoDocumento", "CC");
-        cuerpo.put("numeroDocumento", DOCUMENTO);
+        cuerpo.put("numeroDocumento", documento);
         cuerpo.put("nombres", "Inaccesible");
         cuerpo.put("apellidos", "Prueba");
-        cuerpo.put("correo", CORREO);
+        cuerpo.put("correo", correo);
         cuerpo.put("telefono", "+573001112233");
         cuerpo.put("direccion", Map.of("lineaDireccion", "Carrera 7 # 40-62", "ciudad", "Bogota",
                 "region", "Cundinamarca", "codigoPostal", "110111", "codigoPais", "CO"));
@@ -204,8 +213,12 @@ class ContingenciaBaseInaccesibleTest {
     }
 
     private ResultActions registrar() throws Exception {
+        return registrar(DOCUMENTO, CORREO);
+    }
+
+    private ResultActions registrar(String documento, String correo) throws Exception {
         return mvc.perform(post("/api/clientes/registro").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(datosRegistro())));
+                .content(json.writeValueAsString(datosRegistro(documento, correo))));
     }
 
     @Test
@@ -252,6 +265,67 @@ class ContingenciaBaseInaccesibleTest {
         assertEquals(1, sincronizacion.sincronizar());
         assertEquals(0, sincronizacion.sincronizar());
         assertTrue(repositorioCliente.buscarPorDocumento(TipoDocumento.CC, DOCUMENTO).isPresent());
+        assertFalse(sincronizacion.hayPendientes());
+    }
+
+    @Test
+    void elArchivoCifradoLlevaLaCuentaSinContraseniaNiHashEnClaro() throws Exception {
+        base().caer();
+        registrar("8300000002", "cuenta.cifrada@correo.co").andExpect(status().isAccepted());
+
+        String texto = Files.readString(ARCHIVO);
+        assertTrue(texto.contains("ENC("));
+        assertFalse(texto.contains("Segura2026ok"));
+        assertFalse(texto.contains("argon2"));
+        assertFalse(texto.contains("hashContrasenia"));
+        String contenido = gestor.leerPendientes().get(0).getContenido();
+        assertFalse(contenido.contains("Segura2026ok"));
+        String hash = json.readTree(contenido).get("cuenta").get("hashContrasenia").asText();
+        assertFalse(hash.isBlank());
+        assertFalse(texto.contains(hash));
+        assertTrue(contenido.contains("salContrasenia"));
+    }
+
+    @Test
+    void trasSincronizarExistenClienteYCuentaYElClienteIniciaSesionConSuContraseniaOriginal() throws Exception {
+        base().caer();
+        registrar("8300000003", "sesion.tras.sync@correo.co").andExpect(status().isAccepted());
+        base().levantar();
+
+        assertEquals(1, sincronizacion.sincronizar());
+        assertTrue(repositorioCliente.buscarPorDocumento(TipoDocumento.CC, "8300000003").isPresent());
+        assertTrue(repositorioCuenta.buscarPorNombreUsuario("sesion.tras.sync@correo.co").isPresent());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("correo", "sesion.tras.sync@correo.co",
+                                "contrasenia", "Segura2026ok"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
+    }
+
+    @Test
+    void sincronizarDosVecesNoDuplicaClienteNiCuenta() throws Exception {
+        base().caer();
+        registrar("8300000004", "doble.sync@correo.co").andExpect(status().isAccepted());
+        base().levantar();
+
+        assertEquals(1, sincronizacion.sincronizar());
+        Integer idCliente = repositorioCliente.buscarPorDocumento(TipoDocumento.CC, "8300000004").orElseThrow().getId();
+        Integer idCuenta = repositorioCuenta.buscarPorNombreUsuario("doble.sync@correo.co").orElseThrow().getId();
+        assertEquals(0, sincronizacion.sincronizar());
+        assertEquals(idCliente, repositorioCliente.buscarPorDocumento(TipoDocumento.CC, "8300000004").orElseThrow().getId());
+        assertEquals(idCuenta, repositorioCuenta.buscarPorNombreUsuario("doble.sync@correo.co").orElseThrow().getId());
+    }
+
+    @Test
+    void siLaCuentaFallaAlSincronizarNoQuedaElClienteYElRegistroPasaAConflicto() throws Exception {
+        base().caer();
+        registrar("8300000005", "correo.ocupado@correo.co").andExpect(status().isAccepted());
+        base().levantar();
+        controlAcceso.crearCuenta(990005, TipoTitular.EMPLEADO, "correo.ocupado@correo.co", "Otra2026claveok",
+                "EMPLEADO");
+
+        assertEquals(0, sincronizacion.sincronizar());
+        assertFalse(repositorioCliente.buscarPorDocumento(TipoDocumento.CC, "8300000005").isPresent());
         assertFalse(sincronizacion.hayPendientes());
     }
 }
