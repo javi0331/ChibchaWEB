@@ -7,6 +7,8 @@ import co.edu.udistrital.chibchaweb.mod02.dominio.Empleado;
 import co.edu.udistrital.chibchaweb.mod02.dominio.EstadoEmpleado;
 import co.edu.udistrital.chibchaweb.mod02.servicio.ServicioEmpleado;
 import co.edu.udistrital.chibchaweb.mod07.servicio.ServicioEnrutamiento;
+import co.edu.udistrital.chibchaweb.mod09.dominio.CuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
 import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
 import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import jakarta.validation.Valid;
@@ -19,10 +21,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -34,7 +38,8 @@ public class ControladorEmpleado {
 
     private static final String ROL_EMPLEADO = "EMPLEADO";
     private static final String ROL_AGENTE = "AGENTE_SOPORTE";
-    private static final Set<String> ROLES_PERMITIDOS = Set.of(ROL_EMPLEADO, "RESPONSABLE_FINANCIERO", "ADMINISTRADOR");
+    private static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
+    private static final Set<String> ROLES_PERMITIDOS = Set.of(ROL_EMPLEADO, "RESPONSABLE_FINANCIERO", ROL_ADMINISTRADOR);
 
     private final ServicioEmpleado servicioEmpleado;
     private final ServicioControlAcceso servicioControlAcceso;
@@ -51,10 +56,14 @@ public class ControladorEmpleado {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
-    public RespuestaCreacionEmpleado crear(@Valid @RequestBody DatosEmpleado datos) {
+    public RespuestaCreacionEmpleado crear(@RequestAttribute(FiltroSesion.ATRIBUTO_CUENTA) CuentaUsuario cuenta,
+                                           @Valid @RequestBody DatosEmpleado datos) {
         String rol = datos.rol() == null || datos.rol().isBlank() ? ROL_EMPLEADO : datos.rol().trim().toUpperCase();
         if (!ROLES_PERMITIDOS.contains(rol)) {
             throw new IllegalArgumentException("El rol debe ser EMPLEADO, RESPONSABLE_FINANCIERO o ADMINISTRADOR; los agentes de soporte se crean con su especialidad.");
+        }
+        if (ROL_ADMINISTRADOR.equals(rol) && !esAdministrador(cuenta)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo un administrador puede crear a otro administrador.");
         }
         Empleado empleado = new Empleado(datos.tipoDocumento(), datos.numeroDocumento().trim(),
                 datos.nombres().trim(), datos.apellidos().trim(), datos.correo().trim(), datos.telefono(),
@@ -81,6 +90,10 @@ public class ControladorEmpleado {
         Empleado creado = servicioEmpleado.crear(empleado);
         servicioControlAcceso.crearCuenta(creado.getId(), TipoTitular.EMPLEADO, creado.getCorreo(), contrasenia, rol);
         return RespuestaCreacionEmpleado.de(creado, creado.getCorreo(), rol);
+    }
+
+    private static boolean esAdministrador(CuentaUsuario cuenta) {
+        return cuenta.getRoles().stream().map(Rol::getNombre).anyMatch(ROL_ADMINISTRADOR::equals);
     }
 
     private static Fecha fecha(LocalDate fecha) {

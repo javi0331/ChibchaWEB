@@ -6,6 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioPermiso;
+import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioRol;
+import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
+import co.edu.udistrital.chibchaweb.mod09.dominio.TipoTitular;
+import co.edu.udistrital.chibchaweb.mod09.servicio.ServicioControlAcceso;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -31,6 +36,15 @@ class ControladorEmpleadoTest {
 
     @Autowired
     private ObjectMapper json;
+
+    @Autowired
+    private RepositorioRol repositorioRol;
+
+    @Autowired
+    private RepositorioPermiso repositorioPermiso;
+
+    @Autowired
+    private ServicioControlAcceso servicioControlAcceso;
 
     private String entrar(String correo, String contrasenia) throws Exception {
         String cuerpo = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -242,5 +256,23 @@ class ControladorEmpleadoTest {
         String empleado = entrar("sin.permiso@chibcha.co", CONTRASENIA);
         consultar(RUTA, empleado).andExpect(status().isForbidden());
         consultar(RUTA + "/1", empleado).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void soloUnAdministradorCreaAdministradoresAunqueOtroRolTengaGestionarEmpleados() throws Exception {
+        Rol gestor = new Rol("GESTOR_EMPLEADOS", "Gestiona empleados sin ser administrador", null);
+        repositorioPermiso.listarTodos().stream()
+                .filter(permiso -> permiso.getCodigo().equals(CodigosPermiso.GESTIONAR_EMPLEADOS))
+                .forEach(gestor::agregarPermiso);
+        repositorioRol.guardar(gestor);
+        servicioControlAcceso.crearCuenta(990001, TipoTitular.EMPLEADO, "gestor@chibcha.co", CONTRASENIA,
+                "GESTOR_EMPLEADOS");
+        String token = entrar("gestor@chibcha.co", CONTRASENIA);
+        Map<String, Object> pedido = datos("6000000030", "admin.por.gestor@chibcha.co");
+        pedido.put("rol", "ADMINISTRADOR");
+        enviar(RUTA, token, pedido).andExpect(status().isForbidden());
+        enviar(RUTA, token, datos("6000000031", "empleado.por.gestor@chibcha.co")).andExpect(status().isCreated());
+        enviar(RUTA, admin(), pedido).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rol").value("ADMINISTRADOR"));
     }
 }
