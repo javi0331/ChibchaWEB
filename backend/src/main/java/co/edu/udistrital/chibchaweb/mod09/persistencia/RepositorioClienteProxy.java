@@ -35,6 +35,8 @@ public class RepositorioClienteProxy extends RepositorioConContingencia implemen
 
     private static final String ENTIDAD = "Cliente";
 
+    private static final String ROL_CLIENTE = "CLIENTE";
+
     private final RepositorioCliente repositorioReal;
     private final ServicioControlAcceso servicioControlAcceso;
 
@@ -110,7 +112,7 @@ public class RepositorioClienteProxy extends RepositorioConContingencia implemen
         }
         CredencialCuenta credencial = new CredencialCuenta(texto(cuenta, "hashContrasenia"), texto(cuenta, "salContrasenia"));
         servicioControlAcceso.crearCuenta(cliente.getId(), TipoTitular.CONTRATANTE, cliente.getCorreo(), credencial,
-                texto(cuenta, "rol"));
+                ROL_CLIENTE);
     }
 
     private Boolean reintegrarActualizacion(JsonNode contenido) {
@@ -206,7 +208,6 @@ public class RepositorioClienteProxy extends RepositorioConContingencia implemen
             ObjectNode cuenta = nodo.putObject("cuenta");
             cuenta.put("hashContrasenia", contexto.getCredencial().hash());
             cuenta.put("salContrasenia", contexto.getCredencial().sal());
-            cuenta.put("rol", contexto.getNombreRol());
         });
         return nodo.toString();
     }

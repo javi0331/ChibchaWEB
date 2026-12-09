@@ -19,8 +19,11 @@ import co.edu.udistrital.chibchaweb.mod01.dominio.TarjetaCredito;
 import co.edu.udistrital.chibchaweb.mod01.dominio.TipoDocumento;
 import co.edu.udistrital.chibchaweb.mod01.persistencia.MapeadorCliente;
 import co.edu.udistrital.chibchaweb.mod01.persistencia.MapeadorSitioWeb;
+import co.edu.udistrital.chibchaweb.mod09.dominio.RepositorioCuentaUsuario;
+import co.edu.udistrital.chibchaweb.mod09.dominio.Rol;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,6 +33,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -93,6 +98,9 @@ class ContingenciaBaseCaidaTest {
 
     @Autowired
     private RepositorioClienteProxy proxyCliente;
+
+    @Autowired
+    private RepositorioCuentaUsuario repositorioCuenta;
 
     @Autowired
     private TransactionTemplate transaccion;
@@ -295,6 +303,32 @@ class ContingenciaBaseCaidaTest {
         assertNotNull(contenido.get("tarjetas"));
         assertEquals(NUMERO_TARJETA, contenido.get("tarjetas").get(0).get("numero").asText());
         assertEquals("VISA", contenido.get("tarjetas").get(0).get("franquicia").asText());
+    }
+
+    private ObjectNode contenidoPendienteConCuenta(String documento, String correo) throws Exception {
+        caerBaseDeClientes();
+        registrar(datosRegistro(documento, correo)).andExpect(status().isAccepted());
+        return (ObjectNode) json.readTree(gestor.leerPendientes().get(0).getContenido());
+    }
+
+    private Set<String> rolesDeCuenta(String correo) {
+        return transaccion.execute(estado -> repositorioCuenta.buscarPorNombreUsuario(correo).orElseThrow()
+                .getRoles().stream().map(Rol::getNombre).collect(Collectors.toSet()));
+    }
+
+    @Test
+    void elRolDelArchivoDeContingenciaSeIgnoraYLaCuentaCreadaEsSoloCliente() throws Exception {
+        ObjectNode contenido = contenidoPendienteConCuenta("8100000006", "caida.seis@correo.co");
+        assertFalse(contenido.get("cuenta").has("rol"));
+        contenido.put("numeroDocumento", "8100000007");
+        contenido.put("correo", "falsificado@correo.co");
+        ((ObjectNode) contenido.get("cuenta")).put("rol", "ADMINISTRADOR");
+        gestor.escribir("Cliente", TipoOperacion.CREAR, contenido.toString());
+        Mockito.reset(mapeadorCliente);
+
+        assertEquals(2, sincronizacion.sincronizar());
+        assertEquals(Set.of("CLIENTE"), rolesDeCuenta("falsificado@correo.co"));
+        assertEquals(Set.of("CLIENTE"), rolesDeCuenta("caida.seis@correo.co"));
     }
 
     @Test

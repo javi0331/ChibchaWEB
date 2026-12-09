@@ -49,7 +49,7 @@ public class ControladorCliente {
         String franquicia = datos.tarjeta().franquicia().trim().toUpperCase();
         String correo = datos.correo().trim();
         CredencialCuenta credencial = servicioControlAcceso.prepararCredencial(datos.contrasenia());
-        try (ContextoCuentaPendiente contexto = ContextoCuentaPendiente.abrir(credencial, ROL_CLIENTE)) {
+        try (ContextoCuentaPendiente contexto = ContextoCuentaPendiente.abrir(credencial)) {
             Cliente cliente = servicioCliente.crear(new Cliente(datos.tipoDocumento(), datos.numeroDocumento().trim(),
                     datos.nombres().trim(), datos.apellidos() == null ? "" : datos.apellidos().trim(), correo,
                     datos.telefono(), direccion(datos.direccion()), tarjeta(franquicia, datos.tarjeta()),
