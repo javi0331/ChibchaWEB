@@ -63,31 +63,55 @@ npm run dev
 
 ## Usuarios de prueba
 
-Contraseña de ambos: `Chibcha2026*`
+Los crea `docs/modelo/sql/datos.sql`. Todos usan la contraseña `Chibcha2026*`.
 
-| Usuario | Correo | Rol | Qué puede hacer |
+| Usuario | Correo | Rol | Para probar |
 |---|---|---|---|
-| Laura Marcela Gómez Ruiz | `laura.gomez@correo.co` | Cliente | Registrar solicitudes y ver las suyas (Dominios) |
-| Andrés Mora | `andres.mora@chibchaweb.com` | Administrador | Ver todas las solicitudes y enviarlas al registrador (Dominios) |
+| Sofía Vargas | `sofia.vargas@chibchaweb.co` | Administrador | Empleados, distribuidores, consultas, niveles de soporte, migración |
+| Andrés Pinto | `andres.pinto@chibchaweb.co` | Empleado | Clientes, consultas, bandeja de solicitudes de dominio (envío al registrador) |
+| María López | `maria.lopez@chibchaweb.co` | Responsable financiero | Cobros (cobrar pendientes) y comisiones y cheques |
+| Diana Torres | `diana.torres@chibchaweb.co` | Agente de soporte, nivel N1 | Bandeja de tickets |
+| Carlos Rincón | `carlos.rincon@chibchaweb.co` | Agente de soporte, nivel N2 | Bandeja de tickets, escalamiento |
+| Julián Mesa | `julian.mesa@chibchaweb.co` | Agente de soporte, nivel N3 | Bandeja de tickets |
+| Laura Marcela Gómez Ruiz | `laura.gomez@correo.co` | Cliente | Perfil, tarjetas, sitios web, solicitudes de dominio, tickets |
+| Valeria Gómez Andrade | `valeria.gomez@correo.co` | Cliente | Igual que Laura |
+| Pedro Sáenz Mora | `pedro.saenz@correo.co` | Cliente, cuenta **bloqueada** | Bloqueo por 5 intentos fallidos y recuperación de contraseña |
+| TecnoRed S.A.S. | `contacto@tecnored.co` | Distribuidor PREMIUM (15 %) | Cartera de clientes y comisiones |
+| RedAndina Ltda. | `gerencia@redandina.com.co` | Distribuidor BÁSICO (10 %) | Cartera de clientes y comisiones |
+
+### Tarjetas de prueba
+
+Solo números de prueba de las franquicias; nunca una tarjeta real.
+
+| Franquicia | Número | Resultado en la pasarela simulada |
+|---|---|---|
+| VISA | `4111 1111 1111 1111` | Aprobado |
+| MASTERCARD | `5555 5555 5555 4444` | Aprobado |
+| DINERS | `3056 9309 0259 04` | Aprobado |
+| VISA | `4000 0000 0000 0002` | Rechazado: fondos insuficientes (toda tarjeta terminada en 0002) |
+| VISA | `4000 0000 0007 0005` | Rechazado: no autorizada (toda tarjeta terminada en 0005) |
+
+Cualquier fecha de vencimiento futura y cualquier nombre de titular.
 
 ## Recorrido de prueba
 
-1. Ingresa como **Laura**, abre **Dominios** y registra `tiendalaura` con extensión `.com.co` (registrador Registro Andino S.A.S.). La solicitud aparece en "Mis solicitudes" con estado **Registrada**.
-2. Cierra sesión e ingresa como **Andrés**. Abre **Dominios** (bandeja), ubica la solicitud y pulsa **Enviar al registrador**.
-3. El aviso verde muestra el acuse de recibo y la solicitud pasa a **Enviada**. Laura la ve igual en su lista.
+1. Ingresa como **Laura**, abre **Dominios** y registra `tiendalaura` con extensión `.com.co`. La solicitud queda **Registrada**.
+2. Ingresa como **Andrés Pinto**, abre la **Bandeja de solicitudes** y pulsa **Enviar al registrador**. La solicitud pasa a **Enviada** con el acuse de recibo.
+3. Ingresa como **María López**, abre **Cobros** y pulsa **Cobrar pendientes**; luego abre **Comisiones** y pulsa **Calcular comisiones**.
+4. Ingresa como **Laura**, abre **Soporte** y radica un ticket; queda clasificado y asignado a un agente del nivel que corresponde.
 
-## Datos
+## Base de datos
 
-- **Volver a los datos semilla:** detén el backend, borra la carpeta `backend\data` y vuelve a arrancarlo.
-- **Consola de H2:** `http://localhost:8080/h2-console` con JDBC URL `jdbc:h2:file:./data/chibchaweb`, usuario `sa` y sin contraseña. Solo funciona mientras el backend corre.
-- **PostgreSQL:** hay un perfil `postgres` listo para cuando se carguen los scripts del entregable 2. Valida el esquema en lugar de crearlo:
+El perfil por defecto es `postgres` (esquema `chibchaweb`, `ddl-auto=validate`). Carga primero `docs/modelo/sql/crear_tablas.sql` y después `docs/modelo/sql/datos.sql`. Antes de arrancar el backend define las variables de entorno (no van en el repositorio):
 
-  ```powershell
-  $env:CHIBCHAWEB_DB_URL = "jdbc:postgresql://localhost:5432/chibchaweb"
-  $env:CHIBCHAWEB_DB_USUARIO = "chibchaweb"
-  $env:CHIBCHAWEB_DB_CONTRASENIA = "..."
-  .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=postgres"
-  ```
+```powershell
+$env:CHIBCHAWEB_BD_USUARIO = "..."
+$env:CHIBCHAWEB_BD_CLAVE = "..."
+$env:CHIBCHAWEB_CLAVE_CIFRADO = "..."
+.\mvnw.cmd spring-boot:run
+```
+
+`CHIBCHAWEB_CLAVE_CIFRADO` es la clave AES-256 en Base64 con la que se cifran los números de tarjeta y el archivo de contingencia. Las tarjetas de `datos.sql` están cifradas con la clave de desarrollo; con otra clave no se pueden descifrar.
 
 ## Pruebas automáticas
 
