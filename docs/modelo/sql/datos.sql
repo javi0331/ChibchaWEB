@@ -127,12 +127,12 @@ INSERT INTO registrador_extension (id_registrador, extension) VALUES
 (3, '.com'), (3, '.info'), (3, '.io'),
 (4, '.africa'), (4, '.co.za');
 
-INSERT INTO solicitud_dominio (id, numero, tipo, nombre_dominio, periodo_anios, codigo_autorizacion_transferencia, estado, fecha_solicitud, fecha_envio, acuse_recibo, fecha_respuesta, codigo_respuesta, mensaje_respuesta, id_solicitante, id_sitio_web, id_registrador, id_dominio_resultante) OVERRIDING SYSTEM VALUE VALUES
-(1, 'SD-2025-000101', 'REGISTRO', 'tiendalaura.com.co', 2, NULL, 'APROBADA', '2025-10-02 13:10:00+00', '2025-10-02 13:10:05+00', 'RA-ACK-558120', '2025-10-03 09:41:17+00', '1000', 'Dominio registrado correctamente', 6, 1, 1, 1),
-(2, 'SD-2026-000117', 'TRANSFERENCIA', 'sugamuxi.co', 1, 'TRF-8KQ2-77PA', 'APROBADA', '2026-01-25 15:00:00+00', '2026-01-25 15:00:04+00', 'RA-ACK-601944', '2026-01-30 10:12:55+00', '1000', 'Transferencia completada', 6, 2, 1, 2),
-(3, 'SD-2026-000150', 'REGISTRO', 'lauradisenos.co', 1, NULL, 'ENVIADA', '2026-10-30 21:15:00+00', '2026-10-30 21:15:03+00', 'RA-ACK-702311', NULL, NULL, NULL, 6, 1, 1, NULL),
-(4, 'SD-2026-000151', 'REGISTRO', 'okafortextiles.africa', 1, NULL, 'APROBADA', '2026-06-18 09:00:00+00', '2026-06-18 09:00:06+00', 'AF-77810', '2026-06-20 07:30:00+00', '200', 'Registered', 9, 6, 4, 5),
-(5, 'SD-2026-000152', 'REGISTRO', 'ferreteriasaenz.com', 1, NULL, 'RECHAZADA', '2026-10-28 14:20:00+00', '2026-10-28 14:20:02+00', 'DN-ACK-11902', '2026-10-28 18:02:41+00', '2302', 'Object exists: el dominio ya está registrado por otro titular', 8, 5, 2, NULL);
+INSERT INTO solicitud_dominio (id, numero, tipo, nombre_dominio, periodo_anios, codigo_autorizacion_transferencia, estado, fecha_solicitud, fecha_envio, acuse_recibo, fecha_respuesta, codigo_respuesta, mensaje_respuesta, id_solicitante, id_sitio_web, id_registrador) OVERRIDING SYSTEM VALUE VALUES
+(1, 'SD-2025-000101', 'REGISTRO', 'tiendalaura.com.co', 2, NULL, 'APROBADA', '2025-10-02 13:10:00+00', '2025-10-02 13:10:05+00', 'RA-ACK-558120', '2025-10-03 09:41:17+00', '1000', 'Dominio registrado correctamente', 6, 1, 1),
+(2, 'SD-2026-000117', 'TRANSFERENCIA', 'sugamuxi.co', 1, 'TRF-8KQ2-77PA', 'APROBADA', '2026-01-25 15:00:00+00', '2026-01-25 15:00:04+00', 'RA-ACK-601944', '2026-01-30 10:12:55+00', '1000', 'Transferencia completada', 6, 2, 1),
+(3, 'SD-2026-000150', 'REGISTRO', 'lauradisenos.co', 1, NULL, 'ENVIADA', '2026-10-30 21:15:00+00', '2026-10-30 21:15:03+00', 'RA-ACK-702311', NULL, NULL, NULL, 6, 1, 1),
+(4, 'SD-2026-000151', 'REGISTRO', 'okafortextiles.africa', 1, NULL, 'APROBADA', '2026-06-18 09:00:00+00', '2026-06-18 09:00:06+00', 'AF-77810', '2026-06-20 07:30:00+00', '200', 'Registered', 9, 6, 4),
+(5, 'SD-2026-000152', 'REGISTRO', 'ferreteriasaenz.com', 1, NULL, 'RECHAZADA', '2026-10-28 14:20:00+00', '2026-10-28 14:20:02+00', 'DN-ACK-11902', '2026-10-28 18:02:41+00', '2302', 'Object exists: el dominio ya está registrado por otro titular', 8, 5, 2);
 
 INSERT INTO contacto_dominio (id, id_solicitud, tipo, nombre, organizacion, correo, telefono, direccion_linea, direccion_ciudad, direccion_region, direccion_codigo_postal, direccion_codigo_pais) OVERRIDING SYSTEM VALUE VALUES
 (1, 1, 'TITULAR', 'Laura Marcela Gómez Ruiz', NULL, 'laura.gomez@correo.co', '+573001234567', 'Calle 11 # 10-24, barrio Centro', 'Sogamoso', 'Boyacá', '152210', 'CO'),
@@ -290,13 +290,6 @@ INSERT INTO token_recuperacion (id, id_cuenta, valor_hash, fecha_expiracion, usa
 (1, 3, 'b8e2f0c4a6d1e3f5a7c9b1d3e5f7a9c1e3b5d7f9a1c3e5b7d9f1a3c5e7b9d1f3', '2026-10-15 08:40:00+00', FALSE),
 (2, 1, 'a1c3e5b7d9f1a3c5e7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3', '2026-03-10 18:30:00+00', TRUE);
 
-INSERT INTO registro_auditoria (id, fecha_hora_utc, nombre_usuario, rol, operacion, resultado, detalle) OVERRIDING SYSTEM VALUE VALUES
-(1, '2026-10-05 15:12:03+00', 'maria.lopez@chibchaweb.co', 'RESPONSABLE_FINANCIERO', 'MOD06.APROBAR_LIQUIDACION', 'EXITOSA', 'Liquidación LQ-2026-0041 aprobada'),
-(2, '2026-10-06 09:00:41+00', 'maria.lopez@chibchaweb.co', 'RESPONSABLE_FINANCIERO', 'MOD06.GIRAR_CHEQUE', 'EXITOSA', 'Cheque CH-001208 girado a TecnoRed S.A.S.'),
-(3, '2026-10-15 08:10:00+00', 'pedro.saenz@correo.co', 'CLIENTE', 'MOD09.AUTENTICAR', 'FALLIDA', 'Quinto intento fallido; cuenta bloqueada y enlace de desbloqueo enviado'),
-(4, '2026-11-01 00:44:53+00', 'SISTEMA', 'SISTEMA', 'MOD04.COBRO', 'EXITOSA', 'Orden OC-2026-000512 enviada a la pasarela; respuesta en verificación'),
-(5, '2026-11-01 01:58:20+00', 'SISTEMA', 'SISTEMA', 'MOD09.CONTINGENCIA', 'PENDIENTE_SINCRONIZACION', 'Base de datos sin respuesta por 5 s; 2 operaciones guardadas en el archivo de contingencia'),
-(6, '2026-11-01 02:03:47+00', 'SISTEMA', 'SISTEMA', 'MOD09.SINCRONIZACION', 'EXITOSA', '2 operaciones reintegradas en orden cronológico');
 
 INSERT INTO contratante (id, tipo_documento, numero_documento, correo, telefono, direccion_linea, direccion_ciudad, direccion_region, direccion_codigo_postal, direccion_codigo_pais, estado, fecha_registro) OVERRIDING SYSTEM VALUE VALUES
 (11, 'CC', '1010111211', 'camilo.herrera@correo.co', '+573101110011', 'Calle 85 # 15-20, oficina 301', 'Bogotá D.C.', 'Bogotá D.C.', '110221', 'CO', 'ACTIVO', '2026-02-10'),

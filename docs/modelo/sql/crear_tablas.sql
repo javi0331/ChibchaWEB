@@ -302,13 +302,10 @@ CREATE TABLE solicitud_dominio (
     id_solicitante INTEGER NOT NULL,
     id_sitio_web INTEGER NOT NULL,
     id_registrador INTEGER NOT NULL,
-    id_dominio_resultante INTEGER,
     CONSTRAINT pk_solicitud_dominio PRIMARY KEY (id),
     CONSTRAINT fk_solicitud_dominio_solicitante FOREIGN KEY (id_solicitante) REFERENCES cliente (id),
     CONSTRAINT fk_solicitud_dominio_sitio_web FOREIGN KEY (id_sitio_web) REFERENCES sitio_web (id),
     CONSTRAINT fk_solicitud_dominio_registrador FOREIGN KEY (id_registrador) REFERENCES registrador (id),
-    CONSTRAINT fk_solicitud_dominio_dominio_resultante FOREIGN KEY (id_dominio_resultante) REFERENCES dominio (id),
-    CONSTRAINT uq_solicitud_dominio_dominio_resultante UNIQUE (id_dominio_resultante),
     CONSTRAINT uq_solicitud_dominio_numero UNIQUE (numero),
     CONSTRAINT ck_solicitud_dominio_numero CHECK (numero ~ '^SD-[0-9]{4}-[0-9]{6}$'),
     CONSTRAINT ck_solicitud_dominio_tipo CHECK (tipo IN ('REGISTRO', 'TRANSFERENCIA')),
@@ -617,14 +614,3 @@ CREATE TABLE token_recuperacion (
 );
 CREATE INDEX ix_token_recuperacion_cuenta ON token_recuperacion (id_cuenta);
 
-CREATE TABLE registro_auditoria (
-    id INTEGER GENERATED ALWAYS AS IDENTITY,
-    fecha_hora_utc TIMESTAMP WITH TIME ZONE NOT NULL,
-    nombre_usuario VARCHAR(254) NOT NULL,
-    rol VARCHAR(40) NOT NULL,
-    operacion VARCHAR(60) NOT NULL,
-    resultado VARCHAR(24) NOT NULL,
-    detalle VARCHAR(1000) NOT NULL,
-    CONSTRAINT pk_registro_auditoria PRIMARY KEY (id),
-    CONSTRAINT ck_registro_auditoria_resultado CHECK (resultado IN ('EXITOSA', 'FALLIDA', 'PENDIENTE_SINCRONIZACION'))
-);
